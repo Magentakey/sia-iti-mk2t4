@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use App\Enums\Role;
+use HasFactory;
+use HasUlids;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Notifiable;
 
 class User extends Authenticatable
 {
