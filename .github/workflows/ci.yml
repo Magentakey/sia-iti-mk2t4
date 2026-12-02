@@ -10,13 +10,20 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: sia_test
+      DB_USERNAME: sia
+      DB_PASSWORD: pw
     services:
       postgres:
         image: postgres:16
         env:
           POSTGRES_DB: sia_test
           POSTGRES_USER: sia
-          POSTGRES_PASSWORD: secret
+          POSTGRES_PASSWORD: pw
         ports: ['5432:5432']
         options: >-
           --health-cmd="pg_isready -U sia"
