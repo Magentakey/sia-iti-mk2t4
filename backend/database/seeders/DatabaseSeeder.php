@@ -2,24 +2,37 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Role;
+use App\Models\StudyProgram;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $ti = StudyProgram::create(['code' => 'TI', 'name' => 'Teknik Informatika']);
+        StudyProgram::create(['code' => 'SI', 'name' => 'Sistem Informasi']);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        $accounts = [
+            [Role::Admin, 'admin', 'Admin Sistem', null],
+            [Role::StafAkademik, 'stafakademik', 'Staf Akademik', null],
+            [Role::StafProdi, 'stafprodi', 'Staf Prodi TI', $ti->id],
+            [Role::Pimpinan, 'pimpinan', 'Pimpinan', null],
+            [Role::Dosen, 'dosen01', 'Dosen Contoh 1', $ti->id],
+            [Role::Mahasiswa, 'mahasiswa01', 'Mahasiswa Contoh 1', $ti->id],
+        ];
+
+        foreach ($accounts as [$role, $username, $name, $prodiId]) {
+            User::create([
+                'study_program_id' => $prodiId,
+                'username' => $username,
+                'name' => $name,
+                'email' => $username.'@contoh.ac.id',
+                'password' => 'password',
+                'role' => $role,
+                'status' => 'aktif',
+            ]);
+        }
     }
 }
