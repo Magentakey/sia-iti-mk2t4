@@ -1,0 +1,780 @@
+openapi: 3.0.3
+info:
+  title: SIA ITI API
+  version: 1.0.0
+  description: >
+    Kontrak API v1 (FND-05). Semua respons memakai envelope yang sama
+    (success, code, message, data, meta, error). JSON memakai camelCase,
+    waktu memakai ISO 8601 UTC, ID memakai ULID.
+servers:
+  - url: http://127.0.0.1:8000/api/v1
+    description: Laravel lokal
+security:
+  - bearerAuth: []
+tags:
+  - name: Sistem
+  - name: Auth
+  - name: Profil
+  - name: Master data
+
+paths:
+  /health-check:
+    get:
+      tags: [Sistem]
+      operationId: healthCheck
+      summary: Cek layanan hidup
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Health' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Login dengan username dan password
+      description: Refresh token dikirim sebagai cookie httpOnly (Set-Cookie).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Login' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshToken
+      summary: Perbarui access token memakai refresh token (cookie)
+      description: Refresh token dirotasi setiap dipakai.
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Login' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Keluar dan cabut refresh token
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      operationId: forgotPassword
+      summary: Minta tautan reset password
+      description: Respons selalu sama, baik email terdaftar atau tidak.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ForgotPasswordRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      operationId: resetPassword
+      summary: Atur password baru memakai token sekali pakai (berlaku 30 menit)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetPasswordRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /me:
+    get:
+      tags: [Profil]
+      operationId: getMe
+      summary: Profil akun yang sedang login
+      responses:
+        '200': { $ref: '#/components/responses/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Profil]
+      operationId: updateMe
+      summary: Ubah kontak atau ganti password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /study-programs:
+    get:
+      tags: [Master data]
+      operationId: listStudyPrograms
+      summary: Daftar program studi
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - { $ref: '#/components/parameters/Search' }
+      responses:
+        '200': { $ref: '#/components/responses/StudyProgramList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Master data]
+      operationId: createStudyProgram
+      summary: Tambah program studi (Staf Akademik, Admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StudyProgramInput' }
+      responses:
+        '201': { $ref: '#/components/responses/StudyProgramOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /study-programs/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Master data]
+      operationId: getStudyProgram
+      summary: Detail program studi
+      responses:
+        '200': { $ref: '#/components/responses/StudyProgramOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Master data]
+      operationId: updateStudyProgram
+      summary: Ubah program studi (Staf Akademik, Admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StudyProgramInput' }
+      responses:
+        '200': { $ref: '#/components/responses/StudyProgramOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /academic-periods:
+    get:
+      tags: [Master data]
+      operationId: listAcademicPeriods
+      summary: Daftar periode akademik
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [draft, aktif, selesai] }
+      responses:
+        '200': { $ref: '#/components/responses/PeriodList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Master data]
+      operationId: createAcademicPeriod
+      summary: Tambah periode akademik (Staf Akademik)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcademicPeriodInput' }
+      responses:
+        '201': { $ref: '#/components/responses/PeriodOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /academic-periods/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Master data]
+      operationId: getAcademicPeriod
+      summary: Detail periode akademik
+      responses:
+        '200': { $ref: '#/components/responses/PeriodOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Master data]
+      operationId: updateAcademicPeriod
+      summary: Ubah periode akademik dan jendela waktunya (Staf Akademik)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcademicPeriodInput' }
+      responses:
+        '200': { $ref: '#/components/responses/PeriodOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /courses:
+    get:
+      tags: [Master data]
+      operationId: listCourses
+      summary: Daftar mata kuliah
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - { $ref: '#/components/parameters/Search' }
+      responses:
+        '200': { $ref: '#/components/responses/CourseList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Master data]
+      operationId: createCourse
+      summary: Tambah mata kuliah (Staf Akademik, Staf Prodi)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CourseInput' }
+      responses:
+        '201': { $ref: '#/components/responses/CourseOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /courses/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Master data]
+      operationId: getCourse
+      summary: Detail mata kuliah
+      responses:
+        '200': { $ref: '#/components/responses/CourseOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Master data]
+      operationId: updateCourse
+      summary: Ubah mata kuliah (Staf Akademik, Staf Prodi)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CourseInput' }
+      responses:
+        '200': { $ref: '#/components/responses/CourseOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-offerings:
+    get:
+      tags: [Master data]
+      operationId: listClassOfferings
+      summary: Daftar kelas
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - name: periodId
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200': { $ref: '#/components/responses/ClassList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Master data]
+      operationId: createClassOffering
+      summary: Tambah kelas, satu dosen per kelas (Staf Akademik, Staf Prodi)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassOfferingInput' }
+      responses:
+        '201': { $ref: '#/components/responses/ClassOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-offerings/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Master data]
+      operationId: getClassOffering
+      summary: Detail kelas
+      responses:
+        '200': { $ref: '#/components/responses/ClassOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Master data]
+      operationId: updateClassOffering
+      summary: Ubah kelas (Staf Akademik, Staf Prodi)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassOfferingInput' }
+      responses:
+        '200': { $ref: '#/components/responses/ClassOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Ulid' }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PerPage:
+      name: perPage
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Search:
+      name: q
+      in: query
+      description: Kata kunci pencarian
+      schema: { type: string }
+
+  schemas:
+    Ulid:
+      type: string
+      example: 01JF8Z3Q7K5M2N9X4V6B1C8D0E
+
+    SuccessEnvelope:
+      type: object
+      required: [success, code, message, meta, error]
+      properties:
+        success: { type: boolean, example: true }
+        code: { type: integer, example: 200 }
+        message: { type: string, example: OK }
+        meta: { type: object, nullable: true, example: null }
+        error: { type: object, nullable: true, example: null }
+
+    ErrorEnvelope:
+      type: object
+      required: [success, code, message, data, meta, error]
+      properties:
+        success: { type: boolean, example: false }
+        code: { type: integer, example: 400 }
+        message: { type: string, example: Terjadi kesalahan }
+        data: { type: object, nullable: true, example: null }
+        meta: { type: object, nullable: true, example: null }
+        error:
+          type: object
+          required: [type]
+          properties:
+            type:
+              type: string
+              description: validation_error, unauthenticated, forbidden, not_found, dan seterusnya
+              example: validation_error
+            details:
+              type: object
+              nullable: true
+              description: Untuk validation_error berupa pemetaan nama field ke daftar pesan
+              example:
+                username: [Username wajib diisi]
+
+    Pagination:
+      type: object
+      required: [page, perPage, total, totalPages]
+      properties:
+        page: { type: integer, example: 1 }
+        perPage: { type: integer, example: 20 }
+        total: { type: integer, example: 42 }
+        totalPages: { type: integer, example: 3 }
+
+    User:
+      type: object
+      required: [id, username, name, role, status]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        username: { type: string, example: mahasiswa01 }
+        name: { type: string, example: Contoh Mahasiswa }
+        role:
+          type: string
+          enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan]
+        identityNumber:
+          type: string
+          nullable: true
+          description: NRP untuk mahasiswa, NIP atau NIDN untuk dosen dan staf
+          example: '1152800013'
+        email: { type: string, nullable: true, example: user@contoh.ac.id }
+        googleEmail: { type: string, nullable: true, example: null }
+        phone: { type: string, nullable: true, example: null }
+        photoUrl: { type: string, nullable: true, example: null }
+        studyProgramId: { type: string, nullable: true, example: 01JF8Z3Q7K5M2N9X4V6B1C8D0E }
+        status:
+          type: string
+          description: Status akun login
+          enum: [aktif, nonaktif]
+        academicStatus:
+          type: string
+          nullable: true
+          description: Hanya untuk mahasiswa
+          enum: [aktif, cuti, non_aktif]
+        relations:
+          type: object
+          description: Relasi yang dihitung server per request
+          properties:
+            isKaprodi: { type: boolean, example: false }
+            isDosenPa: { type: boolean, example: false }
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, example: mahasiswa01 }
+        password: { type: string, format: password, example: rahasia123 }
+
+    LoginData:
+      type: object
+      required: [accessToken, tokenType, expiresIn, user]
+      properties:
+        accessToken: { type: string, example: eyJhbGciOiJIUzI1NiJ9.contoh.token }
+        tokenType: { type: string, example: Bearer }
+        expiresIn:
+          type: integer
+          description: Masa berlaku access token dalam detik (15 menit)
+          example: 900
+        user: { $ref: '#/components/schemas/User' }
+
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, example: user@contoh.ac.id }
+
+    ResetPasswordRequest:
+      type: object
+      required: [token, password, passwordConfirmation]
+      properties:
+        token: { type: string }
+        password: { type: string, format: password, minLength: 8 }
+        passwordConfirmation: { type: string, format: password }
+
+    ProfileUpdate:
+      type: object
+      properties:
+        phone: { type: string, nullable: true }
+        currentPassword: { type: string, format: password }
+        newPassword: { type: string, format: password, minLength: 8 }
+
+    StudyProgram:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        code: { type: string, example: TI }
+        name: { type: string, example: Teknik Informatika }
+
+    StudyProgramInput:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, example: TI }
+        name: { type: string, example: Teknik Informatika }
+
+    AcademicPeriod:
+      type: object
+      required: [id, academicYear, semester, status]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        academicYear: { type: string, example: 2026/2027 }
+        semester: { type: string, enum: [ganjil, genap, pendek] }
+        status:
+          type: string
+          description: Hanya satu periode berstatus aktif pada satu waktu
+          enum: [draft, aktif, selesai]
+        krsOpenAt: { type: string, format: date-time }
+        krsCloseAt: { type: string, format: date-time }
+        krsChangeOpenAt: { type: string, format: date-time }
+        krsChangeCloseAt: { type: string, format: date-time }
+        classStartAt: { type: string, format: date-time }
+        classEndAt: { type: string, format: date-time }
+        gradeOpenAt: { type: string, format: date-time }
+        gradeCloseAt: { type: string, format: date-time }
+
+    AcademicPeriodInput:
+      type: object
+      required: [academicYear, semester]
+      properties:
+        academicYear: { type: string, example: 2026/2027 }
+        semester: { type: string, enum: [ganjil, genap, pendek] }
+        krsOpenAt: { type: string, format: date-time }
+        krsCloseAt: { type: string, format: date-time }
+        krsChangeOpenAt: { type: string, format: date-time }
+        krsChangeCloseAt: { type: string, format: date-time }
+        classStartAt: { type: string, format: date-time }
+        classEndAt: { type: string, format: date-time }
+        gradeOpenAt: { type: string, format: date-time }
+        gradeCloseAt: { type: string, format: date-time }
+
+    Course:
+      type: object
+      required: [id, code, name, credits]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        code: { type: string, example: IF101 }
+        name: { type: string, example: Algoritma dan Pemrograman }
+        credits: { type: integer, minimum: 1, example: 3 }
+        prerequisiteIds:
+          type: array
+          items: { $ref: '#/components/schemas/Ulid' }
+
+    CourseInput:
+      type: object
+      required: [code, name, credits]
+      properties:
+        code: { type: string, example: IF101 }
+        name: { type: string, example: Algoritma dan Pemrograman }
+        credits: { type: integer, minimum: 1, example: 3 }
+        prerequisiteIds:
+          type: array
+          items: { $ref: '#/components/schemas/Ulid' }
+
+    ClassOffering:
+      type: object
+      required: [id, courseId, periodId, lecturerId, name, quota, filled]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        courseId: { $ref: '#/components/schemas/Ulid' }
+        periodId: { $ref: '#/components/schemas/Ulid' }
+        lecturerId:
+          description: Satu dosen per kelas
+          allOf:
+            - { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, example: A }
+        quota: { type: integer, example: 40 }
+        filled: { type: integer, example: 12 }
+
+    ClassOfferingInput:
+      type: object
+      required: [courseId, periodId, lecturerId, name, quota]
+      properties:
+        courseId: { $ref: '#/components/schemas/Ulid' }
+        periodId: { $ref: '#/components/schemas/Ulid' }
+        lecturerId: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, example: A }
+        quota: { type: integer, minimum: 1, example: 40 }
+
+  responses:
+    Health:
+      description: Layanan hidup
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      status: { type: string, example: ok }
+                      time: { type: string, format: date-time }
+    Empty:
+      description: Berhasil tanpa data
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { type: object, nullable: true, example: null }
+    Login:
+      description: Login atau refresh berhasil
+      headers:
+        Set-Cookie:
+          description: Refresh token (httpOnly, 7 hari)
+          schema: { type: string }
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LoginData' }
+    Me:
+      description: Profil akun
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+    StudyProgramOne:
+      description: Satu program studi
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/StudyProgram' }
+    StudyProgramList:
+      description: Daftar program studi
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/StudyProgram' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
+    PeriodOne:
+      description: Satu periode akademik
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/AcademicPeriod' }
+    PeriodList:
+      description: Daftar periode akademik
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AcademicPeriod' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
+    CourseOne:
+      description: Satu mata kuliah
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Course' }
+    CourseList:
+      description: Daftar mata kuliah
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Course' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
+    ClassOne:
+      description: Satu kelas
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ClassOffering' }
+    ClassList:
+      description: Daftar kelas
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ClassOffering' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
+    Unauthorized:
+      description: Belum login atau token tidak valid
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            success: false
+            code: 401
+            message: Belum login
+            data: null
+            meta: null
+            error: { type: unauthenticated, details: null }
+    Forbidden:
+      description: Tidak punya hak akses
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            success: false
+            code: 403
+            message: Tidak punya hak akses
+            data: null
+            meta: null
+            error: { type: forbidden, details: null }
+    NotFound:
+      description: Data tidak ditemukan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            success: false
+            code: 404
+            message: Data tidak ditemukan
+            data: null
+            meta: null
+            error: { type: not_found, details: null }
+    ValidationError:
+      description: Validasi gagal
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            success: false
+            code: 422
+            message: Validasi gagal
+            data: null
+            meta: null
+            error:
+              type: validation_error
+              details:
+                name: [Nama wajib diisi]
