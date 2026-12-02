@@ -64,9 +64,14 @@ class AuthController extends Controller
             'id' => $user->id,
             'username' => $user->username,
             'name' => $user->name,
-            'email' => $user->email,
             'role' => $user->role->value,
+            'identityNumber' => $user->identity_number,
+            'email' => $user->email,
+            'googleEmail' => $user->google_email,
+            'phone' => $user->phone,
+            'photoUrl' => $user->photo_path,
             'studyProgramId' => $user->study_program_id,
+            'status' => $user->status,
         ];
     }
 }

@@ -16,7 +16,7 @@ class AuthLoginTest extends TestCase
         $this->postJson('/api/v1/auth/login', ['username' => 'admin', 'password' => 'password'])
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonStructure(['data' => ['accessToken', 'tokenType', 'expiresIn', 'user' => ['id', 'username', 'role']]]);
+            ->assertJsonStructure(['data' => ['accessToken', 'tokenType', 'expiresIn', 'user' => ['id', 'username', 'name', 'role', 'status']]]);
     }
 
     public function test_login_password_salah(): void
