@@ -23,7 +23,7 @@ jobs:
         env:
           POSTGRES_DB: sia_test
           POSTGRES_USER: sia
-          POSTGRES_PASSWORD: secret
+          POSTGRES_PASSWORD: pw
         ports: ['5432:5432']
         options: >-
           --health-cmd="pg_isready -U sia"
