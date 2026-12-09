@@ -1,7 +1,12 @@
 <?php
 
+use App\Http\Controllers\AcademicPeriodController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ClassOfferingController;
+use App\Http\Controllers\CourseController;
+use App\Http\Controllers\LecturerController;
+use App\Http\Controllers\StudyProgramController;
 use App\Support\ApiResponse;
 use Illuminate\Support\Facades\Route;
 
@@ -19,5 +24,36 @@ Route::prefix('v1')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
 
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('permission:audit.read');
+
+        // Master data (MST-01). Baca untuk semua role; tulis per izin di config/permissions.php.
+        Route::middleware('permission:master.read')->group(function () {
+            Route::get('/study-programs', [StudyProgramController::class, 'index']);
+            Route::get('/study-programs/{id}', [StudyProgramController::class, 'show']);
+            Route::get('/academic-periods', [AcademicPeriodController::class, 'index']);
+            Route::get('/academic-periods/{id}', [AcademicPeriodController::class, 'show']);
+            Route::get('/courses', [CourseController::class, 'index']);
+            Route::get('/courses/{id}', [CourseController::class, 'show']);
+            Route::get('/class-offerings', [ClassOfferingController::class, 'index']);
+            Route::get('/class-offerings/{id}', [ClassOfferingController::class, 'show']);
+        });
+
+        Route::get('/lecturers', [LecturerController::class, 'index'])->middleware('permission:lecturer.read');
+
+        Route::middleware('permission:study_program.write')->group(function () {
+            Route::post('/study-programs', [StudyProgramController::class, 'store']);
+            Route::patch('/study-programs/{id}', [StudyProgramController::class, 'update']);
+        });
+        Route::middleware('permission:period.write')->group(function () {
+            Route::post('/academic-periods', [AcademicPeriodController::class, 'store']);
+            Route::patch('/academic-periods/{id}', [AcademicPeriodController::class, 'update']);
+        });
+        Route::middleware('permission:course.write')->group(function () {
+            Route::post('/courses', [CourseController::class, 'store']);
+            Route::patch('/courses/{id}', [CourseController::class, 'update']);
+        });
+        Route::middleware('permission:class.write')->group(function () {
+            Route::post('/class-offerings', [ClassOfferingController::class, 'store']);
+            Route::patch('/class-offerings/{id}', [ClassOfferingController::class, 'update']);
+        });
     });
 });

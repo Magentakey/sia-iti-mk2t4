@@ -42,7 +42,7 @@ Status: `belum` = belum diterapkan, `sebagian` = sebagian kontrol ada, `ada` = k
 | S-02 | Pencurian atau pemakaian ulang token | 12 Tinggi | Access 15 menit di memori, refresh 7 hari dirotasi dan di-hash, cookie httpOnly/Secure/SameSite, deteksi reuse mencabut rantai, logout dan logout-all | 1-2 | sebagian |
 | S-03 | Penyalahgunaan Google OAuth dan reset password | 12 Tinggi | Validasi `state`, hanya email terdaftar dan terverifikasi, kaitan hanya dari sesi sah, token reset acak sekali pakai 30 menit di-hash | 2-3 | belum |
 | T-01 | Manipulasi request KRS (SKS, prasyarat, bentrok, jendela) | 15 Tinggi | Semua aturan di server, urutan validasi, transaksi dan kunci per mahasiswa, batas SKS dari riwayat IPK server | 3 | belum |
-| T-02 | Ubah nilai tanpa hak | 15 Tinggi | Policy dosen pengampu, bobot 100%, jendela input, kunci dan koreksi dengan persetujuan Kaprodi, field eksplisit | 4-5 | belum |
+| T-02 | Ubah nilai tanpa hak | 15 Tinggi | Policy dosen pengampu, bobot 100%, jendela input, kunci dan koreksi dengan persetujuan Kaprodi, field eksplisit | 4-5 | sebagian (kelas di periode selesai terkunci, 409; sisa policy dosen pengampu, kunci nilai, kunci presensi menurut jam) |
 | T-03 | XSS tersimpan dan berkas berbahaya | 16 Tinggi | Sanitasi teks kaya di server (allowlist tag), validasi tipe dari ekstensi dan isi, SVG ditolak, nama acak, penyimpanan di luar folder publik, `nosniff` | 4-5 | belum |
 | R-01 | Menyangkal perubahan nilai, jadwal, role, override | 12 Tinggi | Audit log otomatis dari server: pelaku, waktu, objek, nilai lama dan baru, alasan | 1-2 | sebagian (login gagal/berhasil, akun terkunci, akses ditolak tercatat; sisa nilai, jadwal, role, override) |
 | R-02 | Menyangkal persetujuan KRS atau penguncian nilai | 9 Sedang | `approvedBy`, waktu, catatan pada keputusan; status kunci dengan pelaku dan waktu | 3-5 | belum |
@@ -54,7 +54,7 @@ Status: `belum` = belum diterapkan, `sebagian` = sebagian kontrol ada, `ada` = k
 | D-02 | Unggah dan ekspor berat menghabiskan sumber daya | 9 Sedang | Batas 10 MB dan tipe, PDF dan ekspor lewat antrean dengan batas frekuensi | 4-5 | belum |
 | D-03 | Kuota terlampaui atau kursi ditahan | 12 Tinggi | Update kuota bersyarat atomik, kunci mahasiswa, unik (mahasiswa, mata kuliah, periode), idempotensi | 3 | belum |
 | E-01 | Mahasiswa memanggil endpoint dosen/staf/admin | **20 Kritis** | RBAC dan relasi di server, default tolak, matriks izin jadi uji otomatis | semua | sebagian (default tolak, middleware permission, matriks diuji; sisa Policy kepemilikan/relasi) |
-| E-02 | Mass assignment role, prodi, jabatan | 15 Tinggi | FormRequest whitelist, `PATCH /me` hanya foto, kontak, password, BR-16 ditegakkan | 2 | belum |
+| E-02 | Mass assignment role, prodi, jabatan | 15 Tinggi | FormRequest whitelist, `PATCH /me` hanya foto, kontak, password, BR-16 ditegakkan | 2 | sebagian (field asing di master diabaikan, `filled` tidak bisa diisi; sisa `PATCH /me` dan BR-16) |
 | E-03 | Akun berhak tinggi diambil alih atau override disalahgunakan | 10 Tinggi | 2FA wajib, override dan koreksi wajib alasan dan tercatat, persetujuan Kaprodi, Admin tanpa akses nilai | 2-5 | belum |
 
 Prioritas pertama: **I-01 dan E-01** (Kritis) lewat matriks izin dan uji IDOR, lalu S-01 dan R-01.
@@ -72,6 +72,8 @@ Hasil tinjauan `backend/` dan `frontend/` di `main`:
 | 6 | Middleware role dan tabel audit **selesai v1.7.0** (matriks di `docs/rbac.md`). Policy kepemilikan/relasi belum ada | E-01, R-01, I-01 | Policy per modul + uji IDOR saat modul dibangun |
 | 7 | `.env.example` berisi `APP_DEBUG=true` (X-Powered-By sudah disembunyikan v1.7.0) | I-03 | Aman untuk lokal. Wajib `false` di staging dan produksi, masukkan ke checklist deploy |
 | 8 | Frontend belum punya CSP dan header keamanan | S-02, I-03 | Diatur di reverse proxy atau respons API bersama T6 |
+| 9 | Mata kuliah belum terhubung ke program studi di kontrak (`Course` tanpa `studyProgramId`), sehingga Staf Prodi belum bisa dibatasi pada prodinya sendiri | I-02, E-01 | Putuskan di tim: tambah `studyProgramId` pada Course dan Kelas ke kontrak, lalu tambah Policy dan uji lintas prodi |
+| 10 | ~~Kelas di periode selesai masih bisa diubah~~ **Selesai v1.8.1** (409 `period_closed`). Aturan kunci pertemuan/presensi menurut jam kuliah sudah diputuskan (lihat `domain.md`), dibangun bersama modul presensi | T-02, R-02 | Uji wajib saat modul presensi: ubah setelah jam selesai ditolak, sebelum jam selesai boleh, memakai jam server |
 
 Sudah sesuai rencana: token di memori (bukan localStorage), respons `user` memakai whitelist field (tanpa hash), pesan login gagal seragam, token akses 15 menit, `.env` tidak masuk git.
 
@@ -80,7 +82,7 @@ Sudah sesuai rencana: token di memori (bukan localStorage), respons `user` memak
 - S-02: token kedaluwarsa atau dicabut ditolak; pemakaian ulang refresh token lama mencabut rantai.
 - S-03: email Google tidak terdaftar ditolak; token reset kedaluwarsa atau bekas ditolak.
 - T-01: request dengan SKS dimanipulasi ditolak; uji BR-01 sampai BR-05 dan BR-15.
-- T-02: dosen non-pengampu 403; nilai terkunci tidak bisa diubah langsung.
+- T-02: dosen non-pengampu 403; nilai terkunci tidak bisa diubah langsung; kelas di periode selesai 409; presensi setelah jam kuliah selesai terkunci (jam server), sebelum jam selesai boleh dilanjutkan.
 - T-03: payload XSS di teks kaya disanitasi; berkas SVG atau tipe palsu ditolak.
 - R-01/R-02: setiap jenis perubahan menghasilkan entri audit lengkap.
 - R-03: daftar route tidak memuat ubah atau hapus log.
@@ -111,3 +113,5 @@ Satu baris per bukti yang bisa diverifikasi (perintah, hasil, PR). Dipakai untuk
 | 7 Des 2026 | S-01, S-02 (sebagian) | `php artisan test`; uji manual login dan `/me` | 8 test lulus (33 assertion); pesan login gagal seragam; token `expiresIn` 900 | (lihat lembar kerja) |
 | 10 Des 2026 | S-01, I-03, E-01 | `php artisan test` dan `--group=stride` | 16 test lulus (80 assertion); stride 7 lulus (42 assertion) | (lihat lembar kerja) |
 | 10 Des 2026 | R-01, R-03, E-01, I-03 | `php artisan test` dan `--group=stride` setelah v1.7.0 | 38 test lulus (200 assertion); stride 28 lulus (158 assertion); trigger append-only PostgreSQL terbukti menolak UPDATE/DELETE | (lihat lembar kerja) |
+| 10 Des 2026 | E-01, E-02, R-01 | `php artisan test` dan `--group=stride` setelah v1.8.0 (master data) | 87 test lulus (556 assertion); stride 57 lulus (251 assertion); hak tulis master 6 role x 4 sumber daya sesuai matriks; field asing (id, filled) diabaikan | (lihat lembar kerja) |
+| 10 Des 2026 | E-01, I-03, T-02 | `php artisan test` dan `--group=stride` setelah v1.8.1 (form kelas, `/lecturers`, kunci periode selesai); `vendor\bin\pint --test`; uji manual form kelas ke backend asli | 97 test lulus (592 assertion); stride 66 lulus (282 assertion); Pint lulus (59 file); matriks `lecturer.read` 6 role sesuai; daftar dosen hanya `id`, `name`, dosen aktif; kelas di periode selesai 409 dan tidak bisa dibuat atau dipindah ke periode selesai; form kelas (tambah, ubah, filter periode) berjalan | (lihat lembar kerja) |

@@ -14,12 +14,16 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | Izin | Mahasiswa | Dosen | Staf Akademik | Staf Prodi | Admin | Pimpinan |
 |---|---|---|---|---|---|---|
 | `master.read` | ya | ya | ya | ya | ya | ya |
-| `master.write` | | | ya | | ya | |
+| `study_program.write` | | | ya | | ya | |
+| `period.write` | | | ya | | | |
+| `course.write` | | | ya | ya | | |
+| `class.write` | | | ya | ya | | |
+| `lecturer.read` | | | ya | ya | ya | |
 | `user.manage` | | | | | ya | |
 | `audit.read` | | | | | ya | |
 | `report.view` | | | ya | ya | ya | ya |
 
-Matriks ini draf awal dari openapi dan domain. Tim perlu menyetujui sebelum modul terkait dibangun.
+Izin tulis master data mengikuti ringkasan peran di `openapi.yaml` (misalnya periode hanya Staf Akademik). Matriks ini draf awal dari openapi dan domain. Tim perlu menyetujui sebelum modul terkait dibangun.
 
 ## Audit log
 Tabel `audit_logs` bersifat append-only (R-03): model menolak update/delete, dan trigger PostgreSQL menolak `UPDATE`/`DELETE` langsung. Tidak ada endpoint ubah atau hapus. Endpoint baca `GET /audit-logs` hanya untuk Admin.
@@ -27,4 +31,4 @@ Tabel `audit_logs` bersifat append-only (R-03): model menolak update/delete, dan
 Mencatat kejadian dari kode: `Audit::record('aksi', actor: $user, objectType: ..., objectId: ..., old: [...], new: [...], reason: '...')`.
 Field yang namanya memuat `password`, `token`, `secret`, atau `otp` otomatis dibuang dari nilai lama/baru.
 
-Aksi yang sudah tercatat: `auth.login_success`, `auth.login_failed`, `auth.account_locked`, `authz.denied`.
+Aksi yang sudah tercatat: `auth.login_success`, `auth.login_failed`, `auth.account_locked`, `authz.denied`, serta `study_program|academic_period|course|class_offering` `.create` dan `.update` (dengan nilai lama dan baru).

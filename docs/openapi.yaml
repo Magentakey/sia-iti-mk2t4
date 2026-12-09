@@ -335,8 +335,27 @@ paths:
         '200': { $ref: '#/components/responses/ClassOne' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Periode sudah selesai, kelas terkunci (error.type period_closed)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
+
+  /lecturers:
+    get:
+      tags: [Master data]
+      operationId: listLecturers
+      summary: Daftar dosen aktif untuk pilihan kelas (Staf Akademik, Staf Prodi, Admin)
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - { $ref: '#/components/parameters/Search' }
+      responses:
+        '200': { $ref: '#/components/responses/LecturerList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /audit-logs:
     get:
@@ -551,6 +570,10 @@ components:
       properties:
         academicYear: { type: string, example: 2026/2027 }
         semester: { type: string, enum: [ganjil, genap, pendek] }
+        status:
+          type: string
+          enum: [draft, aktif, selesai]
+          description: Opsional, bawaan draft. Ditolak (422) bila sudah ada periode aktif lain.
         krsOpenAt: { type: string, format: date-time }
         krsCloseAt: { type: string, format: date-time }
         krsChangeOpenAt: { type: string, format: date-time }
@@ -594,6 +617,10 @@ components:
           description: Satu dosen per kelas
           allOf:
             - { $ref: '#/components/schemas/Ulid' }
+        courseCode: { type: string, example: IF101, description: Hanya baca }
+        courseName: { type: string, example: Algoritma dan Pemrograman, description: Hanya baca }
+        periodLabel: { type: string, example: 2026/2027 ganjil, description: Hanya baca }
+        lecturerName: { type: string, example: Dosen Contoh 1, description: Hanya baca }
         name: { type: string, example: A }
         quota: { type: integer, example: 40 }
         filled: { type: integer, example: 12 }
@@ -607,6 +634,13 @@ components:
         lecturerId: { $ref: '#/components/schemas/Ulid' }
         name: { type: string, example: A }
         quota: { type: integer, minimum: 1, example: 40 }
+
+    Lecturer:
+      type: object
+      description: Hanya id dan nama yang dikeluarkan
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, example: Dosen Contoh 1 }
 
     AuditLog:
       type: object
@@ -682,6 +716,19 @@ components:
               - type: object
                 properties:
                   data: { $ref: '#/components/schemas/StudyProgram' }
+    LecturerList:
+      description: Daftar dosen aktif
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Lecturer' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
     AuditLogList:
       description: Daftar catatan audit
       content:

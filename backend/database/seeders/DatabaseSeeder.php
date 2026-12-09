@@ -34,5 +34,10 @@ class DatabaseSeeder extends Seeder
                 'status' => 'aktif',
             ]);
         }
+
+        // Data contoh master data hanya untuk lingkungan lokal; tes membuat datanya sendiri.
+        if (app()->environment('local')) {
+            $this->call(MasterDataSeeder::class);
+        }
     }
 }

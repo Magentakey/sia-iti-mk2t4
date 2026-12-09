@@ -89,3 +89,6 @@ h1, h2, p { margin: 0; }
 .modal-body { padding: var(--space-24); overflow: auto; }
 .modal-foot { display: flex; justify-content: flex-end; gap: var(--space-8); padding: var(--space-16) var(--space-24); border-top: 1px solid var(--neutral-border); }
 .form-grid { display: flex; flex-direction: column; gap: var(--space-16); }
+
+.ref-search { margin-bottom: var(--space-4); }
+.toolbar select { min-width: 220px; }

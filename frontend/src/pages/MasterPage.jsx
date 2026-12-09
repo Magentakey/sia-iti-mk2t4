@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { MagnifyingGlass, PencilSimple, Plus } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import RefSelect from '../components/RefSelect';
 import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 
 const PER_PAGE = 10;
@@ -56,14 +57,25 @@ export const MASTER = {
     ],
   },
   kelas: {
-    // Hanya daftar: pembuatan kelas butuh pilihan mata kuliah, periode, dan dosen (menyusul).
-    title: 'Kelas ditawarkan', endpoint: '/class-offerings', writeRoles: [], search: false,
+    title: 'Kelas ditawarkan', endpoint: '/class-offerings', writeRoles: ['staf_akademik', 'staf_prodi'], search: false,
+    periodFilter: true,
     columns: [
+      { key: 'courseCode', header: 'Kode', mono: true },
+      { key: 'courseName', header: 'Mata kuliah' },
       { key: 'name', header: 'Kelas', mono: true },
+      { key: 'lecturerName', header: 'Dosen' },
+      { key: 'periodLabel', header: 'Periode' },
       { key: 'quota', header: 'Kuota', num: true },
       { key: 'filled', header: 'Terisi', num: true },
     ],
-    fields: [],
+    // Mata kuliah dan periode ditentukan saat dibuat; yang bisa diubah: dosen, nama kelas, kuota.
+    fields: [
+      { key: 'courseId', label: 'Mata kuliah', type: 'ref', endpoint: '/courses', optionLabel: (o) => `${o.code} - ${o.name}`, labelKey: 'courseName', lockOnEdit: true },
+      { key: 'periodId', label: 'Periode akademik', type: 'ref', endpoint: '/academic-periods', optionLabel: (o) => `${o.academicYear} ${o.semester}${o.status === 'aktif' ? ' (aktif)' : ''}`, labelKey: 'periodLabel', lockOnEdit: true },
+      { key: 'lecturerId', label: 'Dosen pengampu', type: 'ref', endpoint: '/lecturers', optionLabel: (o) => o.name, labelKey: 'lecturerName', searchable: true },
+      { key: 'name', label: 'Nama kelas', type: 'text', hint: 'Contoh: A' },
+      { key: 'quota', label: 'Kuota', type: 'number' },
+    ],
   },
 };
 
@@ -91,6 +103,8 @@ export default function MasterPage({ config }) {
   const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
+  const [periods, setPeriods] = useState([]);
+  const [periodId, setPeriodId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // null | { id?, form }
@@ -103,6 +117,7 @@ export default function MasterPage({ config }) {
     try {
       const qs = new URLSearchParams({ page, perPage: PER_PAGE });
       if (query) qs.set('q', query);
+      if (periodId) qs.set('periodId', periodId);
       const res = await api(`${config.endpoint}?${qs}`);
       setRows(res.data);
       setMeta(res.meta);
@@ -111,9 +126,19 @@ export default function MasterPage({ config }) {
     } finally {
       setLoading(false);
     }
-  }, [config.endpoint, page, query]);
+  }, [config.endpoint, page, query, periodId]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Filter periode (halaman kelas): bawaannya periode yang sedang aktif.
+  useEffect(() => {
+    if (!config.periodFilter) return;
+    api('/academic-periods?perPage=100').then((res) => {
+      setPeriods(res.data);
+      const aktif = res.data.find((p) => p.status === 'aktif');
+      if (aktif) setPeriodId(aktif.id);
+    }).catch(() => {});
+  }, [config.periodFilter]);
 
   function openCreate() {
     setFormErrors({});
@@ -125,7 +150,7 @@ export default function MasterPage({ config }) {
     const form = Object.fromEntries(config.fields.map((f) => [
       f.key, f.type === 'datetime-local' ? toLocalInput(row[f.key]) : (row[f.key] ?? ''),
     ]));
-    setEditing({ id: row.id, form });
+    setEditing({ id: row.id, form, row });
   }
 
   async function save(e) {
@@ -173,6 +198,16 @@ export default function MasterPage({ config }) {
           <Button variant="secondary" type="submit">Cari</Button>
         </form>
       )}
+      {config.periodFilter && (
+        <div className="toolbar">
+          <Select
+            label="Periode"
+            value={periodId}
+            onChange={(e) => { setPage(1); setPeriodId(e.target.value); }}
+            options={[{ value: '', label: 'Semua periode' }, ...periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}${p.status === 'aktif' ? ' (aktif)' : ''}` }))]}
+          />
+        </div>
+      )}
       {error && <Alert>{error}</Alert>}
       <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} />
 
@@ -196,9 +231,18 @@ export default function MasterPage({ config }) {
                 error: formErrors[f.key],
                 onChange: (e) => setEditing({ ...editing, form: { ...editing.form, [f.key]: e.target.value } }),
               };
-              return f.type === 'select'
-                ? <Select key={f.key} {...common} options={f.options.map((o) => ({ value: o, label: o }))} />
-                : <Input key={f.key} type={f.type} hint={f.hint} {...common} />;
+              if (f.type === 'select') {
+                return <Select key={f.key} {...common} options={f.options.map((o) => ({ value: o, label: o }))} />;
+              }
+              if (f.type === 'ref') {
+                return (
+                  <RefSelect
+                    key={f.key} {...common} endpoint={f.endpoint} optionLabel={f.optionLabel} searchable={f.searchable}
+                    disabled={Boolean(f.lockOnEdit && editing.id)} currentLabel={editing.row?.[f.labelKey]}
+                  />
+                );
+              }
+              return <Input key={f.key} type={f.type} hint={f.hint} {...common} />;
             })}
           </form>
         </Modal>

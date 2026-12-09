@@ -18,6 +18,9 @@ Ringkasan untuk kerja harian, diambil dari rancangan dan lembar STRIDE. Nomor BR
 - Hanya satu periode akademik berstatus `aktif` pada satu waktu.
 - Berkas unggahan: maks 10 MB, tipe di allowlist, SVG ditolak, nama diacak, disimpan di luar folder publik.
 - Login Google hanya untuk email yang sudah terdaftar. Role tetap ditentukan sistem.
+- Kunci perubahan mengikuti waktu, diputuskan di server dengan jam server (bukan jam klien):
+  - Kelas pada periode berstatus `selesai` tidak dapat diubah (409 `period_closed`) dan tidak bisa dipakai untuk kelas baru.
+  - Pertemuan dan presensi (modul menyusul): selama jam kuliah yang dijadwalkan belum lewat, dosen boleh menutup pertemuan lalu melanjutkannya lagi (misalnya PBO 08.00 sampai 10.00, ditutup 09.00, lupa absen, boleh dibuka lagi). Setelah jam selesai lewat, kelas selesai otomatis dan presensinya terkunci. Perubahan sesudah itu hanya lewat koreksi Staf Akademik dengan alasan dan tercatat di audit log.
 
 ## Di luar kontrak v1 saat ini
 Login Google, 2FA, logout-all, dan beberapa endpoint (jadwal, presensi, nilai, kelas pembelajaran) belum ada di `openapi.yaml`. Tambahkan ke kontrak sebelum dibangun.
