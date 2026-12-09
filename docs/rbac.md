@@ -5,7 +5,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 
 ## Aturan
 - Default tolak. Izin yang tidak terdaftar di config ditolak untuk semua role.
-- Route di dalam grup `auth:sanctum` wajib memakai `->middleware('permission:<izin>')`. Satu-satunya pengecualian yang boleh "cukup login" ada di `AuthorizationTest::LOGIN_ONLY` (saat ini hanya `GET /me`). Route baru yang lupa middleware membuat tes gagal.
+- Route di dalam grup `auth:sanctum` wajib memakai `->middleware('permission:<izin>')`. Satu-satunya pengecualian yang boleh "cukup login" ada di `AuthorizationTest::LOGIN_ONLY` (saat ini `GET /me` dan `PATCH /me`). Route baru yang lupa middleware membuat tes gagal.
 - Penolakan dicatat di `audit_logs` dengan aksi `authz.denied` dan `reason` berisi nama izin.
 - Pembatasan lanjutan (prodi sendiri, Dosen PA hanya mahasiswa bimbingannya, kepemilikan data) bukan tugas matriks ini. Itu dikerjakan Policy per modul dan diuji dengan uji IDOR (I-01, I-02).
 - Menambah izin: tambah baris di config, pakai di route, tes matriks otomatis ikut menguji.
@@ -31,4 +31,16 @@ Tabel `audit_logs` bersifat append-only (R-03): model menolak update/delete, dan
 Mencatat kejadian dari kode: `Audit::record('aksi', actor: $user, objectType: ..., objectId: ..., old: [...], new: [...], reason: '...')`.
 Field yang namanya memuat `password`, `token`, `secret`, atau `otp` otomatis dibuang dari nilai lama/baru.
 
-Aksi yang sudah tercatat: `auth.login_success`, `auth.login_failed`, `auth.account_locked`, `authz.denied`, serta `study_program|academic_period|course|class_offering` `.create` dan `.update` (dengan nilai lama dan baru).
+Aksi yang sudah tercatat: `auth.login_success`, `auth.login_failed`, `auth.account_locked`, `authz.denied`, serta `study_program|academic_period|course|class_offering` `.create` dan `.update` (dengan nilai lama dan baru), `user.create`, `user.update` (nilai lama dan baru), `user.password_reset`, `auth.password_changed`, `auth.password_change_failed`, `profile.update`.
+
+## Pengelolaan akun (`user.manage`, hanya Admin)
+- Endpoint: `GET/POST /users`, `GET/PATCH /users/{id}`, `PUT /users/{id}/password`.
+- Username huruf kecil (`a-z 0-9 . _ -`, 3-50) dan tidak bisa diubah. Program studi wajib untuk Staf Prodi, Dosen, Mahasiswa.
+- Role berubah atau akun dinonaktifkan: semua token akun itu dicabut seketika. Reset password oleh Admin juga mencabut token.
+- Admin tidak bisa mengubah role atau menonaktifkan akunnya sendiri.
+- Dosen yang masih mengampu kelas tidak bisa dipindah role.
+- Hanya field yang tervalidasi yang disimpan (E-02): `id`, `googleEmail`, `photoUrl`, `remember_token`, dan field asing diabaikan.
+- Belum ada: penetapan Kaprodi dan Dosen PA serta aturan BR-16 (tabel relasinya belum ada), 2FA wajib untuk role berhak tinggi, penghapusan akun (sengaja tidak ada; pakai `status: nonaktif`).
+
+## Profil sendiri (`PATCH /me`, cukup login)
+Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `username`, `studyProgramId`, `email`, `identityNumber` diabaikan. Ganti password wajib password lama yang benar, password baru harus beda, sesi lain dicabut, dan dibatasi 5 permintaan per menit.

@@ -7,6 +7,7 @@ use App\Http\Controllers\ClassOfferingController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\LecturerController;
 use App\Http\Controllers\StudyProgramController;
+use App\Http\Controllers\UserController;
 use App\Support\ApiResponse;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +23,17 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
+        // Ganti password butuh password lama: dibatasi 5 per menit per akun (S-01).
+        Route::patch('/me', [AuthController::class, 'updateMe'])->middleware('throttle:5,1');
+
+        // Pengelolaan akun: hanya Admin (user.manage).
+        Route::middleware('permission:user.manage')->group(function () {
+            Route::get('/users', [UserController::class, 'index']);
+            Route::get('/users/{id}', [UserController::class, 'show']);
+            Route::post('/users', [UserController::class, 'store']);
+            Route::patch('/users/{id}', [UserController::class, 'update']);
+            Route::put('/users/{id}/password', [UserController::class, 'resetPassword']);
+        });
 
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('permission:audit.read');
 

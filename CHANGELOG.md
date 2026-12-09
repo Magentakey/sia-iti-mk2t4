@@ -6,6 +6,16 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 06:30 10/12/2026 · v1.9.0 · Pengelolaan akun oleh Admin dan PATCH /me (STRIDE E-01, E-02, E-03, S-01)
+- `GET/POST /users`, `GET/PATCH /users/{id}`, `PUT /users/{id}/password` (izin `user.manage`, hanya Admin). Daftar mendukung `q`, `role`, `status`, `studyProgramId`. Kontrak ditambahkan di `openapi.yaml`.
+- Aturan: username huruf kecil dan tidak bisa diubah; email dan nomor identitas unik; program studi wajib untuk Staf Prodi, Dosen, Mahasiswa; password minimal 8 dan disimpan sebagai hash; tidak ada hapus akun (pakai `status: nonaktif`).
+- Keamanan: role berubah atau akun dinonaktifkan atau password direset oleh Admin mencabut semua token akun itu; Admin tidak bisa mengubah role atau menonaktifkan akunnya sendiri; dosen yang masih mengampu kelas tidak bisa dipindah role; field asing (`id`, `googleEmail`, `photoUrl`, `remember_token`) diabaikan.
+- `PATCH /me` (sesuai kontrak): hanya `phone`, `currentPassword`, `newPassword`. Ganti password wajib password lama benar, password baru harus beda, sesi lain dicabut, dibatasi 5 permintaan per menit. `role`, `status`, `username`, `studyProgramId`, `email` diabaikan.
+- Audit log: `user.create`, `user.update` (nilai lama dan baru), `user.password_reset`, `auth.password_changed`, `auth.password_change_failed`, `profile.update`; password tidak pernah ikut tercatat.
+- Tes baru: `UserManagementTest` (grup `stride`): hak 6 role atas 5 endpoint, filter dan pencarian aman, validasi, mass assignment (E-02), token dicabut, proteksi diri sendiri (E-03), reset password, audit tanpa password, `PATCH /me`, batas percobaan (S-01). `PATCH /me` didaftarkan sebagai route "cukup login" di `AuthorizationTest`.
+- Belum: penetapan Kaprodi dan Dosen PA serta BR-16 (menunggu tabel relasi), 2FA, halaman admin akun di frontend.
+- Status: diuji oleh pengembang pada 10/12/2026: `php artisan test` 128 lulus (801 assertion), grup `stride` 97 lulus (491 assertion), Pint lulus (61 file). Belum di-commit.
+
 ### 06:00 10/12/2026 · v1.8.1 · Form kelas di frontend, daftar dosen, kunci periode selesai
 - Frontend: halaman Kelas ditawarkan bisa tambah dan ubah (pilih mata kuliah, periode, dosen; cari dosen; mata kuliah dan periode terkunci saat ubah), kolom nama mata kuliah, dosen, dan periode, filter periode (bawaan periode aktif). Komponen `RefSelect` untuk pilihan dari API.
 - Backend: `GET /lecturers` (dosen aktif, hanya `id` dan `name`; izin `lecturer.read` untuk Staf Akademik, Staf Prodi, Admin). Respons kelas memuat `courseCode`, `courseName`, `periodLabel`, `lecturerName` (hanya baca).

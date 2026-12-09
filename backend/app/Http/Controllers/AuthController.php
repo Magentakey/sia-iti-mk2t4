@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -75,6 +77,62 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         return ApiResponse::success($this->userData($request->user()));
+    }
+
+    /**
+     * Ubah kontak atau ganti password sendiri. Hanya field yang diizinkan kontrak
+     * (phone, currentPassword, newPassword) yang dibaca; role, status, prodi, username diabaikan (E-02).
+     */
+    public function updateMe(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $data = $request->validate([
+            'phone' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9+ -]{5,20}$/'],
+            'currentPassword' => ['required_with:newPassword', 'string', 'max:255'],
+            'newPassword' => ['sometimes', 'string', 'min:8', 'max:255'],
+        ]);
+
+        if (isset($data['newPassword'])) {
+            if (! Hash::check($data['currentPassword'], $user->password)) {
+                Audit::record('auth.password_change_failed', actor: $user, request: $request);
+
+                throw ValidationException::withMessages(['currentPassword' => 'Password saat ini salah.']);
+            }
+            if ($data['newPassword'] === $data['currentPassword']) {
+                throw ValidationException::withMessages(['newPassword' => 'Password baru harus berbeda.']);
+            }
+        }
+
+        $changes = [];
+        if (array_key_exists('phone', $data)) {
+            $changes['phone'] = $data['phone'];
+        }
+        if (isset($data['newPassword'])) {
+            $changes['password'] = $data['newPassword'];
+        }
+
+        if ($changes !== []) {
+            $old = ['phone' => $user->phone];
+            $user->update($changes);
+
+            if (isset($data['newPassword'])) {
+                // Sesi lain dicabut; sesi yang dipakai sekarang tetap berjalan.
+                $current = $user->currentAccessToken();
+                $tokens = $user->tokens();
+                if ($current instanceof PersonalAccessToken) {
+                    $tokens->where('id', '!=', $current->id);
+                }
+                $tokens->delete();
+                Audit::record('auth.password_changed', actor: $user, request: $request, objectType: 'user', objectId: $user->id);
+            }
+
+            if (array_key_exists('phone', $data)) {
+                Audit::record('profile.update', actor: $user, request: $request, objectType: 'user', objectId: $user->id, old: $old, new: ['phone' => $user->phone]);
+            }
+        }
+
+        return ApiResponse::success($this->userData($user->refresh()), 'Profil diperbarui.');
     }
 
     private function throttleKey(string $username, ?string $ip): string
