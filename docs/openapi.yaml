@@ -16,6 +16,7 @@ tags:
   - name: Auth
   - name: Profil
   - name: Master data
+  - name: Audit
 
 paths:
   /health-check:
@@ -337,6 +338,27 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /audit-logs:
+    get:
+      tags: [Audit]
+      operationId: listAuditLogs
+      summary: Daftar catatan audit (hanya Admin, hanya baca)
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - name: action
+          in: query
+          description: Filter aksi persis, misalnya auth.login_failed
+          schema: { type: string }
+        - name: userId
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200': { $ref: '#/components/responses/AuditLogList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -586,6 +608,21 @@ components:
         name: { type: string, example: A }
         quota: { type: integer, minimum: 1, example: 40 }
 
+    AuditLog:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        createdAt: { type: string, format: date-time }
+        userId: { type: string, nullable: true }
+        actorUsername: { type: string, nullable: true }
+        action: { type: string, example: auth.login_failed }
+        objectType: { type: string, nullable: true }
+        objectId: { type: string, nullable: true }
+        oldValues: { type: object, nullable: true }
+        newValues: { type: object, nullable: true }
+        reason: { type: string, nullable: true }
+        ipAddress: { type: string, nullable: true }
+
   responses:
     Health:
       description: Layanan hidup
@@ -645,6 +682,19 @@ components:
               - type: object
                 properties:
                   data: { $ref: '#/components/schemas/StudyProgram' }
+    AuditLogList:
+      description: Daftar catatan audit
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditLog' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
     StudyProgramList:
       description: Daftar program studi
       content:

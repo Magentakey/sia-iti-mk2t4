@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\Audit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -21,8 +22,8 @@ class AuthController extends Controller
     public function login(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'username' => ['required', 'string'],
-            'password' => ['required', 'string'],
+            'username' => ['required', 'string', 'max:100'],
+            'password' => ['required', 'string', 'max:255'],
         ]);
 
         $key = $this->throttleKey($data['username'], $request->ip());
@@ -48,12 +49,18 @@ class AuthController extends Controller
         if (! $user || ! $passwordOk || $user->status !== 'aktif') {
             RateLimiter::hit($key, self::DECAY_SECONDS);
 
-            Log::warning('auth.login_failed', ['username' => $data['username'], 'ip' => $request->ip()]);
+            Audit::record('auth.login_failed', actor: $user, request: $request, username: $data['username']);
+
+            if (RateLimiter::attempts($key) >= self::MAX_FAILED_ATTEMPTS) {
+                Audit::record('auth.account_locked', actor: $user, request: $request, username: $data['username']);
+            }
 
             return ApiResponse::error('Username atau password salah.', 401, 'invalid_credentials');
         }
 
         RateLimiter::clear($key);
+
+        Audit::record('auth.login_success', actor: $user, request: $request);
 
         $token = $user->createToken('access', ['*'], now()->addMinutes(15));
 

@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Middleware\EnsurePermission;
+use App\Http\Middleware\SecurityHeaders;
 use App\Support\ApiResponse;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
@@ -18,7 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->alias(['permission' => EnsurePermission::class]);
+        $middleware->append(SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->render(function (ValidationException $e, Request $r) {
@@ -29,6 +33,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (AuthenticationException $e, Request $r) {
             if ($r->is('api/*')) {
                 return ApiResponse::error('Belum login', 401, 'unauthenticated');
+            }
+        });
+        $exceptions->render(function (AuthorizationException $e, Request $r) {
+            if ($r->is('api/*')) {
+                return ApiResponse::error('Anda tidak memiliki akses ke sumber daya ini.', 403, 'forbidden');
             }
         });
         $exceptions->render(function (ModelNotFoundException|NotFoundHttpException $e, Request $r) {

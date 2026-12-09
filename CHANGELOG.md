@@ -6,21 +6,33 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
-### 10:30 10/12/2026 · v1.6.1 · Perbaikan login (STRIDE S-01)
+### 02:10 10/12/2026 · v1.7.0 · Audit log dan RBAC dasar (STRIDE R-01, R-03, E-01, I-03)
+- Tabel `audit_logs` (ULID, pelaku, aksi, objek, nilai lama/baru, alasan, IP). Append-only: model menolak update/delete dan trigger PostgreSQL menolak `UPDATE`/`DELETE` langsung. Field `password/token/secret/otp` otomatis dibuang. Helper `App\Support\Audit::record()`.
+- Tercatat: `auth.login_success`, `auth.login_failed`, `auth.account_locked`, `authz.denied`.
+- `GET /audit-logs` (hanya Admin, paginasi, filter `action` dan `userId`), kontrak ditambahkan di `openapi.yaml`.
+- RBAC: `config/permissions.php` (matriks izin), middleware `permission:<izin>`, default tolak; `AuthorizationException` dirender 403 `forbidden`. Ringkasan di `docs/rbac.md`.
+- Header keamanan (`nosniff`, `X-Frame-Options`, `Referrer-Policy`), `X-Powered-By` disembunyikan.
+- Validasi login: `username` maks 100, `password` maks 255 karakter.
+- Tes grup `stride` baru: `AuditLogTest` (R-01, R-03, akses Admin) dan `AuthorizationTest` (tiap sel matriks, izin tidak dikenal ditolak, route login wajib punya izin, header, error 404 tanpa detail internal).
+- Status: diuji oleh pengembang pada 10/12/2026: `php artisan test` 38 lulus (200 assertion), grup `stride` 28 lulus (158 assertion), Pint lulus. Belum di-commit.
+
+## Sudah di main
+
+### 01:55 10/12/2026 · v1.6.1 · Perbaikan login (STRIDE S-01)
 
 - `AuthController::login` memakai `ApiResponse` (code integer, `error.type`), bukan JSON manual.
 - Pembatasan 5 gagal/menit per akun+IP (429 + `Retry-After`); berhasil login mereset hitungan.
 - Waktu respons seragam: akun tidak ada tetap diperiksa terhadap hash tiruan; pesan error sama untuk salah/tidak ada/nonaktif.
 - Gagal login dicatat di log (`auth.login_failed`); pindah ke audit_logs nanti.
 - Tes baru grup `stride`: S-01 (4 tes), I-03, E-01 (semua route API wajib `auth:sanctum` kecuali daftar publik).
-- Status: diuji oleh pengembang pada 10/12/2026: `php artisan test` 16 lulus (80 assertion), grup `stride` 7 lulus (42 assertion). Belum di-commit.
+- Status: diuji oleh pengembang pada 10/12/2026: `php artisan test` 16 lulus (80 assertion), grup `stride` 7 lulus (42 assertion). Merged ke main (PR #10).
 
 ### 00:36 10/12/2026 · v1.6.0 · Dokumentasi kerja dan QA keamanan STRIDE
 - Folder `docs/` diperluas: `README.md` (indeks), `api-conventions.md`, `domain.md`, `styleguide.md`, `workflow.md`, `stride.md`. `openapi.yaml` tetap di folder yang sama.
 - `CLAUDE.md` di root sebagai pintu masuk untuk AI dan kontributor.
 - `docs/stride.md`: 18 ancaman dengan kontrol, minggu penerapan, dan status; checklist keamanan per PR; daftar uji wajib; temuan awal pada kode (8 temuan); log bukti dan risiko residual.
 - Aturan kerja baru: uji keamanan bergrup `stride` (`php artisan test --group=stride`), checklist STRIDE di setiap PR, entri changelog di setiap PR.
-- Status: belum diuji (dokumen belum ditinjau tim dan belum di-commit).
+- Status: merged ke main (PR #10); dokumen belum ditinjau tim.
 
 ### 23:32 9/12/2026 · v1.5.0 · Frontend minggu 2: login, layout per role, master data
 - Token desain dari Figma (warna, font Poppins/Inter/IBM Plex Mono, jarak, radius) di `frontend/src/theme.css`.
@@ -30,9 +42,7 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 - Halaman master data (MST-02): program studi, periode akademik, mata kuliah (daftar, cari, paginasi, tambah, ubah), kelas ditawarkan (daftar saja).
 - Dependensi baru: `react-router-dom`, `@phosphor-icons/react`.
 - Batasan: refresh halaman = login ulang (menunggu `/auth/refresh`); kelas ditawarkan belum bisa tambah atau ubah; menu KRS, jadwal, nilai, presensi, laporan masih "belum dibangun"; tampilan login belum ada di Figma.
-- Status: diuji manual oleh pengembang pada 10/12/2026 (hasil baik); belum di-commit. Build dan uji ke mock Prism juga lulus di sandbox.
-
-## Sudah di main
+- Status: diuji manual oleh pengembang pada 10/12/2026 (hasil baik); merged ke main (PR #10).
 
 ### 06:17 3/12/2026 · v1.4.2 · Dokumentasi menjalankan di lokal
 - README dilengkapi: prasyarat, database, backend, frontend, akun contoh, mock API, masalah umum. Password DB dev diseragamkan menjadi `pw`. (PR #9)
