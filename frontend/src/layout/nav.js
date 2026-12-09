@@ -1,6 +1,6 @@
 import {
   Buildings, CalendarBlank, ChalkboardTeacher, ChartBar, ClipboardText,
-  GraduationCap, House, ListChecks, BookOpen, UsersThree,
+  DoorOpen, GraduationCap, House, ListChecks, BookOpen, UsersThree,
 } from '@phosphor-icons/react';
 
 export const ROLE_LABEL = {
@@ -18,6 +18,7 @@ const master = {
   studyPrograms: { label: 'Program studi', to: '/master/program-studi', icon: GraduationCap },
   periods: { label: 'Periode akademik', to: '/master/periode', icon: CalendarBlank },
   courses: { label: 'Mata kuliah', to: '/master/mata-kuliah', icon: BookOpen },
+  rooms: { label: 'Ruang', to: '/master/ruang', icon: DoorOpen },
   classes: { label: 'Kelas ditawarkan', to: '/master/kelas', icon: Buildings },
 };
 
@@ -41,15 +42,15 @@ export const NAV = {
   ],
   staf_akademik: [
     { items: [home] },
-    { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.classes] },
+    { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
   ],
   staf_prodi: [
     { items: [home] },
-    { title: 'Master data', items: [master.courses, master.classes] },
+    { title: 'Master data', items: [master.courses, master.rooms, master.classes] },
   ],
   admin: [
     { items: [home] },
-    { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.classes] },
+    { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
     { title: 'Administrasi', items: [{ label: 'Akun pengguna', to: '/master/akun', icon: UsersThree }] },
   ],
   pimpinan: [

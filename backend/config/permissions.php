@@ -17,6 +17,10 @@ $semua = array_map(fn (Role $r) => $r->value, Role::cases());
 return [
     'master.read' => $semua,
     'study_program.write' => [Role::Admin->value, Role::StafAkademik->value],
+    'study_program.head' => [Role::Admin->value, Role::StafAkademik->value],
+    'room.write' => [Role::Admin->value, Role::StafAkademik->value],
+    'advisor.read' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value],
+    'advisor.manage' => [Role::StafAkademik->value, Role::StafProdi->value],
     'period.write' => [Role::StafAkademik->value],
     'course.write' => [Role::StafAkademik->value, Role::StafProdi->value],
     'class.write' => [Role::StafAkademik->value, Role::StafProdi->value],

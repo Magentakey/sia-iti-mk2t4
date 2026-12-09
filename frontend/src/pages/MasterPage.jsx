@@ -57,6 +57,21 @@ export const MASTER = {
       { key: 'credits', label: 'SKS', type: 'number' },
     ],
   },
+  ruang: {
+    title: 'Ruang', endpoint: '/rooms', writeRoles: ['staf_akademik', 'admin'], search: true,
+    columns: [
+      { key: 'code', header: 'Kode', mono: true },
+      { key: 'name', header: 'Nama ruang' },
+      { key: 'capacity', header: 'Kapasitas', num: true },
+      { key: 'status', header: 'Status', render: (r) => <Badge tone={r.status === 'aktif' ? 'success' : 'neutral'}>{r.status}</Badge> },
+    ],
+    fields: [
+      { key: 'code', label: 'Kode', type: 'text', hint: 'Huruf, angka, titik, strip. Contoh: LAB-1' },
+      { key: 'name', label: 'Nama ruang', type: 'text' },
+      { key: 'capacity', label: 'Kapasitas', type: 'number' },
+      { key: 'status', label: 'Status', type: 'select', options: ['aktif', 'nonaktif'] },
+    ],
+  },
   kelas: {
     title: 'Kelas ditawarkan', endpoint: '/class-offerings', writeRoles: ['staf_akademik', 'staf_prodi'], search: false,
     periodFilter: true,

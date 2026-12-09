@@ -68,7 +68,7 @@ class SessionController extends Controller
             'accessToken' => $access,
             'tokenType' => 'Bearer',
             'expiresIn' => config('session_tokens.access_ttl_minutes') * 60,
-            'user' => UserPayload::make($user),
+            'user' => UserPayload::make($user, true),
         ], 'Sesi diperbarui.')->withCookie($cookie);
     }
 

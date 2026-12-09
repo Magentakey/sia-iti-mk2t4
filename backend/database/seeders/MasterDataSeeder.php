@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\AcademicPeriod;
 use App\Models\ClassOffering;
 use App\Models\Course;
+use App\Models\Room;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -27,6 +28,10 @@ class MasterDataSeeder extends Seeder
         $struktur = Course::create(['code' => 'IF102', 'name' => 'Struktur Data', 'credits' => 3]);
         $struktur->prerequisites()->sync([$algo->id]);
         $basisData = Course::create(['code' => 'IF201', 'name' => 'Basis Data', 'credits' => 3]);
+
+        Room::create(['code' => 'R101', 'name' => 'Ruang Kuliah 101', 'capacity' => 40]);
+        Room::create(['code' => 'R102', 'name' => 'Ruang Kuliah 102', 'capacity' => 40]);
+        Room::create(['code' => 'LAB1', 'name' => 'Laboratorium Komputer 1', 'capacity' => 30]);
 
         $dosen = User::where('username', 'dosen01')->first();
 

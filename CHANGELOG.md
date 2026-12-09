@@ -6,6 +6,24 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 07:00 10/12/2026 · v1.12.0 · Ruang, Kaprodi, Dosen PA, dan BR-16 (STRIDE I-02, E-01, E-02, R-01)
+- Ruang: `GET /rooms`, `GET /rooms/{id}` (semua role), `POST/PATCH /rooms` (Staf Akademik, Admin). Kode unik, kapasitas 1-1000, status aktif/nonaktif, tidak ada hapus. Halaman Master data > Ruang di frontend.
+- Kaprodi: `PUT /study-programs/{id}/head` (Staf Akademik, Admin). Dosen aktif dari prodi itu; kolom `head_id` tidak bisa diisi lewat POST/PATCH program studi. Respons program studi memuat `headId` dan `headName`.
+- Dosen PA: `GET/POST /advisor-assignments`, `POST /advisor-assignments/{id}/end`. Satu mahasiswa satu Dosen PA aktif (juga indeks unik di database); mengganti dosen mengakhiri penugasan lama dan menyimpan riwayat. Staf Prodi hanya melihat dan menugaskan mahasiswa prodinya (I-02); mahasiswa prodi lain dijawab sama seperti tidak ada.
+- BR-16 ditegakkan dua arah di server dengan kunci baris dosen dalam transaksi: Dosen PA tidak bisa jadi Kaprodi dan sebaliknya.
+- `relations.isKaprodi` dan `relations.isDosenPa` dihitung server pada `GET /me`, login, refresh, dan `PATCH /me` (tidak di token, tidak di daftar akun).
+- Pengelolaan akun: dosen yang Kaprodi atau masih Dosen PA tidak bisa dinonaktifkan, diganti role, atau dipindah prodi (422); mahasiswa yang dinonaktifkan atau diganti role kehilangan Dosen PA aktifnya.
+- Izin baru: `study_program.head`, `room.write`, `advisor.read`, `advisor.manage` (lihat `docs/rbac.md`). Audit: `room.create`, `room.update`, `study_program.head_set`, `advisor.assign`, `advisor.end`.
+- Migrasi baru `2026_12_10_220000_create_rooms_and_advisors`: jalankan `php artisan migrate`. Tes baru `RoomTest` dan `AcademicRelationTest` (grup `stride`). Seeder lokal menambah 3 ruang contoh (hanya pada database baru).
+- Asumsi yang perlu disetujui tim: Dosen PA harus satu prodi dengan mahasiswa; Staf Prodi boleh menetapkan Dosen PA prodinya; hanya Staf Akademik dan Admin menetapkan Kaprodi.
+- Belum: halaman frontend untuk menetapkan Kaprodi dan Dosen PA (API sudah ada), pemakaian relasi pada KRS dan nilai (modul belum ada), 2FA.
+- Status: backend diuji oleh pengembang pada 10/12/2026: `php artisan test` 208 lulus (1362 assertion), grup `stride` 177 lulus (1052 assertion), Pint lulus (82 file). Satu temuan saat uji pertama (status ruang `null` pada respons buat) sudah diperbaiki. Halaman Ruang di frontend: lint dan build lulus, belum dicoba ke backend asli.
+
+### 06:25 10/12/2026 · v1.11.1 · CI frontend
+- Workflow `.github/workflows/frontend.yml`: `npm ci`, `npm run lint`, `npm run build` (Node 22, cache npm) pada setiap PR dan push ke `main` yang mengubah `frontend/`. Berdiri sendiri, tidak mengubah workflow backend.
+- `docs/workflow.md` diperbarui. Lint lokal punya 3 peringatan lama (`only-export-components` di `AuthContext` dan `MasterPage`, `set-state-in-effect` di `MasterPage`); peringatan tidak menggagalkan job.
+- Status: belum diuji di GitHub Actions (lint dan build sudah lulus di lokal).
+
 ### 06:10 10/12/2026 · v1.11.0 · Lupa dan reset password (STRIDE S-03, bagian reset)
 - `POST /auth/forgot-password`: respons selalu sama (email terdaftar atau tidak), email hanya dikirim ke akun aktif. Token acak 64 karakter, hanya hash SHA-256 yang disimpan (`password_resets`), berlaku 30 menit, permintaan baru membatalkan tautan lama. Dibatasi 5 per menit per IP dan 3 per jam per email.
 - `POST /auth/reset-password`: token, password minimal 8, `passwordConfirmation` harus sama. Token salah, kedaluwarsa, bekas, atau akun nonaktif dibalas 422 `token` dengan pesan sama. Berhasil: password diganti, token ditandai terpakai, semua sesi (access dan refresh) dicabut. Dibatasi 10 per menit per IP.

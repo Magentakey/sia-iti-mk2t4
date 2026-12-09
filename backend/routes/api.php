@@ -1,14 +1,17 @@
 <?php
 
 use App\Http\Controllers\AcademicPeriodController;
+use App\Http\Controllers\AdvisorAssignmentController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClassOfferingController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\LecturerController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\RoomController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\StudyProgramController;
+use App\Http\Controllers\StudyProgramHeadController;
 use App\Http\Controllers\UserController;
 use App\Support\ApiResponse;
 use Illuminate\Support\Facades\Route;
@@ -56,6 +59,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/courses/{id}', [CourseController::class, 'show']);
             Route::get('/class-offerings', [ClassOfferingController::class, 'index']);
             Route::get('/class-offerings/{id}', [ClassOfferingController::class, 'show']);
+            Route::get('/rooms', [RoomController::class, 'index']);
+            Route::get('/rooms/{id}', [RoomController::class, 'show']);
         });
 
         Route::get('/lecturers', [LecturerController::class, 'index'])->middleware('permission:lecturer.read');
@@ -63,6 +68,16 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:study_program.write')->group(function () {
             Route::post('/study-programs', [StudyProgramController::class, 'store']);
             Route::patch('/study-programs/{id}', [StudyProgramController::class, 'update']);
+        });
+        Route::put('/study-programs/{id}/head', [StudyProgramHeadController::class, 'update'])->middleware('permission:study_program.head');
+        Route::middleware('permission:room.write')->group(function () {
+            Route::post('/rooms', [RoomController::class, 'store']);
+            Route::patch('/rooms/{id}', [RoomController::class, 'update']);
+        });
+        Route::get('/advisor-assignments', [AdvisorAssignmentController::class, 'index'])->middleware('permission:advisor.read');
+        Route::middleware('permission:advisor.manage')->group(function () {
+            Route::post('/advisor-assignments', [AdvisorAssignmentController::class, 'store']);
+            Route::post('/advisor-assignments/{id}/end', [AdvisorAssignmentController::class, 'end']);
         });
         Route::middleware('permission:period.write')->group(function () {
             Route::post('/academic-periods', [AcademicPeriodController::class, 'store']);
