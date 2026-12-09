@@ -1,35 +1,34 @@
-import { useState } from 'react';
-import { api, setToken } from './api';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { useAuth } from './auth/AuthContext';
+import AppShell from './layout/AppShell';
+import { NAV } from './layout/nav';
+import Home from './pages/Home';
+import Login from './pages/Login';
+import MasterPage, { MASTER } from './pages/MasterPage';
+import Soon from './pages/Soon';
+
+function RequireAuth({ children }) {
+  const { user } = useAuth();
+  return user ? children : <Navigate to="/login" replace />;
+}
 
 export default function App() {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [user, setUser] = useState(null);
-
-  async function onSubmit(e) {
-    e.preventDefault();
-    setError('');
-    try {
-      const res = await api('/auth/login', { method: 'POST', body: { username, password } });
-      setToken(res.data.accessToken);
-      setUser(res.data.user);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  if (user) {
-    return <p>Halo, {user.name} ({user.role})</p>;
-  }
+  const { user } = useAuth();
+  const soonPaths = user
+    ? [...new Set((NAV[user.role] || []).flatMap((g) => g.items).filter((i) => i.soon).map((i) => i.to))]
+    : [];
 
   return (
-    <form onSubmit={onSubmit}>
-      <h1>Masuk SIA</h1>
-      <input placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
-      <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      <button type="submit">Masuk</button>
-      {error && <p role="alert">{error}</p>}
-    </form>
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route element={<RequireAuth><AppShell /></RequireAuth>}>
+        <Route index element={<Home />} />
+        {Object.entries(MASTER).map(([slug, config]) => (
+          <Route key={slug} path={`master/${slug}`} element={<MasterPage key={slug} config={config} />} />
+        ))}
+        {soonPaths.map((p) => <Route key={p} path={p} element={<Soon />} />)}
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
