@@ -10,7 +10,9 @@ Route::prefix('v1')->group(function () {
         'time' => now()->toIso8601String(),
     ]));
 
-    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    // Pembatasan khusus login (5 gagal/menit per akun+IP) ada di AuthController.
+    // throttle di sini hanya batas kasar per IP/pengguna.
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:100,1');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
