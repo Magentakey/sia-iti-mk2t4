@@ -6,6 +6,24 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 06:00 10/12/2026 · v1.8.1 · Form kelas di frontend, daftar dosen, kunci periode selesai
+- Frontend: halaman Kelas ditawarkan bisa tambah dan ubah (pilih mata kuliah, periode, dosen; cari dosen; mata kuliah dan periode terkunci saat ubah), kolom nama mata kuliah, dosen, dan periode, filter periode (bawaan periode aktif). Komponen `RefSelect` untuk pilihan dari API.
+- Backend: `GET /lecturers` (dosen aktif, hanya `id` dan `name`; izin `lecturer.read` untuk Staf Akademik, Staf Prodi, Admin). Respons kelas memuat `courseCode`, `courseName`, `periodLabel`, `lecturerName` (hanya baca).
+- Kelas pada periode `selesai` terkunci: ubah dibalas 409 `period_closed`, buat atau pindah ke periode selesai ditolak 422.
+- Aturan kunci jam kuliah untuk pertemuan dan presensi dicatat di `docs/domain.md` dan daftar uji `docs/stride.md` (dibangun bersama modul presensi).
+- Tes baru: nama terbaca, kunci periode selesai (T-02), matriks `lecturer.read` (E-01), daftar dosen hanya id dan nama (I-03). Frontend: lint dan build lulus; form dicoba terhadap mock Prism di sandbox.
+- Status: diuji oleh pengembang pada 10/12/2026: `php artisan test` 97 lulus (592 assertion), grup `stride` 66 lulus (282 assertion), Pint lulus (59 file). Form kelas diuji manual ke backend asli (`migrate:fresh --seed`): daftar, filter periode, tambah, dan ubah berjalan. Belum di-commit.
+
+### 05:20 10/12/2026 · v1.8.0 · Backend master data (MST-01)
+- Tabel dan model: `academic_periods`, `courses` (+ `course_prerequisites`), `class_offerings`; `study_programs` sudah ada. Indeks unik parsial: hanya satu periode `aktif`.
+- Endpoint sesuai `openapi.yaml`: daftar (cari `q`, `perPage` maks 100), detail, tambah, ubah (PATCH) untuk program studi, periode akademik, mata kuliah, dan kelas. Respons lewat `ApiResponse`.
+- Izin: baca `master.read` (semua role); tulis `study_program.write`, `period.write`, `course.write`, `class.write` (matriks di `config/permissions.php`, `docs/rbac.md`). `master.write` diganti izin per sumber daya.
+- Aturan: kode unik; SKS 1 sampai 8; prasyarat tidak boleh diri sendiri atau melingkar; tahun akademik berurutan dan jendela buka sebelum tutup; satu dosen aktif per kelas; kuota 1 sampai 500 dan tidak di bawah jumlah terisi; `filled` tidak bisa diisi dari request.
+- Semua tulis master tercatat di audit log dengan nilai lama dan baru. Pencarian memakai parameter terikat dan karakter `%` `_` dianggap biasa.
+- `MasterDataSeeder` (data dummy) hanya jalan di lingkungan `local`.
+- Tes baru: `MasterDataTest` (hak tulis tiap role x sumber daya, mass assignment E-02, validasi, siklus prasyarat, audit R-01, pencarian aman, 404).
+- Status: diuji oleh pengembang pada 10/12/2026: `php artisan test` 87 lulus (556 assertion), grup `stride` 57 lulus (251 assertion), Pint lulus (58 file). Digabung ke PR yang sama dengan v1.8.1.
+
 ### 02:10 10/12/2026 · v1.7.0 · Audit log dan RBAC dasar (STRIDE R-01, R-03, E-01, I-03)
 - Tabel `audit_logs` (ULID, pelaku, aksi, objek, nilai lama/baru, alasan, IP). Append-only: model menolak update/delete dan trigger PostgreSQL menolak `UPDATE`/`DELETE` langsung. Field `password/token/secret/otp` otomatis dibuang. Helper `App\Support\Audit::record()`.
 - Tercatat: `auth.login_success`, `auth.login_failed`, `auth.account_locked`, `authz.denied`.
