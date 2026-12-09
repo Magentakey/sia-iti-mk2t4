@@ -15,6 +15,10 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 |---|---|---|---|---|---|---|
 | `master.read` | ya | ya | ya | ya | ya | ya |
 | `study_program.write` | | | ya | | ya | |
+| `study_program.head` | | | ya | | ya | |
+| `room.write` | | | ya | | ya | |
+| `advisor.read` | | | ya | ya | ya | |
+| `advisor.manage` | | | ya | ya | | |
 | `period.write` | | | ya | | | |
 | `course.write` | | | ya | ya | | |
 | `class.write` | | | ya | ya | | |
@@ -31,7 +35,7 @@ Tabel `audit_logs` bersifat append-only (R-03): model menolak update/delete, dan
 Mencatat kejadian dari kode: `Audit::record('aksi', actor: $user, objectType: ..., objectId: ..., old: [...], new: [...], reason: '...')`.
 Field yang namanya memuat `password`, `token`, `secret`, atau `otp` otomatis dibuang dari nilai lama/baru.
 
-Aksi yang sudah tercatat: `auth.login_success`, `auth.login_failed`, `auth.account_locked`, `authz.denied`, serta `study_program|academic_period|course|class_offering` `.create` dan `.update` (dengan nilai lama dan baru), `user.create`, `user.update` (nilai lama dan baru), `user.password_reset`, `auth.password_changed`, `auth.password_change_failed`, `profile.update`, `auth.logout`, `auth.logout_all`, `auth.refresh_reuse_detected`.
+Aksi yang sudah tercatat: `auth.login_success`, `auth.login_failed`, `auth.account_locked`, `authz.denied`, serta `study_program|academic_period|course|class_offering` `.create` dan `.update` (dengan nilai lama dan baru), `user.create`, `user.update` (nilai lama dan baru), `user.password_reset`, `auth.password_changed`, `auth.password_change_failed`, `profile.update`, `auth.logout`, `auth.logout_all`, `auth.refresh_reuse_detected`, `room.create`, `room.update`, `study_program.head_set`, `advisor.assign`, `advisor.end`.
 
 ## Pengelolaan akun (`user.manage`, hanya Admin)
 - Endpoint: `GET/POST /users`, `GET/PATCH /users/{id}`, `PUT /users/{id}/password`.
@@ -40,7 +44,17 @@ Aksi yang sudah tercatat: `auth.login_success`, `auth.login_failed`, `auth.accou
 - Admin tidak bisa mengubah role atau menonaktifkan akunnya sendiri.
 - Dosen yang masih mengampu kelas tidak bisa dipindah role.
 - Hanya field yang tervalidasi yang disimpan (E-02): `id`, `googleEmail`, `photoUrl`, `remember_token`, dan field asing diabaikan.
-- Belum ada: penetapan Kaprodi dan Dosen PA serta aturan BR-16 (tabel relasinya belum ada), 2FA wajib untuk role berhak tinggi, penghapusan akun (sengaja tidak ada; pakai `status: nonaktif`).
+- Dosen yang Kaprodi atau masih Dosen PA tidak bisa dinonaktifkan, diganti role, atau dipindah prodi (422); mahasiswa yang dinonaktifkan atau diganti role otomatis kehilangan Dosen PA aktifnya.
+- Belum ada: 2FA wajib untuk role berhak tinggi, penghapusan akun (sengaja tidak ada; pakai `status: nonaktif`).
 
 ## Profil sendiri (`PATCH /me`, cukup login)
 Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `username`, `studyProgramId`, `email`, `identityNumber` diabaikan. Ganti password wajib password lama yang benar, password baru harus beda, sesi lain dicabut, dan dibatasi 5 permintaan per menit.
+
+## Kaprodi, Dosen PA, dan Ruang
+- Kaprodi dan Dosen PA bukan role; keduanya relasi pada akun Dosen yang dihitung server (`relations.isKaprodi`, `relations.isDosenPa` di `GET /me`, login, dan refresh).
+- Kaprodi: `PUT /study-programs/{id}/head` (Staf Akademik, Admin). Satu dosen aktif dari prodi itu, satu dosen hanya satu prodi. Kolom `head_id` tidak bisa diisi lewat `POST` atau `PATCH` program studi (E-02).
+- Dosen PA: `POST /advisor-assignments`, `POST /advisor-assignments/{id}/end` (Staf Akademik, Staf Prodi); `GET /advisor-assignments` (ditambah Admin). Satu mahasiswa hanya satu Dosen PA aktif (dijaga juga oleh indeks unik di database); mengganti dosen mengakhiri penugasan lama dan menyimpan riwayatnya.
+- BR-16 dijaga dua arah dengan kunci baris dosen di dalam transaksi: Dosen PA tidak bisa jadi Kaprodi, Kaprodi tidak bisa jadi Dosen PA.
+- Scope (I-02): Staf Prodi hanya melihat dan mengubah penugasan mahasiswa prodinya sendiri; mahasiswa prodi lain dijawab sama seperti tidak ada (422 pada penugasan, 404 pada mengakhiri). Staf Akademik dan Admin lintas prodi (Admin hanya baca).
+- Ruang: `GET /rooms` semua role; `POST/PATCH /rooms` Staf Akademik dan Admin; tidak ada hapus (pakai `status: nonaktif`).
+- Asumsi yang perlu disetujui tim: Dosen PA harus dari prodi yang sama dengan mahasiswa; Staf Prodi boleh menetapkan Dosen PA prodinya; hanya Staf Akademik dan Admin yang menetapkan Kaprodi.

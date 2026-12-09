@@ -7,9 +7,10 @@ use App\Models\User;
 /** Bentuk data akun di respons: daftar field eksplisit, bukan serialisasi model (I-03). */
 class UserPayload
 {
-    public static function make(User $user): array
+    /** $relations: tambahkan relasi Kaprodi/Dosen PA (dihitung server, 2 kueri); hanya untuk respons satu akun. */
+    public static function make(User $user, bool $relations = false): array
     {
-        return [
+        $payload = [
             'id' => $user->id,
             'username' => $user->username,
             'name' => $user->name,
@@ -22,5 +23,7 @@ class UserPayload
             'studyProgramId' => $user->study_program_id,
             'status' => $user->status,
         ];
+
+        return $relations ? $payload + ['relations' => AcademicRelations::of($user)] : $payload;
     }
 }

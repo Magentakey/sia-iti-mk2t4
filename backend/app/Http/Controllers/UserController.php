@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Models\AdvisorAssignment;
 use App\Models\ClassOffering;
 use App\Models\User;
+use App\Support\AcademicRelations;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\Listing;
@@ -122,6 +124,17 @@ class UserController extends Controller
             throw ValidationException::withMessages(['role' => 'Dosen masih mengampu kelas. Pindahkan kelasnya dulu.']);
         }
 
+        $wasStudent = $user->role === Role::Mahasiswa;
+        $prodiChanged = $newProdi !== $user->study_program_id;
+        if ($user->role === Role::Dosen && ($roleChanged || $deactivated || $prodiChanged)) {
+            if (AcademicRelations::isKaprodi($user)) {
+                throw ValidationException::withMessages([$roleChanged ? 'role' : ($deactivated ? 'status' : 'studyProgramId') => 'Dosen ini Kaprodi. Lepaskan jabatan Kaprodi dulu.']);
+            }
+            if (AcademicRelations::isDosenPa($user)) {
+                throw ValidationException::withMessages([$roleChanged ? 'role' : ($deactivated ? 'status' : 'studyProgramId') => 'Dosen ini masih Dosen PA. Akhiri penugasannya dulu.']);
+            }
+        }
+
         $old = $this->audited($user);
 
         $user->update(array_filter([
@@ -132,6 +145,11 @@ class UserController extends Controller
             'email' => 'email', 'studyProgramId' => 'study_program_id',
             'identityNumber' => 'identity_number', 'phone' => 'phone',
         ]));
+
+        // Mahasiswa yang dinonaktifkan atau berganti role tidak lagi punya Dosen PA aktif.
+        if ($wasStudent && ($roleChanged || $deactivated)) {
+            AdvisorAssignment::where('student_id', $user->id)->whereNull('ended_at')->update(['ended_at' => now()]);
+        }
 
         // Role berubah atau akun dinonaktifkan: semua token dicabut agar berlaku seketika.
         if ($roleChanged || $deactivated) {

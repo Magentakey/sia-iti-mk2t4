@@ -18,7 +18,7 @@ class StudyProgramController extends Controller
     {
         $request->validate(Listing::rules());
 
-        $page = Listing::search(StudyProgram::query(), ['code', 'name'], $request->query('q'))
+        $page = Listing::search(StudyProgram::query()->with('head'), ['code', 'name'], $request->query('q'))
             ->orderBy('code')
             ->paginate(Listing::perPage($request));
 
@@ -27,7 +27,7 @@ class StudyProgramController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        return ApiResponse::success($this->item(StudyProgram::findOrFail($id)));
+        return ApiResponse::success($this->item(StudyProgram::with('head')->findOrFail($id)));
     }
 
     public function store(Request $request): JsonResponse
@@ -63,8 +63,13 @@ class StudyProgramController extends Controller
         ]);
     }
 
+    public static function itemOf(StudyProgram $p): array
+    {
+        return (new self)->item($p);
+    }
+
     private function item(StudyProgram $p): array
     {
-        return ['id' => $p->id, 'code' => $p->code, 'name' => $p->name];
+        return ['id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'headId' => $p->head_id, 'headName' => $p->head?->name];
     }
 }

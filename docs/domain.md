@@ -6,7 +6,7 @@ Ringkasan untuk kerja harian, diambil dari rancangan dan lembar STRIDE. Nomor BR
 - Enam role: Mahasiswa, Dosen, Staf Akademik, Staf Prodi, Admin, Pimpinan.
 - Kaprodi dan Dosen PA adalah relasi pada akun Dosen, dihitung server di setiap request, tidak disimpan di token.
 - Staf Prodi dan Kaprodi dibatasi pada prodinya sendiri (kolom `prodiId`/`study_program_id`). Dosen PA hanya pada mahasiswa bimbingannya. Pimpinan hanya melihat agregat.
-- Satu dosen tidak boleh menjadi Kaprodi sekaligus Dosen PA (BR-16). Ditolak server.
+- Satu dosen tidak boleh menjadi Kaprodi sekaligus Dosen PA (BR-16). Ditolak server dua arah (penetapan Kaprodi dan penetapan Dosen PA). Penugasan Dosen PA menyimpan riwayat; satu mahasiswa hanya punya satu Dosen PA aktif. Detail: `rbac.md` bagian Kaprodi, Dosen PA, dan Ruang.
 
 ## Alur dan aturan yang sudah disepakati
 - KRS dua tahap: Dosen PA lalu Kaprodi. Override ada, tidak dapat melewati 24 SKS.

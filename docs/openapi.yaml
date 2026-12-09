@@ -17,6 +17,7 @@ tags:
   - name: Profil
   - name: Akun
   - name: Master data
+  - name: Akademik
   - name: Audit
 
 paths:
@@ -194,6 +195,150 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
+
+  /study-programs/{id}/head:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [Akademik]
+      operationId: setStudyProgramHead
+      summary: Tetapkan atau lepas Kaprodi (Staf Akademik, Admin)
+      description: >
+        `lecturerId: null` melepas Kaprodi. Dosen harus aktif dan dari program studi ini.
+        Dosen yang masih menjadi Dosen PA ditolak (BR-16). Kaprodi tidak bisa diisi lewat PATCH program studi.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lecturerId]
+              properties:
+                lecturerId: { type: string, nullable: true }
+      responses:
+        '200': { $ref: '#/components/responses/StudyProgramOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /rooms:
+    get:
+      tags: [Master data]
+      operationId: listRooms
+      summary: Daftar ruang
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - { $ref: '#/components/parameters/Search' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [aktif, nonaktif] }
+      responses:
+        '200': { $ref: '#/components/responses/RoomList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Master data]
+      operationId: createRoom
+      summary: Tambah ruang (Staf Akademik, Admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoomInput' }
+      responses:
+        '201': { $ref: '#/components/responses/RoomOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /rooms/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Master data]
+      operationId: getRoom
+      summary: Detail ruang
+      responses:
+        '200': { $ref: '#/components/responses/RoomOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Master data]
+      operationId: updateRoom
+      summary: Ubah ruang (Staf Akademik, Admin). Tidak ada hapus, pakai status nonaktif.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoomInput' }
+      responses:
+        '200': { $ref: '#/components/responses/RoomOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /advisor-assignments:
+    get:
+      tags: [Akademik]
+      operationId: listAdvisorAssignments
+      summary: Daftar penugasan Dosen PA (Staf Akademik, Staf Prodi, Admin)
+      description: Staf Prodi hanya melihat mahasiswa prodinya sendiri. Bawaan hanya penugasan aktif.
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - { $ref: '#/components/parameters/Search' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [aktif, selesai, semua], default: aktif }
+        - name: studentId
+          in: query
+          schema: { type: string }
+        - name: lecturerId
+          in: query
+          schema: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/AdvisorList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Akademik]
+      operationId: assignAdvisor
+      summary: Tetapkan Dosen PA mahasiswa (Staf Akademik, Staf Prodi prodinya)
+      description: >
+        Mahasiswa dan dosen harus aktif dan dari program studi yang sama. Kaprodi ditolak (BR-16).
+        Bila mahasiswa sudah punya Dosen PA, penugasan lama diakhiri dan riwayatnya disimpan.
+        Mahasiswa di luar prodi Staf Prodi dijawab sama seperti tidak ada.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId, lecturerId]
+              properties:
+                studentId: { type: string }
+                lecturerId: { type: string }
+      responses:
+        '201': { $ref: '#/components/responses/AdvisorOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /advisor-assignments/{id}/end:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Akademik]
+      operationId: endAdvisorAssignment
+      summary: Akhiri penugasan Dosen PA (tidak dihapus, riwayat tetap)
+      responses:
+        '200': { $ref: '#/components/responses/AdvisorOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Penugasan sudah berakhir (error.type conflict) }
 
   /academic-periods:
     get:
@@ -671,6 +816,37 @@ components:
         identityNumber: { type: string, nullable: true }
         phone: { type: string, nullable: true }
 
+    Room:
+      type: object
+      required: [id, code, name, capacity, status]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        code: { type: string, example: R101 }
+        name: { type: string, example: Ruang Kuliah 101 }
+        capacity: { type: integer, minimum: 1, maximum: 1000, example: 40 }
+        status: { type: string, enum: [aktif, nonaktif] }
+
+    RoomInput:
+      type: object
+      required: [code, name, capacity]
+      properties:
+        code: { type: string, pattern: '^[A-Za-z0-9_.-]{1,20}$', example: R101 }
+        name: { type: string, maxLength: 100 }
+        capacity: { type: integer, minimum: 1, maximum: 1000 }
+        status: { type: string, enum: [aktif, nonaktif] }
+
+    AdvisorAssignment:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        studentId: { type: string }
+        studentName: { type: string }
+        studentIdentityNumber: { type: string, nullable: true }
+        lecturerId: { type: string }
+        lecturerName: { type: string }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time, nullable: true }
+
     StudyProgram:
       type: object
       required: [id, code, name]
@@ -678,6 +854,8 @@ components:
         id: { $ref: '#/components/schemas/Ulid' }
         code: { type: string, example: TI }
         name: { type: string, example: Teknik Informatika }
+        headId: { type: string, nullable: true, description: 'Akun dosen Kaprodi, hanya lewat PUT head' }
+        headName: { type: string, nullable: true }
 
     StudyProgramInput:
       type: object
@@ -848,6 +1026,52 @@ components:
               - type: object
                 properties:
                   data: { $ref: '#/components/schemas/User' }
+    RoomOne:
+      description: Satu ruang
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Room' }
+    RoomList:
+      description: Daftar ruang
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Room' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
+    AdvisorOne:
+      description: Satu penugasan Dosen PA
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/AdvisorAssignment' }
+    AdvisorList:
+      description: Daftar penugasan Dosen PA
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdvisorAssignment' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
     StudyProgramOne:
       description: Satu program studi
       content:

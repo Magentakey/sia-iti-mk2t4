@@ -71,13 +71,13 @@ class AuthController extends Controller
             'accessToken' => $access,
             'tokenType' => 'Bearer',
             'expiresIn' => config('session_tokens.access_ttl_minutes') * 60,
-            'user' => UserPayload::make($user),
+            'user' => UserPayload::make($user, true),
         ], 'Login berhasil.')->withCookie($cookie);
     }
 
     public function me(Request $request): JsonResponse
     {
-        return ApiResponse::success(UserPayload::make($request->user()));
+        return ApiResponse::success(UserPayload::make($request->user(), true));
     }
 
     /**
@@ -128,7 +128,7 @@ class AuthController extends Controller
             }
         }
 
-        return ApiResponse::success(UserPayload::make($user->refresh()), 'Profil diperbarui.');
+        return ApiResponse::success(UserPayload::make($user->refresh(), true), 'Profil diperbarui.');
     }
 
     private function throttleKey(string $username, ?string $ip): string

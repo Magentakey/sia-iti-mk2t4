@@ -7,7 +7,7 @@
 - Jangan commit `.env`, rahasia, atau `node_modules`. Cek `git status` sebelum `git add`.
 
 ## CI (GitHub Actions)
-Backend: `pint --test` dan `php artisan test` (PostgreSQL 16). Frontend: tambahkan job `npm ci && npm run lint && npm run build` (belum ada).
+Backend: `pint --test` dan `php artisan test` (PostgreSQL 16). Frontend (`.github/workflows/frontend.yml`, jalan bila `frontend/` berubah): `npm ci`, `npm run lint`, `npm run build` (Node 22). Peringatan lint tidak menggagalkan job, hanya error.
 
 ## Perintah harian
 ```
