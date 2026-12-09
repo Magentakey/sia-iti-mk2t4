@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\Listing;
+use App\Support\Sessions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -134,7 +135,7 @@ class UserController extends Controller
 
         // Role berubah atau akun dinonaktifkan: semua token dicabut agar berlaku seketika.
         if ($roleChanged || $deactivated) {
-            $user->tokens()->delete();
+            Sessions::revokeAll($user);
         }
 
         Audit::record('user.update', actor: $request->user(), request: $request, objectType: 'user', objectId: $user->id, old: $old, new: $this->audited($user));
@@ -149,7 +150,7 @@ class UserController extends Controller
         $data = $request->validate(['password' => ['required', 'string', 'min:8', 'max:255']]);
 
         $user->update(['password' => $data['password']]);
-        $user->tokens()->delete();
+        Sessions::revokeAll($user);
 
         Audit::record('user.password_reset', actor: $request->user(), request: $request, objectType: 'user', objectId: $user->id);
 

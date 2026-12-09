@@ -8,7 +8,7 @@ import { Field } from './ui';
  * `currentLabel` dipakai bila nilai tersimpan belum ada di 100 opsi pertama (saat ubah data).
  */
 export default function RefSelect({
-  label, endpoint, optionLabel, value, onChange, error, disabled, searchable, currentLabel, placeholder = 'Pilih...',
+  label, hint, endpoint, optionLabel, value, onChange, error, disabled, searchable, currentLabel, placeholder = 'Pilih...',
 }) {
   const id = useId();
   const [options, setOptions] = useState([]);
@@ -42,7 +42,7 @@ export default function RefSelect({
   ];
 
   return (
-    <Field label={label} error={error || (state === 'failed' ? 'Pilihan gagal dimuat.' : '')} id={id}>
+    <Field label={label} hint={hint} error={error || (state === 'failed' ? 'Pilihan gagal dimuat.' : '')} id={id}>
       {searchable && !disabled && (
         <input
           className="input ref-search"

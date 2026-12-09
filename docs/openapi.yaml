@@ -50,18 +50,36 @@ paths:
     post:
       tags: [Auth]
       operationId: refreshToken
-      summary: Perbarui access token memakai refresh token (cookie)
-      description: Refresh token dirotasi setiap dipakai.
+      summary: Perbarui access token memakai refresh token (cookie httpOnly)
+      description: >
+        Refresh token dibaca dari cookie `refresh_token` (httpOnly, SameSite strict, path /api/v1/auth, 7 hari)
+        dan dirotasi setiap dipakai: respons membawa cookie baru dan access token baru. Di server hanya hash
+        yang disimpan. Memakai ulang token lama (di luar jeda 10 detik untuk permintaan ganda) dianggap pencurian
+        dan mencabut seluruh sesi perangkat itu. Satu sesi paling lama 30 hari sejak login. Permintaan dengan header
+        Origin di luar daftar CORS ditolak 403. Maks 30 permintaan per menit.
       security: []
       responses:
         '200': { $ref: '#/components/responses/Login' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /auth/logout:
     post:
       tags: [Auth]
       operationId: logout
-      summary: Keluar dan cabut refresh token
+      summary: Keluar dari perangkat ini dan cabut refresh token
+      description: >
+        Cukup dengan cookie refresh token (access token boleh sudah kedaluwarsa). Selalu 200 dan menghapus cookie.
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /auth/logout-all:
+    post:
+      tags: [Auth]
+      operationId: logoutAll
+      summary: Keluar dari semua perangkat (mencabut semua access dan refresh token akun)
       responses:
         '200': { $ref: '#/components/responses/Empty' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -71,7 +89,7 @@ paths:
       tags: [Auth]
       operationId: forgotPassword
       summary: Minta tautan reset password
-      description: Respons selalu sama, baik email terdaftar atau tidak.
+      description: Respons selalu sama, baik email terdaftar atau tidak (juga saat dibatasi 3 permintaan per email per jam). Email berisi tautan `FRONTEND_URL/reset-password?token=...`, hanya untuk akun aktif; permintaan baru membatalkan tautan lama.
       security: []
       requestBody:
         required: true
@@ -81,12 +99,14 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Empty' }
         '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Lebih dari 5 permintaan per menit dari satu IP, ada header Retry-After }
 
   /auth/reset-password:
     post:
       tags: [Auth]
       operationId: resetPassword
       summary: Atur password baru memakai token sekali pakai (berlaku 30 menit)
+      description: Token salah, kedaluwarsa, sudah dipakai, atau akun nonaktif dibalas 422 pada field `token` dengan pesan yang sama. Berhasil mencabut semua sesi akun.
       security: []
       requestBody:
         required: true
@@ -96,6 +116,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Empty' }
         '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Lebih dari 10 permintaan per menit dari satu IP, ada header Retry-After }
 
   /me:
     get:

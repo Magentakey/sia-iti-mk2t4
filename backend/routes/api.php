@@ -6,6 +6,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClassOfferingController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\LecturerController;
+use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\SessionController;
 use App\Http\Controllers\StudyProgramController;
 use App\Http\Controllers\UserController;
 use App\Support\ApiResponse;
@@ -20,9 +22,16 @@ Route::prefix('v1')->group(function () {
     // Pembatasan khusus login (5 gagal/menit per akun+IP) ada di AuthController.
     // throttle di sini hanya batas kasar per IP/pengguna.
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:100,1');
+    // Refresh dan logout dibaca dari cookie httpOnly, jadi tanpa auth:sanctum (access token boleh sudah kedaluwarsa).
+    Route::post('/auth/refresh', [SessionController::class, 'refresh'])->middleware('throttle:30,1');
+    Route::post('/auth/logout', [SessionController::class, 'logout'])->middleware('throttle:30,1');
+    // Lupa/reset password: publik, dibatasi per IP (batas per email ada di controller).
+    Route::post('/auth/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:5,1');
+    Route::post('/auth/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
+        Route::post('/auth/logout-all', [SessionController::class, 'logoutAll']);
         // Ganti password butuh password lama: dibatasi 5 per menit per akun (S-01).
         Route::patch('/me', [AuthController::class, 'updateMe'])->middleware('throttle:5,1');
 
