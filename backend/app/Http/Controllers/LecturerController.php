@@ -13,10 +13,15 @@ class LecturerController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $request->validate(Listing::rules());
+        $request->validate(Listing::rules() + ['studyProgramId' => ['sometimes', 'string']]);
+
+        $query = User::where('role', Role::Dosen->value)->where('status', 'aktif');
+        if ($request->query('studyProgramId')) {
+            $query->where('study_program_id', $request->query('studyProgramId'));
+        }
 
         $page = Listing::search(
-            User::where('role', Role::Dosen->value)->where('status', 'aktif'),
+            $query,
             ['name', 'username'],
             $request->query('q'),
         )->orderBy('name')->paginate(Listing::perPage($request));

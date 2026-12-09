@@ -2,12 +2,15 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import AppShell from './layout/AppShell';
 import { NAV } from './layout/nav';
+import AdvisorPage from './pages/AdvisorPage';
 import ForgotPassword from './pages/ForgotPassword';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import MasterPage, { MASTER } from './pages/MasterPage';
 import ResetPassword from './pages/ResetPassword';
 import Soon from './pages/Soon';
+
+const ADVISOR_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
@@ -35,6 +38,10 @@ export default function App() {
             element={config.readRoles && !config.readRoles.includes(user?.role) ? <Navigate to="/" replace /> : <MasterPage key={slug} config={config} />}
           />
         ))}
+        <Route
+          path="akademik/dosen-pa"
+          element={ADVISOR_ROLES.includes(user?.role) ? <AdvisorPage /> : <Navigate to="/" replace />}
+        />
         {soonPaths.map((p) => <Route key={p} path={p} element={<Soon />} />)}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

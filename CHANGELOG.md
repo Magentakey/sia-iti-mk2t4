@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 07:40 10/12/2026 · v1.13.0 · Halaman Dosen PA dan Kaprodi (STRIDE I-02, I-03, E-01)
+- Frontend: halaman Akademik > Dosen PA (Staf Akademik, Staf Prodi, Admin): daftar mahasiswa aktif beserta Dosen PA, cari nama atau NRP, filter "belum punya Dosen PA" dan program studi, tetapkan atau ganti Dosen PA, akhiri penugasan (Admin hanya melihat). Halaman Program studi: kolom Kaprodi dan tombol atur Kaprodi (Staf Akademik, Admin) dengan opsi "Tanpa Kaprodi" untuk melepas. Semua aturan (BR-16, prodi sama, scope) tetap diputuskan server; pesan 422 server ditampilkan di form.
+- Backend: `GET /students` (izin `advisor.read`): mahasiswa aktif dengan `advisorAssignmentId`, `advisorId`, `advisorName`; Staf Prodi dibatasi ke prodinya (Staf Prodi tanpa prodi tidak melihat siapa pun); filter `q`, `studyProgramId`, `advisor=ada|tanpa`. Respons hanya 7 field tanpa email atau telepon. `GET /lecturers` menerima filter `studyProgramId` (output tetap id dan nama). Tanpa migrasi baru.
+- Tes baru `StudentListTest` (13 tes, grup `stride`): hak akses 6 role, login wajib, scope prodi, Staf Prodi tanpa prodi, hanya mahasiswa aktif, filter dan pencarian, bentuk respons, filter dosen per prodi.
+- Status: diuji oleh pengembang pada 10/12/2026: `php artisan test` 221 lulus (1400 assertion), grup `stride` 190 lulus (1090 assertion), Pint lulus (84 file). Uji manual di browser berhasil: Kaprodi TI ditetapkan, BR-16 ditolak dengan pesan di dialog (Kaprodi tidak bisa jadi Dosen PA), Dosen PA ditetapkan dan diakhiri. Dialog Kaprodi dan Dosen PA menampilkan petunjuk bila prodi belum punya dosen aktif.
+
 ### 07:00 10/12/2026 · v1.12.0 · Ruang, Kaprodi, Dosen PA, dan BR-16 (STRIDE I-02, E-01, E-02, R-01)
 - Ruang: `GET /rooms`, `GET /rooms/{id}` (semua role), `POST/PATCH /rooms` (Staf Akademik, Admin). Kode unik, kapasitas 1-1000, status aktif/nonaktif, tidak ada hapus. Halaman Master data > Ruang di frontend.
 - Kaprodi: `PUT /study-programs/{id}/head` (Staf Akademik, Admin). Dosen aktif dari prodi itu; kolom `head_id` tidak bisa diisi lewat POST/PATCH program studi. Respons program studi memuat `headId` dan `headName`.
