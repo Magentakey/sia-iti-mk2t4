@@ -15,6 +15,7 @@ tags:
   - name: Sistem
   - name: Auth
   - name: Profil
+  - name: Akun
   - name: Master data
   - name: Audit
 
@@ -107,7 +108,7 @@ paths:
     patch:
       tags: [Profil]
       operationId: updateMe
-      summary: Ubah kontak atau ganti password
+      summary: Ubah kontak atau ganti password (hanya phone, currentPassword, newPassword; field lain diabaikan; maks 5 permintaan per menit)
       requestBody:
         required: true
         content:
@@ -117,6 +118,7 @@ paths:
         '200': { $ref: '#/components/responses/Me' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Terlalu banyak percobaan, ada header Retry-After }
 
   /study-programs:
     get:
@@ -357,6 +359,98 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /users:
+    get:
+      tags: [Akun]
+      operationId: listUsers
+      summary: Daftar akun (hanya Admin)
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - { $ref: '#/components/parameters/Search' }
+        - name: role
+          in: query
+          schema: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [aktif, nonaktif] }
+        - name: studyProgramId
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200': { $ref: '#/components/responses/UserList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Akun]
+      operationId: createUser
+      summary: Tambah akun (hanya Admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserCreate' }
+      responses:
+        '201': { $ref: '#/components/responses/UserOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /users/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Akun]
+      operationId: getUser
+      summary: Detail akun (hanya Admin)
+      responses:
+        '200': { $ref: '#/components/responses/UserOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Akun]
+      operationId: updateUser
+      summary: >
+        Ubah akun (hanya Admin). Role berubah atau akun dinonaktifkan mencabut semua token akun itu.
+        Admin tidak bisa mengubah role atau menonaktifkan akunnya sendiri. Dosen yang masih mengampu kelas
+        tidak bisa dipindah role. Username, password, dan googleEmail tidak bisa diubah lewat endpoint ini.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/UserOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /users/{id}/password:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [Akun]
+      operationId: resetUserPassword
+      summary: Atur ulang password akun (hanya Admin); semua token akun itu dicabut
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, format: password, minLength: 8 }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /audit-logs:
     get:
       tags: [Audit]
@@ -528,6 +622,33 @@ components:
         phone: { type: string, nullable: true }
         currentPassword: { type: string, format: password }
         newPassword: { type: string, format: password, minLength: 8 }
+
+    UserCreate:
+      type: object
+      required: [username, name, role, password]
+      description: Studi program wajib untuk staf_prodi, dosen, mahasiswa. Field lain (id, googleEmail, photoUrl) diabaikan.
+      properties:
+        username: { type: string, pattern: '^[a-z0-9._-]{3,50}$', example: mahasiswa02 }
+        name: { type: string, maxLength: 150 }
+        email: { type: string, nullable: true, format: email }
+        role: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan] }
+        status: { type: string, enum: [aktif, nonaktif], default: aktif }
+        studyProgramId: { type: string, nullable: true }
+        identityNumber: { type: string, nullable: true, pattern: '^[A-Za-z0-9.-]{3,30}$' }
+        phone: { type: string, nullable: true, pattern: '^[0-9+ -]{5,20}$' }
+        password: { type: string, format: password, minLength: 8 }
+
+    UserUpdate:
+      type: object
+      description: Semua field opsional. Username dan password tidak bisa diubah di sini.
+      properties:
+        name: { type: string, maxLength: 150 }
+        email: { type: string, nullable: true, format: email }
+        role: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan] }
+        status: { type: string, enum: [aktif, nonaktif] }
+        studyProgramId: { type: string, nullable: true }
+        identityNumber: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
 
     StudyProgram:
       type: object
@@ -716,6 +837,29 @@ components:
               - type: object
                 properties:
                   data: { $ref: '#/components/schemas/StudyProgram' }
+    UserOne:
+      description: Satu akun
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+    UserList:
+      description: Daftar akun
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/User' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
     LecturerList:
       description: Daftar dosen aktif
       content:
