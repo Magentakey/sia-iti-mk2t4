@@ -1,0 +1,60 @@
+import {
+  Buildings, CalendarBlank, ChalkboardTeacher, ChartBar, ClipboardText,
+  GraduationCap, House, ListChecks, BookOpen,
+} from '@phosphor-icons/react';
+
+export const ROLE_LABEL = {
+  mahasiswa: 'Mahasiswa',
+  dosen: 'Dosen',
+  staf_akademik: 'Staf Akademik',
+  staf_prodi: 'Staf Prodi',
+  admin: 'Admin',
+  pimpinan: 'Pimpinan',
+};
+
+const home = { label: 'Beranda', to: '/', icon: House };
+
+const master = {
+  studyPrograms: { label: 'Program studi', to: '/master/program-studi', icon: GraduationCap },
+  periods: { label: 'Periode akademik', to: '/master/periode', icon: CalendarBlank },
+  courses: { label: 'Mata kuliah', to: '/master/mata-kuliah', icon: BookOpen },
+  classes: { label: 'Kelas ditawarkan', to: '/master/kelas', icon: Buildings },
+};
+
+// Item bergrup. `soon: true` = halaman belum dibangun (tampil "Segera hadir").
+export const NAV = {
+  mahasiswa: [
+    { items: [home] },
+    { title: 'Akademik', items: [
+      { label: 'KRS', to: '/krs', icon: ClipboardText, soon: true },
+      { label: 'Jadwal', to: '/jadwal', icon: CalendarBlank, soon: true },
+      { label: 'Nilai dan KHS', to: '/nilai', icon: ListChecks, soon: true },
+    ] },
+  ],
+  dosen: [
+    { items: [home] },
+    { title: 'Mengajar', items: [
+      { label: 'Kelas saya', to: '/kelas-saya', icon: ChalkboardTeacher, soon: true },
+      { label: 'Presensi', to: '/presensi', icon: ClipboardText, soon: true },
+      { label: 'Nilai', to: '/nilai', icon: ListChecks, soon: true },
+    ] },
+  ],
+  staf_akademik: [
+    { items: [home] },
+    { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.classes] },
+  ],
+  staf_prodi: [
+    { items: [home] },
+    { title: 'Master data', items: [master.courses, master.classes] },
+  ],
+  admin: [
+    { items: [home] },
+    { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.classes] },
+  ],
+  pimpinan: [
+    { items: [home] },
+    { title: 'Laporan', items: [{ label: 'Ringkasan', to: '/laporan', icon: ChartBar, soon: true }] },
+  ],
+};
+
+export const allItems = (role) => (NAV[role] || []).flatMap((g) => g.items);

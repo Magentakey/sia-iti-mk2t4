@@ -1,0 +1,112 @@
+# QA keamanan dengan STRIDE
+
+Acuan: Lembar Kerja STRIDE SIA ITI Tim Lentera (6 Des 2026). Ini cara kerjanya sehari-hari: ancaman dicek sebelum fitur ditulis, kontrolnya diuji otomatis, dan buktinya dicatat. Detail skenario dan penilaian ada di lembar kerja; file ini ringkasannya dan status penerapannya.
+Pengujian hanya pada aplikasi dan lingkungan milik tim (lokal, staging) dengan data dummy. Jangan menguji sistem produksi ITI atau aplikasi tim lain.
+
+## Alur untuk setiap fitur
+1. **Sebelum menulis kode:** cari ID ancaman yang menyentuh fitur di tabel di bawah. Baca kontrolnya.
+2. **Saat menulis kode:** terapkan kontrolnya di server (validasi FormRequest, Policy, scope, transaksi, audit log).
+3. **Tulis uji keamanan** bersama uji fungsi. Penamaan: `test_<id>_<perilaku>` dan grup `stride`.
+   ```php
+   use PHPUnit\Framework\Attributes\Group;
+
+   #[Group('stride')]
+   public function test_e01_mahasiswa_cannot_call_lecturer_endpoint(): void { ... }
+   ```
+   Jalankan semua: `php artisan test --group=stride`.
+4. **Isi checklist di deskripsi PR** (di bawah).
+5. **Catat bukti** di tabel "Log bukti" di bawah dan perbarui kolom Status.
+
+## Checklist keamanan per PR
+Salin ke deskripsi PR. Coret yang tidak relevan dengan alasan.
+- [ ] ID ancaman yang disentuh: ...
+- [ ] Aturan akademik dan otorisasi diputuskan di server, bukan frontend
+- [ ] Endpoint baru butuh login (kecuali daftar publik) dan memeriksa role, relasi, dan kepemilikan (default tolak)
+- [ ] Data per prodi, kelas, atau pemilik memakai scope di query
+- [ ] Input lewat FormRequest dengan field yang diizinkan eksplisit (tidak ada mass assignment)
+- [ ] Respons lewat API Resource atau whitelist, tanpa hash, rahasia, atau field sensitif
+- [ ] Aksi penting (nilai, jadwal, role, override, keputusan KRS) masuk audit log: pelaku, waktu, nilai lama dan baru, alasan
+- [ ] Listing berpaginasi, proses berat tidak sinkron, ada batas frekuensi bila perlu
+- [ ] Uji keamanan ditulis (grup `stride`) termasuk kasus ditolak, dan semua lulus
+- [ ] Tidak ada secret atau data pribadi sungguhan di kode, log, atau repository
+- [ ] Kontrak `openapi.yaml` diperbarui
+
+## Daftar ancaman dan status
+
+Risiko awal = Likelihood x Impact (skala 1-5). Kritis 17-25, Tinggi 10-16, Sedang 5-9. Minggu mengikuti rencana penerapan di lembar kerja.
+Status: `belum` = belum diterapkan, `sebagian` = sebagian kontrol ada, `ada` = kontrol dan ujinya ada.
+
+| ID | Ancaman | Risiko awal | Kontrol utama | Minggu | Status |
+|---|---|---|---|---|---|
+| S-01 | Tebak password atau credential stuffing | 16 Tinggi | Rate limit login 5 gagal/menit per akun+IP (429), hash kuat, 2FA wajib Admin/Staf Akademik/Pimpinan, pesan error seragam, log login gagal | 1-2 | sebagian (rate limit, pesan seragam, waktu seragam selesai; sisa 2FA dan audit log) |
+| S-02 | Pencurian atau pemakaian ulang token | 12 Tinggi | Access 15 menit di memori, refresh 7 hari dirotasi dan di-hash, cookie httpOnly/Secure/SameSite, deteksi reuse mencabut rantai, logout dan logout-all | 1-2 | sebagian |
+| S-03 | Penyalahgunaan Google OAuth dan reset password | 12 Tinggi | Validasi `state`, hanya email terdaftar dan terverifikasi, kaitan hanya dari sesi sah, token reset acak sekali pakai 30 menit di-hash | 2-3 | belum |
+| T-01 | Manipulasi request KRS (SKS, prasyarat, bentrok, jendela) | 15 Tinggi | Semua aturan di server, urutan validasi, transaksi dan kunci per mahasiswa, batas SKS dari riwayat IPK server | 3 | belum |
+| T-02 | Ubah nilai tanpa hak | 15 Tinggi | Policy dosen pengampu, bobot 100%, jendela input, kunci dan koreksi dengan persetujuan Kaprodi, field eksplisit | 4-5 | belum |
+| T-03 | XSS tersimpan dan berkas berbahaya | 16 Tinggi | Sanitasi teks kaya di server (allowlist tag), validasi tipe dari ekstensi dan isi, SVG ditolak, nama acak, penyimpanan di luar folder publik, `nosniff` | 4-5 | belum |
+| R-01 | Menyangkal perubahan nilai, jadwal, role, override | 12 Tinggi | Audit log otomatis dari server: pelaku, waktu, objek, nilai lama dan baru, alasan | 1-2 | belum |
+| R-02 | Menyangkal persetujuan KRS atau penguncian nilai | 9 Sedang | `approvedBy`, waktu, catatan pada keputusan; status kunci dengan pelaku dan waktu | 3-5 | belum |
+| R-03 | Log diubah atau dihapus | 8 Sedang | Tabel audit append-only, tanpa endpoint ubah atau hapus, Admin hanya baca, hak DB dibatasi | 1-2 | belum |
+| I-01 | IDOR: baca data akademik pengguna lain | **20 Kritis** | Setiap endpoint cek kepemilikan, peserta kelas hanya dengan KRS Disetujui, komentar privat hanya pemilik dan dosen | semua | belum |
+| I-02 | Baca data lintas prodi atau lintas bimbingan | 16 Tinggi | Scope `prodiId`, relasi Dosen PA dihitung server, Pimpinan hanya agregat | semua | belum |
+| I-03 | Kebocoran informasi teknis dan secret | 12 Tinggi | `APP_DEBUG=false` di luar lokal, handler error seragam, API Resource menyembunyikan field sensitif, secret hanya di `.env`, header CSP dan nosniff | semua | sebagian |
+| D-01 | Banjir request saat puncak KRS | 16 Tinggi | Throttle 100/menit per akun, paginasi wajib, indeks, Redis, uji beban k6 | 3-5 | belum |
+| D-02 | Unggah dan ekspor berat menghabiskan sumber daya | 9 Sedang | Batas 10 MB dan tipe, PDF dan ekspor lewat antrean dengan batas frekuensi | 4-5 | belum |
+| D-03 | Kuota terlampaui atau kursi ditahan | 12 Tinggi | Update kuota bersyarat atomik, kunci mahasiswa, unik (mahasiswa, mata kuliah, periode), idempotensi | 3 | belum |
+| E-01 | Mahasiswa memanggil endpoint dosen/staf/admin | **20 Kritis** | RBAC dan relasi di server, default tolak, matriks izin jadi uji otomatis | semua | belum |
+| E-02 | Mass assignment role, prodi, jabatan | 15 Tinggi | FormRequest whitelist, `PATCH /me` hanya foto, kontak, password, BR-16 ditegakkan | 2 | belum |
+| E-03 | Akun berhak tinggi diambil alih atau override disalahgunakan | 10 Tinggi | 2FA wajib, override dan koreksi wajib alasan dan tercatat, persetujuan Kaprodi, Admin tanpa akses nilai | 2-5 | belum |
+
+Prioritas pertama: **I-01 dan E-01** (Kritis) lewat matriks izin dan uji IDOR, lalu S-01 dan R-01.
+
+## Temuan pada kode saat ini (10 Des 2026)
+Hasil tinjauan `backend/` dan `frontend/` di `main`:
+
+| # | Temuan | Ancaman | Tindakan |
+|---|---|---|---|
+| 1 | Login membalas `code` berupa string ("OK", "INVALID_CREDENTIALS") dan `error` kosong. Kontrak: `code` bilangan bulat dan `error.type`. Controller menulis JSON sendiri, bukan `ApiResponse` | konsistensi, I-03 | Pakai `ApiResponse`, tambah uji kontrak |
+| 2 | ~~Throttle login `10,1` per IP umum~~ **Selesai v1.6.1** | S-01 | Rate limiter khusus login akun+IP, 429 |
+| 3 | Login gagal belum tercatat | S-01, R-03 | Catat ke audit log setelah tabel audit ada |
+| 4 | ~~Hash::check dilewati bila username tidak ada~~ **Selesai v1.6.1** | S-01 | Hash dummy |
+| 5 | Belum ada logout, pencabutan token, refresh, dan rotasi | S-02 | Tambah `/auth/refresh` dan `/auth/logout`, simpan hash refresh token |
+| 6 | Belum ada middleware role, Policy, dan tabel audit | E-01, R-01 | Mulai dari matriks izin dan uji "semua route kecuali daftar publik wajib login" |
+| 7 | `.env.example` berisi `APP_DEBUG=true` | I-03 | Aman untuk lokal. Wajib `false` di staging dan produksi, masukkan ke checklist deploy |
+| 8 | Frontend belum punya CSP dan header keamanan | S-02, I-03 | Diatur di reverse proxy atau respons API bersama T6 |
+
+Sudah sesuai rencana: token di memori (bukan localStorage), respons `user` memakai whitelist field (tanpa hash), pesan login gagal seragam, token akses 15 menit, `.env` tidak masuk git.
+
+## Uji wajib (dari lembar kerja)
+- S-01: login gagal berulang terkunci dan 429; akun berhak tinggi tanpa 2FA ditolak.
+- S-02: token kedaluwarsa atau dicabut ditolak; pemakaian ulang refresh token lama mencabut rantai.
+- S-03: email Google tidak terdaftar ditolak; token reset kedaluwarsa atau bekas ditolak.
+- T-01: request dengan SKS dimanipulasi ditolak; uji BR-01 sampai BR-05 dan BR-15.
+- T-02: dosen non-pengampu 403; nilai terkunci tidak bisa diubah langsung.
+- T-03: payload XSS di teks kaya disanitasi; berkas SVG atau tipe palsu ditolak.
+- R-01/R-02: setiap jenis perubahan menghasilkan entri audit lengkap.
+- R-03: daftar route tidak memuat ubah atau hapus log.
+- I-01: mahasiswa A tidak bisa membaca data mahasiswa B (ganti ID di request).
+- I-02: Staf Prodi tidak bisa membaca prodi lain; Dosen PA tidak bisa membaca mahasiswa non-bimbingan.
+- I-03: respons tidak memuat field sensitif; `APP_DEBUG=false` memberi error seragam.
+- D-01: uji beban k6 skenario KRS dibuka, target p95 di bawah 1 detik baca dan 2 detik tulis.
+- D-03: **50 request paralel ke kelas berkuota 30 menghasilkan tepat 30 berhasil.**
+- E-01: mahasiswa ke endpoint dosen/staf/admin ditolak; matriks peran-endpoint otomatis.
+- E-02: field `role` yang dikirim di `PATCH /me` diabaikan; penetapan melanggar BR-16 ditolak.
+- E-03: akun Admin/Staf Akademik/Pimpinan tanpa 2FA ditolak; override melewati 24 SKS ditolak.
+
+## Keputusan yang masih "usulan"
+Belum diputuskan tim, dicatat sebagai keterbatasan: deteksi reuse refresh token mencabut seluruh rantai; wajib ganti password setelah reset Admin; antivirus untuk arsip; Swagger hanya di non-produksi; batas ukuran hasil dekompresi arsip; batas jumlah pengajuan-pembatalan KRS per periode. Putuskan lalu hapus tanda "usulan" di sini dan di lembar kerja.
+
+## Risiko residual (ditinjau tiap akhir minggu)
+Diisi setelah kontrol diterapkan: skor L x I ulang dan alasannya. Risiko yang belum tertangani dinyatakan terbuka dan tidak dianggap layak rilis (Kritis dan Tinggi wajib tertangani sebelum rilis).
+
+| ID | Risiko awal | Risiko residual | Alasan | Tanggal |
+|---|---|---|---|---|
+| (kosong) | | | | |
+
+## Log bukti
+Satu baris per bukti yang bisa diverifikasi (perintah, hasil, PR). Dipakai untuk lembar kerja dan presentasi.
+
+| Tanggal | ID | Uji / perintah | Hasil | PR / commit |
+|---|---|---|---|---|
+| 7 Des 2026 | S-01, S-02 (sebagian) | `php artisan test`; uji manual login dan `/me` | 8 test lulus (33 assertion); pesan login gagal seragam; token `expiresIn` 900 | (lihat lembar kerja) |
+| 10 Des 2026 | S-01, I-03, E-01 | `php artisan test` dan `--group=stride` | 16 test lulus (80 assertion); stride 7 lulus (42 assertion) | (lihat lembar kerja) |

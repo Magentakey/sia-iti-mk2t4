@@ -1,0 +1,95 @@
+/*
+  Token desain SIA ITI T4 — diambil dari Figma "UI-UX-SIA-ITI-T4" (halaman 00 Foundation).
+  UI belum final: ubah nilai di file ini saja, jangan di tiap halaman.
+  Simpan sebagai frontend/src/theme.css dan impor sekali di main.jsx: import './theme.css'
+*/
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root {
+  /* Utama - biru tua */
+  --primary-50: #eef4f9;   /* hover baris, tab/modul aktif, latar info */
+  --primary-100: #dce7f2;  /* baris terpilih, chip, teks sekunder di navy */
+  --primary-500: #134074;  /* tombol utama, link, fokus, tab aktif, info */
+  --primary-600: #0f3561;  /* hover tombol utama */
+  --primary-700: #0c2b50;  /* pressed tombol utama */
+  --primary-800: #1a3a63;  /* hover di area navy */
+  --primary-900: #0b2545;  /* navy: bilah atas, sidebar, tooltip */
+
+  /* Kedua - biru muda (hanya di area navy, bukan teks di putih) */
+  --secondary-200: #c3d6eb;
+  --secondary-500: #8db4de;
+
+  /* Warna kelas (pilihan dosen) */
+  --kelas-biru: #1967d2;
+  --kelas-hijau: #188038;
+  --kelas-toska: #00796b;
+  --kelas-ungu: #7b1fa2;
+  --kelas-merah-muda: #c2185b;
+  --kelas-oranye: #b45309;
+  --kelas-abu: #5f6368;
+  --kelas-indigo: #3949ab;
+
+  /* Netral */
+  --neutral-bg: #ffffff;
+  --neutral-subtle: #f5f6f8;        /* header tabel, input read-only */
+  --neutral-surface: #ffffff;       /* kartu, tabel, modal, input */
+  --neutral-border: #dde0e8;
+  --neutral-border-strong: #c5cad6;
+  --neutral-border-input: #858e9c;  /* garis input/select/textarea */
+  --neutral-text: #1b2430;
+  --neutral-text-muted: #5a6675;
+  --neutral-text-disabled: #9aa3af;
+  --neutral-disabled-bg: #e6e9ee;
+  --neutral-white: #ffffff;
+  --neutral-on-dark: var(--primary-100);
+
+  /* Semantik */
+  --success: #276b43;        /* disetujui, hadir, final */
+  --success-bg: #e6f3eb;
+  --success-on-dark: #7dd3a0;
+  --danger: #b3261e;         /* ditolak, alpa, bentrok, hapus */
+  --danger-bg: #fbe9e7;
+  --warning: #8a5300;
+  --warning-bg: #fbf1df;
+  --info: var(--primary-500);
+  --info-bg: var(--primary-50);
+
+  /* Overlay (nilai scrim dan shadow ada di Figma, belum diekstrak) */
+  --overlay-sidebar-active: rgba(255, 255, 255, 0.1);
+
+  /* Jarak dan radius */
+  --space-4: 4px;  --space-8: 8px;  --space-12: 12px; --space-16: 16px;
+  --space-24: 24px; --space-32: 32px; --space-40: 40px;
+  --radius-4: 4px; --radius-6: 6px; --radius-8: 8px;
+
+  /* Font */
+  --font-sans: 'Poppins', system-ui, sans-serif;
+  --font-num: 'Inter', system-ui, sans-serif;           /* angka, tabular */
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace; /* kode akademik */
+}
+
+body {
+  margin: 0;
+  background: var(--neutral-bg);
+  color: var(--neutral-text);
+  font: 400 14px/20px var(--font-sans);
+}
+
+/* Gaya teks (skala 12/13/14/16/20/24/32, bobot 400/500/600 saja) */
+.t-h24 { font: 600 24px/32px var(--font-sans); }   /* judul halaman */
+.t-h20 { font: 600 20px/28px var(--font-sans); }   /* judul bagian, modal */
+.t-h16 { font: 600 16px/24px var(--font-sans); }   /* sub-judul, judul kartu */
+.t-body { font: 400 14px/20px var(--font-sans); }
+.t-body-m { font: 500 14px/20px var(--font-sans); } /* label form, menu */
+.t-body-s { font: 600 14px/20px var(--font-sans); } /* label tombol, judul banner */
+.t-table { font: 400 13px/18px var(--font-sans); }
+.t-table-m { font: 500 13px/18px var(--font-sans); } /* header kolom */
+.t-caption { font: 400 12px/16px var(--font-sans); } /* breadcrumb, error field */
+.t-badge { font: 500 12px/16px var(--font-sans); }
+.t-num32 { font: 600 32px/40px var(--font-num); font-variant-numeric: tabular-nums; }
+.t-num14 { font: 500 14px/20px var(--font-num); font-variant-numeric: tabular-nums; }
+.t-num13 { font: 400 13px/18px var(--font-num); font-variant-numeric: tabular-nums; }
+.t-mono14 { font: 400 14px/20px var(--font-mono); }
+.t-mono13 { font: 400 13px/18px var(--font-mono); }  /* kode di tabel: IF201 */
+
+:focus-visible { outline: 2px solid var(--primary-500); outline-offset: 2px; }
