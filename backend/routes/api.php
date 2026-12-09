@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Support\ApiResponse;
 use Illuminate\Support\Facades\Route;
@@ -16,5 +17,7 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
+
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('permission:audit.read');
     });
 });

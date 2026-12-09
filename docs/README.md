@@ -10,6 +10,7 @@ Kalau file di sini berbeda dengan rancangan, rancangan yang benar. Perbaiki file
 | `api-conventions.md` | Format respons, kode, ID, paginasi, autentikasi, role | Menulis controller atau klien API |
 | `domain.md` | Role, relasi, aturan akademik ringkas | Menulis aturan bisnis |
 | `styleguide.md` | Token Figma, komponen UI, gaya kode, aksesibilitas | Menulis UI atau kode |
+| `rbac.md` | Matriks izin per role, aturan default tolak, audit log | Menambah endpoint, role, atau pencatatan audit |
 | `stride.md` | QA keamanan metode STRIDE: ancaman, kontrol, status, checklist, bukti | Setiap fitur, setiap PR |
 | `workflow.md` | Git, PR, CI, changelog, definisi selesai, perintah | Setiap kali bekerja |
 

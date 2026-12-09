@@ -44,16 +44,16 @@ Status: `belum` = belum diterapkan, `sebagian` = sebagian kontrol ada, `ada` = k
 | T-01 | Manipulasi request KRS (SKS, prasyarat, bentrok, jendela) | 15 Tinggi | Semua aturan di server, urutan validasi, transaksi dan kunci per mahasiswa, batas SKS dari riwayat IPK server | 3 | belum |
 | T-02 | Ubah nilai tanpa hak | 15 Tinggi | Policy dosen pengampu, bobot 100%, jendela input, kunci dan koreksi dengan persetujuan Kaprodi, field eksplisit | 4-5 | belum |
 | T-03 | XSS tersimpan dan berkas berbahaya | 16 Tinggi | Sanitasi teks kaya di server (allowlist tag), validasi tipe dari ekstensi dan isi, SVG ditolak, nama acak, penyimpanan di luar folder publik, `nosniff` | 4-5 | belum |
-| R-01 | Menyangkal perubahan nilai, jadwal, role, override | 12 Tinggi | Audit log otomatis dari server: pelaku, waktu, objek, nilai lama dan baru, alasan | 1-2 | belum |
+| R-01 | Menyangkal perubahan nilai, jadwal, role, override | 12 Tinggi | Audit log otomatis dari server: pelaku, waktu, objek, nilai lama dan baru, alasan | 1-2 | sebagian (login gagal/berhasil, akun terkunci, akses ditolak tercatat; sisa nilai, jadwal, role, override) |
 | R-02 | Menyangkal persetujuan KRS atau penguncian nilai | 9 Sedang | `approvedBy`, waktu, catatan pada keputusan; status kunci dengan pelaku dan waktu | 3-5 | belum |
-| R-03 | Log diubah atau dihapus | 8 Sedang | Tabel audit append-only, tanpa endpoint ubah atau hapus, Admin hanya baca, hak DB dibatasi | 1-2 | belum |
+| R-03 | Log diubah atau dihapus | 8 Sedang | Tabel audit append-only, tanpa endpoint ubah atau hapus, Admin hanya baca, hak DB dibatasi | 1-2 | sebagian (append-only di model dan trigger PostgreSQL, tanpa endpoint ubah/hapus; sisa hak DB dibatasi) |
 | I-01 | IDOR: baca data akademik pengguna lain | **20 Kritis** | Setiap endpoint cek kepemilikan, peserta kelas hanya dengan KRS Disetujui, komentar privat hanya pemilik dan dosen | semua | belum |
 | I-02 | Baca data lintas prodi atau lintas bimbingan | 16 Tinggi | Scope `prodiId`, relasi Dosen PA dihitung server, Pimpinan hanya agregat | semua | belum |
-| I-03 | Kebocoran informasi teknis dan secret | 12 Tinggi | `APP_DEBUG=false` di luar lokal, handler error seragam, API Resource menyembunyikan field sensitif, secret hanya di `.env`, header CSP dan nosniff | semua | sebagian |
+| I-03 | Kebocoran informasi teknis dan secret | 12 Tinggi | `APP_DEBUG=false` di luar lokal, handler error seragam, API Resource menyembunyikan field sensitif, secret hanya di `.env`, header CSP dan nosniff | semua | sebagian (field eksplisit, header nosniff, X-Powered-By disembunyikan; sisa APP_DEBUG=false di staging, CSP frontend) |
 | D-01 | Banjir request saat puncak KRS | 16 Tinggi | Throttle 100/menit per akun, paginasi wajib, indeks, Redis, uji beban k6 | 3-5 | belum |
 | D-02 | Unggah dan ekspor berat menghabiskan sumber daya | 9 Sedang | Batas 10 MB dan tipe, PDF dan ekspor lewat antrean dengan batas frekuensi | 4-5 | belum |
 | D-03 | Kuota terlampaui atau kursi ditahan | 12 Tinggi | Update kuota bersyarat atomik, kunci mahasiswa, unik (mahasiswa, mata kuliah, periode), idempotensi | 3 | belum |
-| E-01 | Mahasiswa memanggil endpoint dosen/staf/admin | **20 Kritis** | RBAC dan relasi di server, default tolak, matriks izin jadi uji otomatis | semua | belum |
+| E-01 | Mahasiswa memanggil endpoint dosen/staf/admin | **20 Kritis** | RBAC dan relasi di server, default tolak, matriks izin jadi uji otomatis | semua | sebagian (default tolak, middleware permission, matriks diuji; sisa Policy kepemilikan/relasi) |
 | E-02 | Mass assignment role, prodi, jabatan | 15 Tinggi | FormRequest whitelist, `PATCH /me` hanya foto, kontak, password, BR-16 ditegakkan | 2 | belum |
 | E-03 | Akun berhak tinggi diambil alih atau override disalahgunakan | 10 Tinggi | 2FA wajib, override dan koreksi wajib alasan dan tercatat, persetujuan Kaprodi, Admin tanpa akses nilai | 2-5 | belum |
 
@@ -64,13 +64,13 @@ Hasil tinjauan `backend/` dan `frontend/` di `main`:
 
 | # | Temuan | Ancaman | Tindakan |
 |---|---|---|---|
-| 1 | Login membalas `code` berupa string ("OK", "INVALID_CREDENTIALS") dan `error` kosong. Kontrak: `code` bilangan bulat dan `error.type`. Controller menulis JSON sendiri, bukan `ApiResponse` | konsistensi, I-03 | Pakai `ApiResponse`, tambah uji kontrak |
+| 1 | ~~Login membalas `code` string dan `error` kosong~~ **Selesai v1.6.1** | konsistensi, I-03 | Pakai `ApiResponse`, ada uji kontrak |
 | 2 | ~~Throttle login `10,1` per IP umum~~ **Selesai v1.6.1** | S-01 | Rate limiter khusus login akun+IP, 429 |
-| 3 | Login gagal belum tercatat | S-01, R-03 | Catat ke audit log setelah tabel audit ada |
+| 3 | ~~Login gagal belum tercatat~~ **Selesai v1.7.0** | S-01, R-01 | Audit log |
 | 4 | ~~Hash::check dilewati bila username tidak ada~~ **Selesai v1.6.1** | S-01 | Hash dummy |
 | 5 | Belum ada logout, pencabutan token, refresh, dan rotasi | S-02 | Tambah `/auth/refresh` dan `/auth/logout`, simpan hash refresh token |
-| 6 | Belum ada middleware role, Policy, dan tabel audit | E-01, R-01 | Mulai dari matriks izin dan uji "semua route kecuali daftar publik wajib login" |
-| 7 | `.env.example` berisi `APP_DEBUG=true` | I-03 | Aman untuk lokal. Wajib `false` di staging dan produksi, masukkan ke checklist deploy |
+| 6 | Middleware role dan tabel audit **selesai v1.7.0** (matriks di `docs/rbac.md`). Policy kepemilikan/relasi belum ada | E-01, R-01, I-01 | Policy per modul + uji IDOR saat modul dibangun |
+| 7 | `.env.example` berisi `APP_DEBUG=true` (X-Powered-By sudah disembunyikan v1.7.0) | I-03 | Aman untuk lokal. Wajib `false` di staging dan produksi, masukkan ke checklist deploy |
 | 8 | Frontend belum punya CSP dan header keamanan | S-02, I-03 | Diatur di reverse proxy atau respons API bersama T6 |
 
 Sudah sesuai rencana: token di memori (bukan localStorage), respons `user` memakai whitelist field (tanpa hash), pesan login gagal seragam, token akses 15 menit, `.env` tidak masuk git.
@@ -110,3 +110,4 @@ Satu baris per bukti yang bisa diverifikasi (perintah, hasil, PR). Dipakai untuk
 |---|---|---|---|---|
 | 7 Des 2026 | S-01, S-02 (sebagian) | `php artisan test`; uji manual login dan `/me` | 8 test lulus (33 assertion); pesan login gagal seragam; token `expiresIn` 900 | (lihat lembar kerja) |
 | 10 Des 2026 | S-01, I-03, E-01 | `php artisan test` dan `--group=stride` | 16 test lulus (80 assertion); stride 7 lulus (42 assertion) | (lihat lembar kerja) |
+| 10 Des 2026 | R-01, R-03, E-01, I-03 | `php artisan test` dan `--group=stride` setelah v1.7.0 | 38 test lulus (200 assertion); stride 28 lulus (158 assertion); trigger append-only PostgreSQL terbukti menolak UPDATE/DELETE | (lihat lembar kerja) |
