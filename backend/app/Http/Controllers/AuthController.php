@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
+use App\Support\Sessions;
+use App\Support\UserPayload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -12,7 +14,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -64,19 +65,19 @@ class AuthController extends Controller
 
         Audit::record('auth.login_success', actor: $user, request: $request);
 
-        $token = $user->createToken('access', ['*'], now()->addMinutes(15));
+        [$access, $cookie] = Sessions::start($user, $request);
 
         return ApiResponse::success([
-            'accessToken' => $token->plainTextToken,
+            'accessToken' => $access,
             'tokenType' => 'Bearer',
-            'expiresIn' => 900,
-            'user' => $this->userData($user),
-        ], 'Login berhasil.');
+            'expiresIn' => config('session_tokens.access_ttl_minutes') * 60,
+            'user' => UserPayload::make($user),
+        ], 'Login berhasil.')->withCookie($cookie);
     }
 
     public function me(Request $request): JsonResponse
     {
-        return ApiResponse::success($this->userData($request->user()));
+        return ApiResponse::success(UserPayload::make($request->user()));
     }
 
     /**
@@ -117,13 +118,8 @@ class AuthController extends Controller
             $user->update($changes);
 
             if (isset($data['newPassword'])) {
-                // Sesi lain dicabut; sesi yang dipakai sekarang tetap berjalan.
-                $current = $user->currentAccessToken();
-                $tokens = $user->tokens();
-                if ($current instanceof PersonalAccessToken) {
-                    $tokens->where('id', '!=', $current->id);
-                }
-                $tokens->delete();
+                // Sesi lain dicabut (access dan refresh); sesi yang dipakai sekarang tetap berjalan.
+                Sessions::revokeAll($user, Sessions::currentFamily($request));
                 Audit::record('auth.password_changed', actor: $user, request: $request, objectType: 'user', objectId: $user->id);
             }
 
@@ -132,7 +128,7 @@ class AuthController extends Controller
             }
         }
 
-        return ApiResponse::success($this->userData($user->refresh()), 'Profil diperbarui.');
+        return ApiResponse::success(UserPayload::make($user->refresh()), 'Profil diperbarui.');
     }
 
     private function throttleKey(string $username, ?string $ip): string
@@ -146,22 +142,5 @@ class AuthController extends Controller
         static $hash = null;
 
         return $hash ??= Hash::make(Str::random(32));
-    }
-
-    private function userData(User $user): array
-    {
-        return [
-            'id' => $user->id,
-            'username' => $user->username,
-            'name' => $user->name,
-            'role' => $user->role->value,
-            'identityNumber' => $user->identity_number,
-            'email' => $user->email,
-            'googleEmail' => $user->google_email,
-            'phone' => $user->phone,
-            'photoUrl' => $user->photo_path,
-            'studyProgramId' => $user->study_program_id,
-            'status' => $user->status,
-        ];
     }
 }

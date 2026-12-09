@@ -5,7 +5,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 
 ## Aturan
 - Default tolak. Izin yang tidak terdaftar di config ditolak untuk semua role.
-- Route di dalam grup `auth:sanctum` wajib memakai `->middleware('permission:<izin>')`. Satu-satunya pengecualian yang boleh "cukup login" ada di `AuthorizationTest::LOGIN_ONLY` (saat ini `GET /me` dan `PATCH /me`). Route baru yang lupa middleware membuat tes gagal.
+- Route di dalam grup `auth:sanctum` wajib memakai `->middleware('permission:<izin>')`. Satu-satunya pengecualian yang boleh "cukup login" ada di `AuthorizationTest::LOGIN_ONLY` (saat ini `GET /me`, `PATCH /me`, `POST /auth/logout-all`). Route baru yang lupa middleware membuat tes gagal.
 - Penolakan dicatat di `audit_logs` dengan aksi `authz.denied` dan `reason` berisi nama izin.
 - Pembatasan lanjutan (prodi sendiri, Dosen PA hanya mahasiswa bimbingannya, kepemilikan data) bukan tugas matriks ini. Itu dikerjakan Policy per modul dan diuji dengan uji IDOR (I-01, I-02).
 - Menambah izin: tambah baris di config, pakai di route, tes matriks otomatis ikut menguji.
@@ -31,7 +31,7 @@ Tabel `audit_logs` bersifat append-only (R-03): model menolak update/delete, dan
 Mencatat kejadian dari kode: `Audit::record('aksi', actor: $user, objectType: ..., objectId: ..., old: [...], new: [...], reason: '...')`.
 Field yang namanya memuat `password`, `token`, `secret`, atau `otp` otomatis dibuang dari nilai lama/baru.
 
-Aksi yang sudah tercatat: `auth.login_success`, `auth.login_failed`, `auth.account_locked`, `authz.denied`, serta `study_program|academic_period|course|class_offering` `.create` dan `.update` (dengan nilai lama dan baru), `user.create`, `user.update` (nilai lama dan baru), `user.password_reset`, `auth.password_changed`, `auth.password_change_failed`, `profile.update`.
+Aksi yang sudah tercatat: `auth.login_success`, `auth.login_failed`, `auth.account_locked`, `authz.denied`, serta `study_program|academic_period|course|class_offering` `.create` dan `.update` (dengan nilai lama dan baru), `user.create`, `user.update` (nilai lama dan baru), `user.password_reset`, `auth.password_changed`, `auth.password_change_failed`, `profile.update`, `auth.logout`, `auth.logout_all`, `auth.refresh_reuse_detected`.
 
 ## Pengelolaan akun (`user.manage`, hanya Admin)
 - Endpoint: `GET/POST /users`, `GET/PATCH /users/{id}`, `PUT /users/{id}/password`.

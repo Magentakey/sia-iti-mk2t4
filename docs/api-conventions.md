@@ -25,7 +25,9 @@ Semua respons memakai `App\Support\ApiResponse`. Jangan menulis `response()->jso
 
 ## Autentikasi
 - Access token Sanctum 15 menit, header `Authorization: Bearer <token>`. Disimpan di memori frontend, bukan localStorage.
-- Refresh token 7 hari, dirotasi, cookie httpOnly + Secure + SameSite, disimpan sebagai hash di server (rencana, S-02).
+- Access token 15 menit (Bearer, disimpan frontend di memori). Refresh token 7 hari, acak 64 karakter, dikirim hanya lewat cookie httpOnly (`refresh_token`, path `/api/v1/auth`, SameSite strict, Secure di luar lokal), disimpan sebagai hash SHA-256, dirotasi setiap dipakai. Satu sesi (rantai) paling lama 30 hari.
+- Memakai ulang refresh token lama mencabut seluruh rantai (jeda 10 detik untuk permintaan ganda dari dua tab). Role berubah, akun nonaktif, reset password oleh Admin, dan ganti password (sesi lain) mencabut refresh token terkait. `POST /auth/logout` (cookie) dan `POST /auth/logout-all` (Bearer).
+- Pengaturan di `backend/config/session_tokens.php`. SameSite strict butuh frontend dan API di situs yang sama; di lokal pakai `http://localhost:5173` dan `http://localhost:8000` (bukan `127.0.0.1`).
 - Login: `POST /auth/login`, dibatasi 5 percobaan gagal per menit per akun+IP (S-01).
 - Aturan akses dicek per request di server, default tolak (E-01).
 

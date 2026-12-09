@@ -6,6 +6,34 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 06:10 10/12/2026 · v1.11.0 · Lupa dan reset password (STRIDE S-03, bagian reset)
+- `POST /auth/forgot-password`: respons selalu sama (email terdaftar atau tidak), email hanya dikirim ke akun aktif. Token acak 64 karakter, hanya hash SHA-256 yang disimpan (`password_resets`), berlaku 30 menit, permintaan baru membatalkan tautan lama. Dibatasi 5 per menit per IP dan 3 per jam per email.
+- `POST /auth/reset-password`: token, password minimal 8, `passwordConfirmation` harus sama. Token salah, kedaluwarsa, bekas, atau akun nonaktif dibalas 422 `token` dengan pesan sama. Berhasil: password diganti, token ditandai terpakai, semua sesi (access dan refresh) dicabut. Dibatasi 10 per menit per IP.
+- Audit log: `auth.password_reset_requested`, `auth.password_reset_completed`, `auth.password_reset_failed` (tanpa token dan password).
+- Frontend: halaman `/forgot-password` dan `/reset-password?token=...`, tautan "Lupa password?" di halaman masuk, notifikasi setelah berhasil.
+- Migrasi baru `password_resets`: jalankan `php artisan migrate`. Mail lokal memakai `MAIL_MAILER=log` (tautan ada di `storage/logs/laravel.log`); `FRONTEND_URL` ditambahkan ke `.env.example`. Tes baru `PasswordResetTest` (grup `stride`).
+- Belum: Google OAuth (sisa S-03), pengiriman email lewat SMTP sungguhan di staging, antrean email (pengiriman sinkron bisa membuat waktu respons berbeda antara email terdaftar dan tidak).
+- Status: diuji oleh pengembang pada 10/12/2026: `php artisan test` 162 lulus (1049 assertion), grup `stride` 131 lulus (739 assertion), Pint lulus (73 file). Uji manual halaman lupa/reset password di browser belum dilakukan.
+
+### 08:00 10/12/2026 · v1.10.0 · Refresh token, logout, dan pencabutan sesi (STRIDE S-02)
+- `POST /auth/refresh`: access token baru dari refresh token di cookie httpOnly. Refresh token acak 64 karakter, hanya hash SHA-256 yang disimpan (`refresh_tokens`), dirotasi setiap dipakai, 7 hari, satu rantai sesi paling lama 30 hari.
+- Memakai ulang refresh token lama mencabut seluruh rantai (refresh dan access token) dan dicatat `auth.refresh_reuse_detected`; permintaan ganda dalam 10 detik (dua tab) ditolak tanpa mencabut. Akun nonaktif tidak bisa refresh.
+- `POST /auth/logout` (cukup cookie, access token boleh kedaluwarsa, selalu 200, cookie dihapus) dan `POST /auth/logout-all` (semua perangkat).
+- Cookie: httpOnly, SameSite strict, path `/api/v1/auth`, Secure otomatis di luar local/testing. Header Origin di luar daftar CORS ditolak 403 pada refresh dan logout.
+- Role berubah, akun dinonaktifkan, reset password oleh Admin, dan ganti password sendiri (sesi lain) kini mencabut refresh token terkait, bukan hanya access token. Login mengeluarkan cookie refresh; body tidak memuat refresh token.
+- Konfigurasi `config/session_tokens.php`; `.env.example` diberi `REFRESH_COOKIE_*`. Lokal: buka `http://localhost:5173` dan arahkan API ke `http://localhost:8000` (SameSite strict tidak mengirim cookie antara `localhost` dan `127.0.0.1`).
+- Migrasi baru `refresh_tokens`: jalankan `php artisan migrate`. Tes baru `SessionTest` (grup `stride`). `UserData` dipindah ke `App\Support\UserPayload`.
+- Frontend: `AuthContext` memulihkan sesi lewat `POST /auth/refresh` saat halaman dibuka (reload tidak lagi meminta login ulang), memperbarui access token 60 detik sebelum habis, dan mengulang sekali request yang dibalas 401. Refresh dijalankan satu per satu (single-flight) agar StrictMode atau request bersamaan tidak terbaca sebagai pemakaian ulang. `VITE_API_BASE_URL` lokal: `http://localhost:8000/api/v1`.
+- Belum: lupa/reset password.
+- Status: backend diuji oleh pengembang pada 10/12/2026: `php artisan test` 146 lulus (932 assertion), grup `stride` 115 lulus (622 assertion), Pint lulus (68 file). Frontend: lint dan build lulus; dicoba pengembang ke backend asli: login berhasil dan sesi tetap ada setelah F5.
+
+### 07:10 10/12/2026 · v1.9.1 · Halaman admin Akun pengguna di frontend
+- Menu Administrasi > Akun pengguna (hanya Admin; role lain diarahkan ke beranda). Tabel akun dengan cari, filter role dan status, tambah, ubah, dan atur ulang password.
+- Form memakai pola halaman master: username terkunci saat ubah, password hanya saat membuat, role dan status akun sendiri dikunci (server tetap yang memutuskan), kolom opsional yang dikosongkan dikirim `null`, program studi dipilih dari API.
+- `MasterPage` diperluas: `listFilters`, `createOnly`, `lockOnEdit`, `lockForSelf`, `nullable`, `resetPassword`, `readRoles`; `Select` dan `RefSelect` menampilkan `hint`.
+- Frontend: lint dan build lulus; halaman dicoba di browser sandbox terhadap server tiruan (muatan POST sesuai kontrak). Belum dicoba ke backend asli.
+- Status: belum diuji ke backend asli.
+
 ### 06:30 10/12/2026 · v1.9.0 · Pengelolaan akun oleh Admin dan PATCH /me (STRIDE E-01, E-02, E-03, S-01)
 - `GET/POST /users`, `GET/PATCH /users/{id}`, `PUT /users/{id}/password` (izin `user.manage`, hanya Admin). Daftar mendukung `q`, `role`, `status`, `studyProgramId`. Kontrak ditambahkan di `openapi.yaml`.
 - Aturan: username huruf kecil dan tidak bisa diubah; email dan nomor identitas unik; program studi wajib untuk Staf Prodi, Dosen, Mahasiswa; password minimal 8 dan disimpan sebagai hash; tidak ada hapus akun (pakai `status: nonaktif`).

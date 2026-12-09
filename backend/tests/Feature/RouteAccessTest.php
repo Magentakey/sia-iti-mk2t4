@@ -17,6 +17,10 @@ class RouteAccessTest extends TestCase
     private const PUBLIC_ROUTES = [
         'GET api/v1/health-check',
         'POST api/v1/auth/login',
+        'POST api/v1/auth/refresh',
+        'POST api/v1/auth/logout',
+        'POST api/v1/auth/forgot-password',
+        'POST api/v1/auth/reset-password',
     ];
 
     #[Group('stride')]

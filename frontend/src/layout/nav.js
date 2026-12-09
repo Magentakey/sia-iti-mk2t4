@@ -1,6 +1,6 @@
 import {
   Buildings, CalendarBlank, ChalkboardTeacher, ChartBar, ClipboardText,
-  GraduationCap, House, ListChecks, BookOpen,
+  GraduationCap, House, ListChecks, BookOpen, UsersThree,
 } from '@phosphor-icons/react';
 
 export const ROLE_LABEL = {
@@ -50,6 +50,7 @@ export const NAV = {
   admin: [
     { items: [home] },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.classes] },
+    { title: 'Administrasi', items: [{ label: 'Akun pengguna', to: '/master/akun', icon: UsersThree }] },
   ],
   pimpinan: [
     { items: [home] },

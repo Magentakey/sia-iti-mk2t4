@@ -2,13 +2,16 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import AppShell from './layout/AppShell';
 import { NAV } from './layout/nav';
+import ForgotPassword from './pages/ForgotPassword';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import MasterPage, { MASTER } from './pages/MasterPage';
+import ResetPassword from './pages/ResetPassword';
 import Soon from './pages/Soon';
 
 function RequireAuth({ children }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  if (loading) return null;
   return user ? children : <Navigate to="/login" replace />;
 }
 
@@ -21,10 +24,16 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
         <Route index element={<Home />} />
         {Object.entries(MASTER).map(([slug, config]) => (
-          <Route key={slug} path={`master/${slug}`} element={<MasterPage key={slug} config={config} />} />
+          <Route
+            key={slug}
+            path={`master/${slug}`}
+            element={config.readRoles && !config.readRoles.includes(user?.role) ? <Navigate to="/" replace /> : <MasterPage key={slug} config={config} />}
+          />
         ))}
         {soonPaths.map((p) => <Route key={p} path={p} element={<Soon />} />)}
       </Route>

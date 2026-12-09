@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { MagnifyingGlass, PencilSimple, Plus } from '@phosphor-icons/react';
+import { Key, MagnifyingGlass, PencilSimple, Plus } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import RefSelect from '../components/RefSelect';
+import { ROLE_LABEL } from '../layout/nav';
 import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 
 const PER_PAGE = 10;
@@ -77,17 +78,53 @@ export const MASTER = {
       { key: 'quota', label: 'Kuota', type: 'number' },
     ],
   },
+  akun: {
+    title: 'Akun pengguna', endpoint: '/users', writeRoles: ['admin'], readRoles: ['admin'], search: true, resetPassword: true,
+    listFilters: [
+      { param: 'role', label: 'Role', options: Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label })) },
+      { param: 'status', label: 'Status', options: [{ value: 'aktif', label: 'Aktif' }, { value: 'nonaktif', label: 'Nonaktif' }] },
+    ],
+    columns: [
+      { key: 'username', header: 'Username', mono: true },
+      { key: 'name', header: 'Nama' },
+      { key: 'role', header: 'Role', render: (r) => ROLE_LABEL[r.role] || r.role },
+      { key: 'identityNumber', header: 'NRP / NIP', mono: true, render: (r) => r.identityNumber || '-' },
+      { key: 'status', header: 'Status', render: (r) => <Badge tone={r.status === 'aktif' ? 'success' : 'neutral'}>{r.status}</Badge> },
+    ],
+    // Username tidak bisa diubah setelah dibuat. Password hanya saat membuat; setelahnya lewat "Atur ulang password".
+    fields: [
+      { key: 'username', label: 'Username', type: 'text', hint: 'Huruf kecil, angka, titik, garis bawah, atau strip (3-50).', lockOnEdit: true },
+      { key: 'name', label: 'Nama lengkap', type: 'text' },
+      { key: 'role', label: 'Role', type: 'select', options: Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label })), lockForSelf: true, hint: 'Mengubah role mengeluarkan akun itu dari semua sesi.' },
+      { key: 'studyProgramId', label: 'Program studi', type: 'ref', endpoint: '/study-programs', optionLabel: (o) => `${o.code} - ${o.name}`, optional: true, nullable: true, hint: 'Wajib untuk Staf Prodi, Dosen, dan Mahasiswa.' },
+      { key: 'identityNumber', label: 'NRP / NIP / NIDN', type: 'text', optional: true, nullable: true },
+      { key: 'email', label: 'Email', type: 'email', optional: true, nullable: true },
+      { key: 'phone', label: 'Telepon', type: 'text', optional: true, nullable: true },
+      { key: 'status', label: 'Status akun', type: 'select', options: [{ value: 'aktif', label: 'Aktif' }, { value: 'nonaktif', label: 'Nonaktif' }], lockForSelf: true, hint: 'Akun nonaktif tidak bisa login dan semua sesinya dicabut.' },
+      { key: 'password', label: 'Password awal', type: 'password', createOnly: true, hint: 'Minimal 8 karakter.' },
+    ],
+  },
 };
 
-function emptyForm(fields) {
-  return Object.fromEntries(fields.map((f) => [f.key, f.type === 'select' ? f.options[0] : '']));
+function optionList(f) {
+  return f.options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o));
 }
 
-function toPayload(fields, form) {
+function emptyForm(fields) {
+  return Object.fromEntries(fields.map((f) => [f.key, f.type === 'select' ? optionList(f)[0].value : '']));
+}
+
+function toPayload(fields, form, isEdit) {
   const out = {};
   for (const f of fields) {
+    if (f.createOnly && isEdit) continue;
+    if (f.lockOnEdit && isEdit && f.type !== 'ref') continue;
     const v = form[f.key];
-    if (v === '' || v == null) continue;
+    if (v === '' || v == null) {
+      // Saat ubah, kolom opsional yang dikosongkan dikirim null agar benar-benar terhapus.
+      if (isEdit && f.nullable) out[f.key] = null;
+      continue;
+    }
     if (f.type === 'number') out[f.key] = Number(v);
     else if (f.type === 'datetime-local') out[f.key] = new Date(v).toISOString();
     else out[f.key] = v;
@@ -105,6 +142,8 @@ export default function MasterPage({ config }) {
   const [query, setQuery] = useState('');
   const [periods, setPeriods] = useState([]);
   const [periodId, setPeriodId] = useState('');
+  const [filters, setFilters] = useState({});
+  const [resetting, setResetting] = useState(null); // null | { row, password, error, saving }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // null | { id?, form }
@@ -118,6 +157,7 @@ export default function MasterPage({ config }) {
       const qs = new URLSearchParams({ page, perPage: PER_PAGE });
       if (query) qs.set('q', query);
       if (periodId) qs.set('periodId', periodId);
+      for (const [k, v] of Object.entries(filters)) if (v) qs.set(k, v);
       const res = await api(`${config.endpoint}?${qs}`);
       setRows(res.data);
       setMeta(res.meta);
@@ -126,7 +166,7 @@ export default function MasterPage({ config }) {
     } finally {
       setLoading(false);
     }
-  }, [config.endpoint, page, query, periodId]);
+  }, [config.endpoint, page, query, periodId, filters]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -158,7 +198,7 @@ export default function MasterPage({ config }) {
     setSaving(true);
     setFormErrors({});
     try {
-      const body = toPayload(config.fields, editing.form);
+      const body = toPayload(config.fields, editing.form, Boolean(editing.id));
       if (editing.id) await api(`${config.endpoint}/${editing.id}`, { method: 'PATCH', body });
       else await api(config.endpoint, { method: 'POST', body });
       setEditing(null);
@@ -172,13 +212,32 @@ export default function MasterPage({ config }) {
     }
   }
 
+  async function submitReset(e) {
+    e.preventDefault();
+    setResetting((r) => ({ ...r, saving: true, error: '' }));
+    try {
+      await api(`${config.endpoint}/${resetting.row.id}/password`, { method: 'PUT', body: { password: resetting.password } });
+      setResetting(null);
+    } catch (err) {
+      const msg = err.payload?.error?.details?.password?.[0] || err.message;
+      setResetting((r) => ({ ...r, saving: false, error: msg }));
+    }
+  }
+
   const columns = canWrite
     ? [...config.columns, {
         key: '_act', header: '',
         render: (r) => (
-          <button className="icon-btn" onClick={() => openEdit(r)} aria-label={`Ubah ${r.name || r.code || ''}`}>
-            <PencilSimple size={18} />
-          </button>
+          <>
+            <button className="icon-btn" onClick={() => openEdit(r)} aria-label={`Ubah ${r.name || r.code || ''}`}>
+              <PencilSimple size={18} />
+            </button>
+            {config.resetPassword && (
+              <button className="icon-btn" onClick={() => setResetting({ row: r, password: '', error: '', saving: false })} aria-label={`Atur ulang password ${r.username}`}>
+                <Key size={18} />
+              </button>
+            )}
+          </>
         ),
       }]
     : config.columns;
@@ -208,6 +267,19 @@ export default function MasterPage({ config }) {
           />
         </div>
       )}
+      {config.listFilters && (
+        <div className="toolbar">
+          {config.listFilters.map((f) => (
+            <Select
+              key={f.param}
+              label={f.label}
+              value={filters[f.param] || ''}
+              onChange={(e) => { setPage(1); setFilters({ ...filters, [f.param]: e.target.value }); }}
+              options={[{ value: '', label: `Semua ${f.label.toLowerCase()}` }, ...f.options]}
+            />
+          ))}
+        </div>
+      )}
       {error && <Alert>{error}</Alert>}
       <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} />
 
@@ -224,15 +296,21 @@ export default function MasterPage({ config }) {
         >
           <form id="master-form" className="form-grid" onSubmit={save} noValidate>
             {formErrors._ && <Alert>{formErrors._}</Alert>}
-            {config.fields.map((f) => {
+            {config.fields.filter((f) => !(f.createOnly && editing.id)).map((f) => {
               const common = {
                 label: f.optional ? `${f.label} (opsional)` : f.label,
+                hint: f.hint,
                 value: editing.form[f.key],
                 error: formErrors[f.key],
                 onChange: (e) => setEditing({ ...editing, form: { ...editing.form, [f.key]: e.target.value } }),
               };
               if (f.type === 'select') {
-                return <Select key={f.key} {...common} options={f.options.map((o) => ({ value: o, label: o }))} />;
+                return (
+                  <Select
+                    key={f.key} {...common} options={optionList(f)}
+                    disabled={Boolean(f.lockForSelf && editing.id === user.id)}
+                  />
+                );
               }
               if (f.type === 'ref') {
                 return (
@@ -242,8 +320,29 @@ export default function MasterPage({ config }) {
                   />
                 );
               }
-              return <Input key={f.key} type={f.type} hint={f.hint} {...common} />;
+              return <Input key={f.key} type={f.type} {...common} disabled={Boolean(f.lockOnEdit && editing.id)} autoComplete={f.type === 'password' ? 'new-password' : undefined} />;
             })}
+          </form>
+        </Modal>
+      )}
+      {resetting && (
+        <Modal
+          title={`Atur ulang password ${resetting.row.username}`}
+          onClose={() => setResetting(null)}
+          footer={(
+            <>
+              <Button variant="secondary" type="button" onClick={() => setResetting(null)}>Batal</Button>
+              <Button type="submit" form="reset-form" disabled={resetting.saving}>{resetting.saving ? 'Menyimpan...' : 'Atur ulang'}</Button>
+            </>
+          )}
+        >
+          <form id="reset-form" className="form-grid" onSubmit={submitReset} noValidate>
+            <Input
+              label="Password baru" type="password" autoComplete="new-password"
+              hint="Minimal 8 karakter. Semua sesi akun ini akan dicabut."
+              value={resetting.password} error={resetting.error}
+              onChange={(e) => setResetting({ ...resetting, password: e.target.value })}
+            />
           </form>
         </Modal>
       )}

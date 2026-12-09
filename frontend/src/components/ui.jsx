@@ -46,10 +46,10 @@ export function Input({ label, error, hint, type = 'text', ...props }) {
   );
 }
 
-export function Select({ label, error, options, ...props }) {
+export function Select({ label, error, hint, options, ...props }) {
   const id = useId();
   return (
-    <Field label={label} error={error} id={id}>
+    <Field label={label} error={error} hint={hint} id={id}>
       <select id={id} className={`input ${error ? 'is-error' : ''}`} {...props}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
