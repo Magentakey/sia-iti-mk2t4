@@ -1,6 +1,6 @@
 import {
   Buildings, CalendarBlank, ChalkboardTeacher, ChartBar, ClipboardText,
-  DoorOpen, GraduationCap, House, ListChecks, BookOpen, UserCheck, UsersThree,
+  DoorOpen, GraduationCap, House, ListChecks, BookOpen, Books, UserCheck, UsersThree,
 } from '@phosphor-icons/react';
 
 export const ROLE_LABEL = {
@@ -23,6 +23,7 @@ const master = {
 };
 
 const advisors = { label: 'Dosen PA', to: '/akademik/dosen-pa', icon: UserCheck };
+const curricula = { label: 'Kurikulum', to: '/akademik/kurikulum', icon: Books };
 
 // Item bergrup. `soon: true` = halaman belum dibangun (tampil "Segera hadir").
 export const NAV = {
@@ -45,17 +46,17 @@ export const NAV = {
   staf_akademik: [
     { items: [home] },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
-    { title: 'Akademik', items: [advisors] },
+    { title: 'Akademik', items: [curricula, advisors] },
   ],
   staf_prodi: [
     { items: [home] },
     { title: 'Master data', items: [master.courses, master.rooms, master.classes] },
-    { title: 'Akademik', items: [advisors] },
+    { title: 'Akademik', items: [curricula, advisors] },
   ],
   admin: [
     { items: [home] },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
-    { title: 'Akademik', items: [advisors] },
+    { title: 'Akademik', items: [curricula, advisors] },
     { title: 'Administrasi', items: [{ label: 'Akun pengguna', to: '/master/akun', icon: UsersThree }] },
   ],
   pimpinan: [

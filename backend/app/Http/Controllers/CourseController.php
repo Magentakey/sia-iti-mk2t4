@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ClassOffering;
 use App\Models\Course;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\Listing;
+use App\Support\ProgramScope;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,9 +19,13 @@ class CourseController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $request->validate(Listing::rules());
+        $request->validate(Listing::rules() + ['studyProgramId' => ['sometimes', 'string', 'ulid']]);
 
-        $page = Listing::search(Course::with('prerequisites'), ['code', 'name'], $request->query('q'))
+        // studyProgramId: mata kuliah prodi itu ditambah mata kuliah umum (yang boleh dipakai prodi tersebut).
+        $query = Course::with(['prerequisites', 'studyProgram'])->when($request->query('studyProgramId'), fn ($q, $v) => $q
+            ->where(fn ($w) => $w->where('study_program_id', $v)->orWhereNull('study_program_id')));
+
+        $page = Listing::search($query, ['code', 'name'], $request->query('q'))
             ->orderBy('code')
             ->paginate(Listing::perPage($request));
 
@@ -27,14 +34,17 @@ class CourseController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        return ApiResponse::success($this->item(Course::with('prerequisites')->findOrFail($id)));
+        return ApiResponse::success($this->item(Course::with(['prerequisites', 'studyProgram'])->findOrFail($id)));
     }
 
     public function store(Request $request): JsonResponse
     {
         $input = $this->validated($request);
-        $course = DB::transaction(function () use ($input) {
-            $course = Course::create(['code' => $input['code'], 'name' => $input['name'], 'credits' => $input['credits']]);
+        $programId = ProgramScope::forCreate($request->user(), array_key_exists('studyProgramId', $input), $input['studyProgramId'] ?? null);
+        $input['studyProgramId'] = $programId;
+
+        $course = DB::transaction(function () use ($input, $programId) {
+            $course = Course::create(['code' => $input['code'], 'name' => $input['name'], 'credits' => $input['credits'], 'study_program_id' => $programId]);
             $course->prerequisites()->sync($input['prerequisiteIds'] ?? []);
 
             return $course;
@@ -42,25 +52,41 @@ class CourseController extends Controller
 
         Audit::record('course.create', actor: $request->user(), request: $request, objectType: 'course', objectId: $course->id, new: $input);
 
-        return ApiResponse::success($this->item($course->load('prerequisites')), 'Mata kuliah ditambahkan.', 201);
+        return ApiResponse::success($this->item($course->load(['prerequisites', 'studyProgram'])), 'Mata kuliah ditambahkan.', 201);
     }
 
     public function update(Request $request, string $id): JsonResponse
     {
-        $course = Course::with('prerequisites')->findOrFail($id);
+        $course = Course::with(['prerequisites', 'studyProgram'])->findOrFail($id);
+        // Staf Prodi hanya mengubah mata kuliah prodinya; selain itu dijawab 404.
+        ProgramScope::hideUnlessManageable($request->user(), $course->study_program_id);
+
         $input = $this->validated($request, $course);
+
+        $changesProgram = array_key_exists('studyProgramId', $input) && $input['studyProgramId'] !== $course->study_program_id;
+        if ($changesProgram) {
+            // Memindahkan prodi pemilik hanya oleh lintas prodi, dan tidak boleh bila sudah dipakai prodi lain.
+            if (ProgramScope::isProdiStaff($request->user())) {
+                throw new AuthorizationException;
+            }
+            $this->assertNotUsedByOtherProgram($course, $input['studyProgramId']);
+        }
 
         $old = $this->item($course);
 
-        DB::transaction(function () use ($course, $input) {
+        DB::transaction(function () use ($course, $input, $changesProgram) {
             $course->update(array_intersect_key($input, array_flip(['code', 'name', 'credits'])));
+
+            if ($changesProgram) {
+                $course->update(['study_program_id' => $input['studyProgramId']]);
+            }
 
             if (array_key_exists('prerequisiteIds', $input)) {
                 $course->prerequisites()->sync($input['prerequisiteIds']);
             }
         });
 
-        $course->load('prerequisites');
+        $course->load(['prerequisites', 'studyProgram']);
 
         Audit::record('course.update', actor: $request->user(), request: $request, objectType: 'course', objectId: $course->id, old: $old, new: $this->item($course));
 
@@ -75,6 +101,7 @@ class CourseController extends Controller
             'code' => [$required, 'string', 'regex:/^[A-Za-z0-9._-]{1,20}$/', Rule::unique('courses', 'code')->ignore($current?->id)],
             'name' => [$required, 'string', 'max:150'],
             'credits' => [$required, 'integer', 'min:1', 'max:8'],
+            'studyProgramId' => ['sometimes', 'nullable', 'string', 'ulid', Rule::exists('study_programs', 'id')],
             'prerequisiteIds' => ['sometimes', 'array', 'max:10'],
             'prerequisiteIds.*' => ['string', 'ulid', 'distinct', Rule::exists('courses', 'id')],
         ]);
@@ -84,6 +111,25 @@ class CourseController extends Controller
         }
 
         return $input;
+    }
+
+    /** Mata kuliah yang sudah punya kelas atau kurikulum prodi lain tidak boleh dipindah ke prodi yang berbeda. */
+    private function assertNotUsedByOtherProgram(Course $course, ?string $newProgramId): void
+    {
+        if ($newProgramId === null) {
+            return;
+        }
+
+        $inOtherClass = ClassOffering::where('course_id', $course->id)->where('study_program_id', '!=', $newProgramId)->exists();
+        $inOtherCurriculum = DB::table('curriculum_courses')
+            ->join('curricula', 'curricula.id', '=', 'curriculum_courses.curriculum_id')
+            ->where('curriculum_courses.course_id', $course->id)
+            ->where('curricula.study_program_id', '!=', $newProgramId)
+            ->exists();
+
+        if ($inOtherClass || $inOtherCurriculum) {
+            throw ValidationException::withMessages(['studyProgramId' => 'Mata kuliah sudah dipakai oleh program studi lain.']);
+        }
     }
 
     /** Apakah menjadikan $prerequisiteIds prasyarat dari $courseId membentuk siklus (termasuk diri sendiri). */
@@ -119,6 +165,8 @@ class CourseController extends Controller
             'code' => $c->code,
             'name' => $c->name,
             'credits' => $c->credits,
+            'studyProgramId' => $c->study_program_id,
+            'studyProgramCode' => $c->studyProgram?->code,
             'prerequisiteIds' => $c->prerequisites->pluck('id')->sort()->values()->all(),
         ];
     }

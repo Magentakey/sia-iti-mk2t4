@@ -24,6 +24,7 @@ return [
     'period.write' => [Role::StafAkademik->value],
     'course.write' => [Role::StafAkademik->value, Role::StafProdi->value],
     'class.write' => [Role::StafAkademik->value, Role::StafProdi->value],
+    'curriculum.write' => [Role::StafAkademik->value, Role::StafProdi->value],
     'lecturer.read' => [Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
     'user.manage' => [Role::Admin->value],
     'audit.read' => [Role::Admin->value],

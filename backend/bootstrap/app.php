@@ -11,6 +11,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -35,7 +36,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 return ApiResponse::error('Belum login', 401, 'unauthenticated');
             }
         });
-        $exceptions->render(function (AuthorizationException $e, Request $r) {
+        // Laravel mengubah AuthorizationException menjadi AccessDeniedHttpException sebelum callback dijalankan.
+        $exceptions->render(function (AuthorizationException|AccessDeniedHttpException $e, Request $r) {
             if ($r->is('api/*')) {
                 return ApiResponse::error('Anda tidak memiliki akses ke sumber daya ini.', 403, 'forbidden');
             }

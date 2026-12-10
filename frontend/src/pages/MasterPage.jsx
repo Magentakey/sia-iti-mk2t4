@@ -19,6 +19,11 @@ const WINDOWS = [
 
 const STATUS_TONE = { draft: 'neutral', aktif: 'success', selesai: 'info' };
 
+// Staf Prodi hanya mengubah data prodinya sendiri; server tetap yang memutuskan (404 bila di luar prodi).
+const ownProgram = (row, user) => user.role !== 'staf_prodi' || (Boolean(user.studyProgramId) && row.studyProgramId === user.studyProgramId);
+// Field dengan `roles` hanya tampil dan dikirim untuk role itu.
+const visibleTo = (field, role) => !field.roles || field.roles.includes(role);
+
 // Konfigurasi tiap halaman master. Kontrak: docs/openapi.yaml
 export const MASTER = {
   'program-studi': {
@@ -49,15 +54,19 @@ export const MASTER = {
   },
   'mata-kuliah': {
     title: 'Mata kuliah', endpoint: '/courses', writeRoles: ['staf_akademik', 'staf_prodi'], search: true,
+    canEdit: ownProgram,
     columns: [
       { key: 'code', header: 'Kode', mono: true },
       { key: 'name', header: 'Nama mata kuliah' },
+      { key: 'studyProgramCode', header: 'Prodi', mono: true, render: (r) => r.studyProgramCode || 'Umum' },
       { key: 'credits', header: 'SKS', num: true },
     ],
     fields: [
       { key: 'code', label: 'Kode', type: 'text' },
       { key: 'name', label: 'Nama mata kuliah', type: 'text' },
       { key: 'credits', label: 'SKS', type: 'number' },
+      // Staf Prodi selalu memakai prodinya sendiri (ditentukan server), jadi field ini hanya untuk Staf Akademik.
+      { key: 'studyProgramId', label: 'Program studi', type: 'ref', endpoint: '/study-programs', optionLabel: (o) => `${o.code} - ${o.name}`, roles: ['staf_akademik'], optional: true, nullable: true, placeholder: 'Umum (semua prodi)', hint: 'Kosongkan untuk mata kuliah umum yang dipakai lintas prodi.' },
     ],
   },
   ruang: {
@@ -78,9 +87,11 @@ export const MASTER = {
   kelas: {
     title: 'Kelas ditawarkan', endpoint: '/class-offerings', writeRoles: ['staf_akademik', 'staf_prodi'], search: false,
     periodFilter: true,
+    canEdit: ownProgram,
     columns: [
       { key: 'courseCode', header: 'Kode', mono: true },
       { key: 'courseName', header: 'Mata kuliah' },
+      { key: 'studyProgramCode', header: 'Prodi', mono: true, render: (r) => r.studyProgramCode || '-' },
       { key: 'name', header: 'Kelas', mono: true },
       { key: 'lecturerName', header: 'Dosen' },
       { key: 'periodLabel', header: 'Periode' },
@@ -89,11 +100,14 @@ export const MASTER = {
     ],
     // Mata kuliah dan periode ditentukan saat dibuat; yang bisa diubah: dosen, nama kelas, kuota.
     fields: [
-      { key: 'courseId', label: 'Mata kuliah', type: 'ref', endpoint: '/courses', optionLabel: (o) => `${o.code} - ${o.name}`, labelKey: 'courseName', lockOnEdit: true },
+      // Staf Prodi hanya ditawari mata kuliah prodinya dan yang umum.
+      { key: 'courseId', label: 'Mata kuliah', type: 'ref', endpoint: '/courses', optionLabel: (o) => `${o.code} - ${o.name}`, labelKey: 'courseName', lockOnEdit: true, refParams: (u) => (u.role === 'staf_prodi' && u.studyProgramId ? { studyProgramId: u.studyProgramId } : undefined) },
       { key: 'periodId', label: 'Periode akademik', type: 'ref', endpoint: '/academic-periods', optionLabel: (o) => `${o.academicYear} ${o.semester}${o.status === 'aktif' ? ' (aktif)' : ''}`, labelKey: 'periodLabel', lockOnEdit: true },
       { key: 'lecturerId', label: 'Dosen pengampu', type: 'ref', endpoint: '/lecturers', optionLabel: (o) => o.name, labelKey: 'lecturerName', searchable: true },
       { key: 'name', label: 'Nama kelas', type: 'text', hint: 'Contoh: A' },
       { key: 'quota', label: 'Kuota', type: 'number' },
+      // Prodi kelas tidak bisa diubah setelah dibuat. Kosong = ikut prodi mata kuliah, lalu prodi dosen.
+      { key: 'studyProgramId', label: 'Program studi kelas', type: 'ref', endpoint: '/study-programs', optionLabel: (o) => `${o.code} - ${o.name}`, roles: ['staf_akademik'], createOnly: true, optional: true, placeholder: 'Ikuti mata kuliah atau dosen', hint: 'Staf Prodi otomatis memakai prodinya sendiri.' },
     ],
   },
   akun: {
@@ -132,9 +146,10 @@ function emptyForm(fields) {
   return Object.fromEntries(fields.map((f) => [f.key, f.type === 'select' ? optionList(f)[0].value : '']));
 }
 
-function toPayload(fields, form, isEdit) {
+function toPayload(fields, form, isEdit, role) {
   const out = {};
   for (const f of fields) {
+    if (!visibleTo(f, role)) continue;
     if (f.createOnly && isEdit) continue;
     if (f.lockOnEdit && isEdit && f.type !== 'ref') continue;
     const v = form[f.key];
@@ -218,7 +233,7 @@ export default function MasterPage({ config }) {
     setSaving(true);
     setFormErrors({});
     try {
-      const body = toPayload(config.fields, editing.form, Boolean(editing.id));
+      const body = toPayload(config.fields, editing.form, Boolean(editing.id), user.role);
       if (editing.id) await api(`${config.endpoint}/${editing.id}`, { method: 'PATCH', body });
       else await api(config.endpoint, { method: 'POST', body });
       setEditing(null);
@@ -249,9 +264,11 @@ export default function MasterPage({ config }) {
         key: '_act', header: '',
         render: (r) => (
           <>
-            <button className="icon-btn" onClick={() => openEdit(r)} aria-label={`Ubah ${r.name || r.code || ''}`}>
-              <PencilSimple size={18} />
-            </button>
+            {(config.canEdit ? config.canEdit(r, user) : true) && (
+              <button className="icon-btn" onClick={() => openEdit(r)} aria-label={`Ubah ${r.name || r.courseName || r.code || ''}`}>
+                <PencilSimple size={18} />
+              </button>
+            )}
             {canSetHead && (
               <button className="icon-btn" onClick={() => setHeadFor(r)} aria-label={`Atur Kaprodi ${r.name}`}>
                 <UserCircleGear size={18} />
@@ -321,7 +338,7 @@ export default function MasterPage({ config }) {
         >
           <form id="master-form" className="form-grid" onSubmit={save} noValidate>
             {formErrors._ && <Alert>{formErrors._}</Alert>}
-            {config.fields.filter((f) => !(f.createOnly && editing.id)).map((f) => {
+            {config.fields.filter((f) => visibleTo(f, user.role) && !(f.createOnly && editing.id)).map((f) => {
               const common = {
                 label: f.optional ? `${f.label} (opsional)` : f.label,
                 hint: f.hint,
@@ -341,6 +358,7 @@ export default function MasterPage({ config }) {
                 return (
                   <RefSelect
                     key={f.key} {...common} endpoint={f.endpoint} optionLabel={f.optionLabel} searchable={f.searchable}
+                    params={f.refParams?.(user)} placeholder={f.placeholder}
                     disabled={Boolean(f.lockOnEdit && editing.id)} currentLabel={editing.row?.[f.labelKey]}
                   />
                 );

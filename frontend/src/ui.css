@@ -88,6 +88,11 @@ h1, h2, p { margin: 0; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; padding: var(--space-16) var(--space-24); border-bottom: 1px solid var(--neutral-border); }
 .modal-body { padding: var(--space-24); overflow: auto; }
 .modal-foot { display: flex; justify-content: flex-end; gap: var(--space-8); padding: var(--space-16) var(--space-24); border-top: 1px solid var(--neutral-border); }
+.modal-wide { max-width: 880px; }
+.toolbar-wide { max-width: none; flex-wrap: wrap; align-items: flex-end; }
+.compose-add { display: grid; grid-template-columns: minmax(0, 2fr) 120px 140px auto; gap: var(--space-8); align-items: end; margin-bottom: var(--space-16); }
+.compose-total { margin-top: var(--space-8); }
+.cell-select { min-width: 96px; }
 .form-grid { display: flex; flex-direction: column; gap: var(--space-16); }
 
 .ref-search { margin-bottom: var(--space-4); }
