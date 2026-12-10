@@ -26,6 +26,18 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `krs.own` | ya | | | | | |
 | `krs.read` | | ya | ya | ya | ya | |
 | `krs.decide` | | ya | | | | |
+| `schedule.mine` | ya | ya | | | | |
+| `grade.manage` | | ya | | | | |
+| `grade.class.read` | | ya | ya | ya | ya | |
+| `grade.own` | ya | | | | | |
+| `grade.student.read` | | ya | ya | ya | ya | |
+| `grade.correct` | | | ya | | | |
+| `grade.correction.read` | | ya | ya | | ya | |
+| `grade.correction.decide` | | ya | | | | |
+| `attendance.manage` | | ya | | | | |
+| `attendance.class.read` | | ya | ya | ya | ya | |
+| `attendance.own` | ya | | | | | |
+| `attendance.correct` | | | ya | | | |
 | `lecturer.read` | | | ya | ya | ya | |
 | `user.manage` | | | | | ya | |
 | `audit.read` | | | | | ya | |
@@ -78,3 +90,8 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - `krs.decide`: izin hanya membuka pintu. Hak memutuskan ditentukan relasi per request: Dosen PA mahasiswa memutuskan tahap `diajukan`, Kaprodi prodi mahasiswa memutuskan tahap `disetujui_pa`. Dosen lain 404, status tidak sesuai tahap 409 `invalid_status`. Staf dan Admin tidak memutuskan (override Staf Akademik menyusul).
 - Mahasiswa hanya melihat kelas prodinya (`GET /class-offerings`, detail prodi lain 404); role lain tetap lintas prodi.
 - Asumsi yang perlu disetujui tim: Kaprodi memutuskan setelah Dosen PA (dua tahap penuh); penolakan di tahap mana pun mengembalikan KRS ke Mahasiswa dan melepas kursi.
+
+## Jadwal kelas (T-01, I-02, R-01)
+- Menyusun jadwal memakai izin `class.write` (`PUT /class-offerings/{id}/schedules`): Staf Akademik semua prodi, Staf Prodi hanya kelas prodinya (prodi lain 404). Membaca jadwal satu kelas ikut `master.read` (Mahasiswa hanya kelas prodinya). Admin hanya melihat.
+- `schedule.mine`: Mahasiswa (dari KRS yang menahan kursi) dan Dosen (kelas yang diampu) melihat jadwal pribadinya; role lain 403.
+- Asumsi yang perlu disetujui tim: hari dan jam kelas yang sudah ditahan KRS dikunci (ruang boleh pindah); kuota kelas tidak boleh melebihi kapasitas ruang terkecil yang dipakainya.

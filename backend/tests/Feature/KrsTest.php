@@ -580,10 +580,10 @@ class KrsTest extends TestCase
         $detail = $this->getJson("/api/v1/krs/{$id}")->assertOk()->json('data');
         $this->assertEqualsCanonicalizing([
             'id', 'studentId', 'studentName', 'studentIdentity', 'studyProgramId', 'periodId', 'periodLabel', 'status',
-            'classCount', 'totalCredits', 'submittedAt', 'pa', 'head', 'myStage', 'advisorName', 'classes',
+            'classCount', 'totalCredits', 'submittedAt', 'pa', 'head', 'myStage', 'studentGpa', 'advisorName', 'classes',
         ], array_keys($detail));
         $this->assertEqualsCanonicalizing(
-            ['id', 'courseCode', 'courseName', 'credits', 'name', 'lecturerName', 'quota', 'filled'],
+            ['id', 'courseCode', 'courseName', 'credits', 'name', 'lecturerName', 'quota', 'filled', 'schedule'],
             array_keys($detail['classes'][0]),
         );
         $this->assertStringNotContainsString('password', json_encode($detail));

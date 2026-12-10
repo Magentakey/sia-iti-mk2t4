@@ -4,6 +4,8 @@ import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { Alert, Badge, Button, DataTable, Modal, PageHeader, Select } from '../components/ui';
 import { fmtDate, KRS_STATUS } from './krsShared';
+import { fmtScore } from './gradeShared';
+import { scheduleText } from './scheduleShared';
 
 const PER_PAGE = 10;
 const STAGE_LABEL = { pa: 'Tahap Dosen PA', kaprodi: 'Tahap Kaprodi' };
@@ -101,6 +103,7 @@ export default function KrsReviewPage() {
     { key: 'name', header: 'Kelas' },
     { key: 'credits', header: 'SKS', num: true },
     { key: 'lecturerName', header: 'Dosen', render: (c) => c.lecturerName || '-' },
+    { key: 'schedule', header: 'Jadwal', render: (c) => (c.schedule?.length ? scheduleText(c.schedule) : '-') },
   ];
 
   return (
@@ -147,7 +150,7 @@ export default function KrsReviewPage() {
           <div className="form-grid">
             {detail.error && <Alert>{detail.error}</Alert>}
             <p className="t-body">
-              {k.studentIdentity || '-'} · Periode {k.periodLabel} · Dosen PA: {k.advisorName || '-'} · <Badge tone={KRS_STATUS[k.status][1]}>{KRS_STATUS[k.status][0]}</Badge>
+              {k.studentIdentity || '-'} · Periode {k.periodLabel} · Dosen PA: {k.advisorName || '-'} · IPK {k.studentGpa === null || k.studentGpa === undefined ? '-' : fmtScore(k.studentGpa)} · <Badge tone={KRS_STATUS[k.status][1]}>{KRS_STATUS[k.status][0]}</Badge>
             </p>
             <DataTable columns={classColumns} rows={k.classes} empty="KRS kosong." />
             <p className="t-body-m">Total SKS: {k.totalCredits}</p>
