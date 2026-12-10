@@ -94,4 +94,4 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 ## Jadwal kelas (T-01, I-02, R-01)
 - Menyusun jadwal memakai izin `class.write` (`PUT /class-offerings/{id}/schedules`): Staf Akademik semua prodi, Staf Prodi hanya kelas prodinya (prodi lain 404). Membaca jadwal satu kelas ikut `master.read` (Mahasiswa hanya kelas prodinya). Admin hanya melihat.
 - `schedule.mine`: Mahasiswa (dari KRS yang menahan kursi) dan Dosen (kelas yang diampu) melihat jadwal pribadinya; role lain 403.
-- Asumsi yang perlu disetujui tim: hari dan jam kelas yang sudah ditahan KRS dikunci (ruang boleh pindah); kuota kelas tidak boleh melebihi kapasitas ruang terkecil yang dipakainya.
+- Asumsi yang perlu disetujui tim: hari, jam, dan ruang kelas boleh diubah kapan saja (dosen berhalangan, ruang berubah), asalkan tidak bentrok dengan kelas lain di KRS mahasiswa yang sudah memilihnya; kuota kelas tidak boleh melebihi kapasitas ruang terkecil yang dipakainya.

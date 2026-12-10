@@ -130,4 +130,33 @@ class ScheduleRules
             ->whereIn('krs.status', Krs::HOLDING)
             ->exists();
     }
+
+    /** Apakah slot baru bertabrakan dengan kelas lain di KRS (yang menahan kursi) mahasiswa pemilih kelas ini. */
+    public static function conflictsWithHeldKrs(string $classId, array $slots): bool
+    {
+        $krsIds = DB::table('krs_items')
+            ->join('krs', 'krs.id', '=', 'krs_items.krs_id')
+            ->where('krs_items.class_id', $classId)
+            ->whereIn('krs.status', Krs::HOLDING)
+            ->pluck('krs.id');
+        if ($krsIds->isEmpty()) {
+            return false;
+        }
+
+        $others = DB::table('krs_items')
+            ->join('class_schedules', 'class_schedules.class_id', '=', 'krs_items.class_id')
+            ->whereIn('krs_items.krs_id', $krsIds)
+            ->where('krs_items.class_id', '!=', $classId)
+            ->get(['class_schedules.day', 'class_schedules.start_minute', 'class_schedules.end_minute']);
+
+        foreach ($slots as $s) {
+            foreach ($others as $o) {
+                if ((int) $o->day === (int) $s['day'] && $o->start_minute < $s['end'] && $o->end_minute > $s['start']) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 }

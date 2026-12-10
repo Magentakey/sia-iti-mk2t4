@@ -277,19 +277,43 @@ class ScheduleTest extends TestCase
         return $this->postJson('/api/v1/krs/mine/submit')->assertOk()->json('data.id');
     }
 
-    public function test_kelas_yang_ditahan_krs_tidak_boleh_geser_hari_atau_jam_tetapi_boleh_pindah_ruang(): void
+    public function test_kelas_ditahan_krs_boleh_ganti_hari_jam_ruang_asal_tidak_bentrok_di_krs_pemilihnya(): void
     {
-        $k = $this->kelas('K1');
+        $lain = $this->dosenLain('dosen-lain');
+        $a = $this->kelas('K1');
+        $b = $this->kelas('K2', 30, $lain);
         $this->masuk('stafakademik');
-        $this->jadwal($k, [$this->slot(1, '08:00', '10:00')])->assertOk();
-        $this->ajukanKrs(User::where('username', 'mahasiswa01')->firstOrFail(), [$k]);
+        $this->jadwal($a, [$this->slot(1, '08:00', '10:00')])->assertOk();
+        $this->jadwal($b, [$this->slot(2, '08:00', '10:00', $this->r2)])->assertOk();
+        $this->ajukanKrs(User::where('username', 'mahasiswa01')->firstOrFail(), [$a, $b]);
 
         $this->masuk('stafakademik');
-        $this->jadwal($k, [$this->slot(2, '08:00', '10:00')])->assertStatus(409)->assertJsonPath('error.type', 'class_in_use');
-        $this->jadwal($k, [$this->slot(1, '08:00', '10:30')])->assertStatus(409);
-        $this->jadwal($k, [])->assertStatus(409);
-        $this->jadwal($k, [$this->slot(1, '08:00', '10:00', $this->r2)])->assertOk()->assertJsonPath('data.slots.0.roomCode', 'T-102');
-        $this->assertSame(480, ClassSchedule::where('class_id', $k->id)->value('start_minute'));
+        // Pindah ke jam yang bentrok dengan K2 di KRS mahasiswa: ditolak, jadwal lama tetap.
+        $this->jadwal($a, [$this->slot(2, '09:00', '11:00')])->assertStatus(409)->assertJsonPath('error.type', 'class_in_use');
+        $this->assertSame(480, ClassSchedule::where('class_id', $a->id)->value('start_minute'));
+        // Pindah ke hari, jam, atau ruang yang tidak bentrok: boleh.
+        $this->jadwal($a, [$this->slot(3, '13:00', '15:00')])->assertOk();
+        $this->jadwal($a, [$this->slot(3, '13:00', '15:00', $this->r2)])->assertOk()->assertJsonPath('data.slots.0.roomCode', 'T-102');
+        $this->jadwal($a, [$this->slot(4, '08:00', '10:00', $this->r2)])->assertOk();
+        $this->assertSame(4, (int) ClassSchedule::where('class_id', $a->id)->value('day'));
+        // Bentrok ruang dan dosen tetap ditolak seperti biasa.
+        $this->jadwal($a, [$this->slot(2, '08:00', '10:00', $this->r2)])->assertStatus(422);
+    }
+
+    public function test_kelas_ditahan_krs_tanpa_jadwal_boleh_dijadwalkan_asal_tidak_bentrok_di_krs_pemilihnya(): void
+    {
+        $lain = $this->dosenLain('dosen-lain');
+        $a = $this->kelas('K1');
+        $b = $this->kelas('K2', 30, $lain);
+        $this->masuk('stafakademik');
+        $this->jadwal($b, [$this->slot(1, '08:00', '10:00', $this->r2)])->assertOk();
+        $this->ajukanKrs(User::where('username', 'mahasiswa01')->firstOrFail(), [$a, $b]);   // K1 dipilih sebelum punya jadwal
+
+        $this->masuk('stafakademik');
+        $this->jadwal($a, [$this->slot(1, '09:00', '11:00')])->assertStatus(409)->assertJsonPath('error.type', 'class_in_use');
+        $this->assertSame(0, ClassSchedule::where('class_id', $a->id)->count());
+        $this->jadwal($a, [$this->slot(1, '10:00', '12:00')])->assertOk();
+        $this->jadwal($a, [$this->slot(2, '10:00', '12:00')])->assertOk();
     }
 
     public function test_kuota_tidak_boleh_melebihi_kapasitas_ruang_terkecil(): void

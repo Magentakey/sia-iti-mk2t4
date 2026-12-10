@@ -84,13 +84,13 @@ class ScheduleController extends Controller
             $oldKey = $old->map(fn ($s) => "{$s->day}-{$s->start_minute}-{$s->end_minute}")->sort()->values()->all();
             $newKey = collect($slots)->map(fn ($s) => "{$s['day']}-{$s['start']}-{$s['end']}")->sort()->values()->all();
 
-            // KRS yang sudah menahan kelas ini lolos cek bentrok dengan jadwal lama: hari dan jam tidak boleh bergeser.
-            // Pindah ruang tetap boleh (tidak memengaruhi bentrok mahasiswa).
-            if ($oldKey !== $newKey && ScheduleRules::heldInKrs($class->id)) {
-                return ApiResponse::error('Kelas sudah dipilih dalam KRS, hari dan jam tidak dapat diubah (ruang boleh).', 409, 'class_in_use');
-            }
-
+            // Hari, jam, dan ruang boleh diubah kapan saja (dosen sakit, ruang berubah, dst). Bila kelas sudah ditahan KRS,
+            // jadwal baru tidak boleh bentrok dengan kelas lain di KRS mahasiswa pemilihnya (cek dilakukan server).
             ScheduleRules::assertSlots($class, $slots);
+
+            if ($oldKey !== $newKey && ScheduleRules::heldInKrs($class->id) && ScheduleRules::conflictsWithHeldKrs($class->id, $slots)) {
+                return ApiResponse::error('Jadwal bentrok dengan kelas lain pada KRS mahasiswa yang sudah memilih kelas ini.', 409, 'class_in_use');
+            }
 
             ClassSchedule::where('class_id', $class->id)->delete();
             foreach ($slots as $s) {

@@ -848,8 +848,8 @@ paths:
         Maks 6 slot. Jam dalam HH:MM, hari 1 (Senin) sampai 7 (Minggu). Ditolak 422 per slot (`slots.N.field`) bila
         format atau urutan jam salah, slot beririsan dalam kelas yang sama, ruang tidak aktif atau kapasitasnya di bawah
         kuota, ruang atau dosen sudah dipakai kelas lain pada jam beririsan di periode yang sama. Staf Prodi hanya kelas
-        prodinya (lainnya 404). Kelas yang sedang ditahan KRS tidak boleh bergeser hari atau jamnya (409 `class_in_use`),
-        pindah ruang boleh. Periode selesai 409 `period_closed`. Audit `class_schedule.update`.
+        prodinya (lainnya 404). Hari, jam, dan ruang boleh diubah walau kelas sudah dipilih di KRS, asalkan jadwal baru tidak bentrok
+        dengan kelas lain di KRS mahasiswa pemilihnya (409 `class_in_use`). Periode selesai 409 `period_closed`. Audit `class_schedule.update`.
       requestBody:
         required: true
         content:
@@ -875,7 +875,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: "Periode selesai (`period_closed`) atau kelas ditahan KRS (`class_in_use`)"
+          description: "Periode selesai (`period_closed`) atau jadwal baru bentrok dengan kelas lain di KRS mahasiswa pemilih kelas (`class_in_use`)"
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
