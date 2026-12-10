@@ -122,7 +122,7 @@ export default function ClassSchedulePage() {
         >
           <form id="schedule-form" className="form-grid" onSubmit={submit} noValidate>
             {editing.error && <Alert>{editing.error}</Alert>}
-            <p className="t-body muted">Kuota {editing.cls.quota}. Ruang harus aktif dan kapasitasnya cukup. Kosongkan semua baris untuk menghapus jadwal.</p>
+            <p className="t-body muted">Kuota {editing.cls.quota}. Satu kelas punya satu jadwal mingguan (satu hari). Ruang harus aktif dan kapasitasnya cukup. Kosongkan baris untuk menghapus jadwal. Untuk dua jadwal berbeda, buat kelas A dan kelas B.</p>
             {editing.slots.map((s, i) => (
               <div key={i} className="toolbar toolbar-wide" style={{ borderBottom: '1px solid var(--neutral-border)', paddingBottom: 'var(--space-12)' }}>
                 <Select label="Hari" value={s.day} onChange={(e) => setSlot(i, { day: e.target.value })} options={DAYS} />
@@ -135,8 +135,8 @@ export default function ClassSchedulePage() {
                 <button type="button" className="icon-btn" aria-label={`Hapus baris ${i + 1}`} onClick={() => setEditing((x) => ({ ...x, slots: x.slots.filter((_, k) => k !== i) }))}><Trash size={18} /></button>
               </div>
             ))}
-            {editing.slots.length < 6 && (
-              <div><Button variant="secondary" type="button" icon={Plus} onClick={() => setEditing((x) => ({ ...x, slots: [...x.slots, emptySlot()] }))}>Tambah baris</Button></div>
+            {editing.slots.length < 1 && (
+              <div><Button variant="secondary" type="button" icon={Plus} onClick={() => setEditing((x) => ({ ...x, slots: [...x.slots, emptySlot()] }))}>Tambah jadwal</Button></div>
             )}
           </form>
         </Modal>

@@ -21,7 +21,7 @@ use Illuminate\Validation\ValidationException;
 
 class ScheduleController extends Controller
 {
-    private const MAX_SLOTS = 6;
+    private const MAX_SLOTS = 1;
 
     /** Jadwal satu kelas. Mahasiswa hanya kelas prodinya (404 bila di luar). */
     public function show(Request $request, string $id): JsonResponse

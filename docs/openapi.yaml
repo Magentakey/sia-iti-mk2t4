@@ -916,7 +916,7 @@ paths:
       operationId: replaceClassSchedule
       summary: Ganti seluruh jadwal kelas secara atomik (Staf Akademik, Staf Prodi)
       description: >
-        Maks 6 slot. Jam dalam HH:MM, hari 1 (Senin) sampai 7 (Minggu). Ditolak 422 per slot (`slots.N.field`) bila
+        Maks 1 slot (satu hari per minggu); jadwal lain dibuat sebagai kelas lain (A, B). Jam dalam HH:MM, hari 1 (Senin) sampai 7 (Minggu). Ditolak 422 per slot (`slots.N.field`) bila
         format atau urutan jam salah, slot beririsan dalam kelas yang sama, ruang tidak aktif atau kapasitasnya di bawah
         kuota, ruang atau dosen sudah dipakai kelas lain pada jam beririsan di periode yang sama. Staf Prodi hanya kelas
         prodinya (lainnya 404). Hari, jam, dan ruang boleh diubah walau kelas sudah dipilih di KRS, asalkan jadwal baru tidak bentrok
@@ -931,7 +931,7 @@ paths:
               properties:
                 slots:
                   type: array
-                  maxItems: 6
+                  maxItems: 1
                   items:
                     type: object
                     required: [day, startTime, endTime, roomId]

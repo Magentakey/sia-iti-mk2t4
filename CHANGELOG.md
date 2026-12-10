@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 05:30 11/12/2026 · v1.24.0 · Satu hari per mata kuliah, kelas A dan B (STRIDE T-01)
+- Jadwal mingguan kelas dibatasi satu slot (satu hari per minggu); `PUT /class-offerings/{id}/schedules` menolak lebih dari satu slot (422 `slots`). Jadwal berbeda untuk mata kuliah yang sama dibuat sebagai kelas lain (A, B), dan Mahasiswa hanya boleh satu kelas per mata kuliah (aturan lama, tetap ditolak server 422 `classIds.N`). Halaman Pilih mata kuliah otomatis mengganti kelas A dengan B bila Mahasiswa mencentang kelas lain dari mata kuliah yang sama.
+- Data demo: tidak ada lagi kelas dua pertemuan; UM101, IF101, IF301, dan IF302 punya kelas A dan B dengan dosen dan jadwal berbeda. Jalankan `php artisan migrate:fresh --seed` agar data lama (dua slot) hilang.
+- Asumsi: kelas yang sudah terlanjur punya lebih dari satu slot di database tetap terbaca, tetapi tidak bisa disimpan ulang sebelum dikurangi menjadi satu; tidak ada migrasi data.
+- Perubahan tes lama: `ScheduleTest` (tiga tes menyesuaikan satu slot, satu tes baru untuk batas satu slot), `CalendarAndKrsOptionsTest` (tes enam slot diganti satu slot mingguan).
+
 ### 06:10 11/12/2026 · v1.23.0 · KRS dua halaman, semester dan prasyarat, kalender akademik dan pembelajaran, data demo (STRIDE E-01, T-01, R-01)
 - KRS Mahasiswa dipecah: KRS saya (`/krs`, isi tersimpan, status, Ajukan, Tarik, Batalkan) dan Pilih mata kuliah (`/krs/pilih`, kelas tersimpan tercentang, kolom semester dan prasyarat lulus atau belum, alasan tidak bisa dipilih). Tombol Perbarui kembali ke halaman pilih. Label status: Menunggu validasi Dosen PA, Menunggu validasi Staf Prodi.
 - Aturan semester: kolom `users.entry_year` (angkatan, diisi Admin lewat form akun atau API). Semester = (tahun mulai periode dikurangi angkatan) kali 2 tambah 1 (ganjil) atau 2 (genap). Mata kuliah yang semester terendahnya di kurikulum aktif lebih tinggi dari semester mahasiswa ditolak server (422 `classIds.N`). `GET /krs/mine/options` mengirim kelas, prasyarat, `minSemester`, `eligible`, dan alasan.
