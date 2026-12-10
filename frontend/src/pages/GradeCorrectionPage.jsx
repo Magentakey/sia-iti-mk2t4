@@ -11,23 +11,25 @@ const PER_PAGE = 10;
 const STATUS_OPTIONS = [{ value: '', label: 'Semua status' }, ...Object.entries(CORRECTION_STATUS).map(([value, [label]]) => ({ value, label }))];
 
 /**
- * Koreksi nilai setelah dikunci: Staf Akademik mengajukan, Kaprodi memutuskan (BR-11).
+ * Koreksi nilai setelah dikunci: Staf Akademik mengajukan, Staf Prodi memutuskan (BR-11).
+ * Staf Akademik juga bisa membuka kunci nilai satu kelas dengan alasan (POST /class-offerings/{id}/grades/unlock).
  * Kontrak: /grade-corrections, /grade-corrections/{id}/decision.
  */
 export default function GradeCorrectionPage() {
   const { user } = useAuth();
   const canRequest = user.role === 'staf_akademik';
-  const isDosen = user.role === 'dosen';
+  const isProdi = user.role === 'staf_prodi';
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState(null);
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
-  const [needsAction, setNeedsAction] = useState(isDosen);
+  const [needsAction, setNeedsAction] = useState(isProdi);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [form, setForm] = useState(null);    // { classId, roster, studentId, newScore, reason, errors, error, saving }
   const [detail, setDetail] = useState(null); // { item, note, error, saving }
+  const [unlock, setUnlock] = useState(null);   // { classId, reason, error, saving }
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -60,7 +62,7 @@ export default function GradeCorrectionPage() {
     setForm((f) => ({ ...f, saving: true, error: '', errors: {} }));
     try {
       await api('/grade-corrections', { method: 'POST', body: { classId: form.classId, studentId: form.studentId, newScore: Number(String(form.newScore).replace(',', '.')), reason: form.reason.trim() } });
-      setForm(null); setNotice('Koreksi diajukan ke Kaprodi.'); load();
+      setForm(null); setNotice('Koreksi diajukan ke Staf Prodi.'); load();
     } catch (err) {
       const errors = firstErrors(err);
       setForm((f) => ({ ...f, saving: false, errors, error: Object.keys(errors).length ? 'Periksa isian yang ditandai.' : err.message }));
@@ -78,6 +80,18 @@ export default function GradeCorrectionPage() {
     }
   }
 
+  async function submitUnlock(e) {
+    e.preventDefault();
+    setUnlock((u) => ({ ...u, saving: true, error: '' }));
+    try {
+      await api(`/class-offerings/${unlock.classId}/grades/unlock`, { method: 'POST', body: { reason: unlock.reason.trim() } });
+      setUnlock(null); setNotice('Kunci nilai dibuka. Dosen pengampu bisa mengubah nilai lalu mengunci ulang.');
+    } catch (err) {
+      const errors = firstErrors(err);
+      setUnlock((u) => ({ ...u, saving: false, error: errors.reason || err.message }));
+    }
+  }
+
   const columns = [
     { key: 'studentName', header: 'Mahasiswa', render: (r) => `${r.studentIdentity || '-'} ${r.studentName}` },
     { key: 'courseName', header: 'Kelas', render: (r) => `${r.courseCode} ${r.className}` },
@@ -92,14 +106,19 @@ export default function GradeCorrectionPage() {
     <>
       <PageHeader
         title="Koreksi nilai"
-        subtitle="Perubahan nilai yang sudah dikunci diajukan Staf Akademik dan hanya berlaku setelah disetujui Kaprodi."
-        actions={canRequest && <Button icon={Plus} onClick={() => setForm({ classId: '', roster: [], studentId: '', newScore: '', reason: '', errors: {}, error: '', saving: false })}>Ajukan koreksi</Button>}
+        subtitle="Perubahan nilai yang sudah dikunci diajukan Staf Akademik dan hanya berlaku setelah disetujui Staf Prodi. Staf Akademik juga bisa membuka kunci nilai satu kelas."
+        actions={canRequest && (
+          <>
+            <Button variant="secondary" onClick={() => setUnlock({ classId: '', reason: '', error: '', saving: false })}>Buka kunci nilai</Button>
+            <Button icon={Plus} onClick={() => setForm({ classId: '', roster: [], studentId: '', newScore: '', reason: '', errors: {}, error: '', saving: false })}>Ajukan koreksi</Button>
+          </>
+        )}
       />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       <div className="toolbar toolbar-wide">
         <Select label="Status" value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }} options={STATUS_OPTIONS} />
-        {isDosen && (
+        {isProdi && (
           <label className="t-body" style={{ display: 'flex', gap: 'var(--space-8)', alignItems: 'center' }}>
             <input type="checkbox" checked={needsAction} onChange={(e) => { setPage(1); setNeedsAction(e.target.checked); }} />
             Hanya yang menunggu keputusan saya
@@ -135,6 +154,32 @@ export default function GradeCorrectionPage() {
               <label className="t-body-m" htmlFor="corr-reason">Alasan</label>
               <textarea id="corr-reason" className="input" rows={3} maxLength={500} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
               {form.errors.reason && <span className="t-caption field-error" role="alert">{form.errors.reason}</span>}
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {unlock && (
+        <Modal
+          title="Buka kunci nilai kelas" onClose={() => setUnlock(null)}
+          footer={(
+            <>
+              <Button variant="secondary" type="button" onClick={() => setUnlock(null)}>Batal</Button>
+              <Button type="submit" form="unlock-form" disabled={unlock.saving || !unlock.classId || unlock.reason.trim().length < 5}>{unlock.saving ? 'Membuka...' : 'Buka kunci'}</Button>
+            </>
+          )}
+        >
+          <form id="unlock-form" className="form-grid" onSubmit={submitUnlock} noValidate>
+            {unlock.error && <Alert>{unlock.error}</Alert>}
+            <p className="t-caption muted">Nilai akhir kelas dihapus dari KHS dan IPK sampai dosen pengampu mengunci ulang. Tidak bisa untuk kelas yang pernah dikoreksi atau periode yang sudah selesai.</p>
+            <RefSelect
+              label="Kelas" endpoint="/class-offerings" searchable value={unlock.classId}
+              optionLabel={(o) => `${o.courseCode} ${o.courseName} kelas ${o.name} (${o.periodLabel || ''})`}
+              onChange={(e) => setUnlock({ ...unlock, classId: e.target.value })}
+            />
+            <div>
+              <label className="t-body-m" htmlFor="unlock-reason">Alasan</label>
+              <textarea id="unlock-reason" className="input" rows={3} maxLength={500} value={unlock.reason} onChange={(e) => setUnlock({ ...unlock, reason: e.target.value })} />
             </div>
           </form>
         </Modal>

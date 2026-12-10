@@ -38,7 +38,9 @@ class GradeTest extends TestCase
 
     private User $dosen;     // pengampu
 
-    private User $kaprodi;   // Kaprodi TI
+    private User $kaprodi;   // Kaprodi TI (Dosen; tidak memutuskan koreksi)
+
+    private User $stafProdi; // Staf Prodi TI: memutuskan koreksi
 
     private User $m1;        // mahasiswa01, TI
 
@@ -59,6 +61,7 @@ class GradeTest extends TestCase
         $this->dosen = User::where('username', 'dosen01')->firstOrFail();
         $this->kaprodi = $this->akun(Role::Dosen, $this->ti, 'kaprodi-ti');
         $this->ti->forceFill(['head_id' => $this->kaprodi->id])->save();
+        $this->stafProdi = $this->akun(Role::StafProdi, $this->ti, 'staf-prodi-ti');
         $this->m1 = User::where('username', 'mahasiswa01')->firstOrFail();
         $this->m2 = $this->akun(Role::Mahasiswa, $this->ti, 'mhs2');
         AdvisorAssignment::create(['student_id' => $this->m1->id, 'lecturer_id' => $this->dosen->id]);
@@ -175,6 +178,7 @@ class GradeTest extends TestCase
         $this->putJson("/api/v1/class-offerings/{$id}/grade-components", [])->assertStatus(401);
         $this->putJson("/api/v1/class-offerings/{$id}/grades", [])->assertStatus(401);
         $this->postJson("/api/v1/class-offerings/{$id}/grades/lock")->assertStatus(401);
+        $this->postJson("/api/v1/class-offerings/{$id}/grades/unlock", [])->assertStatus(401);
         $this->getJson('/api/v1/grades/mine')->assertStatus(401);
         $this->getJson("/api/v1/students/{$id}/transcript")->assertStatus(401);
         $this->getJson('/api/v1/grade-corrections')->assertStatus(401);
@@ -184,19 +188,19 @@ class GradeTest extends TestCase
 
     public static function peranProvider(): array
     {
-        // [username, baca roster, kelola (komponen/nilai/kunci), KHS saya, transkrip mahasiswa, baca koreksi, ajukan koreksi, putuskan koreksi]
+        // [username, baca roster, kelola (komponen/nilai/kunci), KHS saya, transkrip mahasiswa, baca koreksi, ajukan koreksi, putuskan koreksi, buka kunci]
         return [
-            'admin' => ['admin', true, false, false, true, true, false, false],
-            'stafakademik' => ['stafakademik', true, false, false, true, true, true, false],
-            'stafprodi' => ['stafprodi', true, false, false, true, false, false, false],
-            'pimpinan' => ['pimpinan', false, false, false, false, false, false, false],
-            'dosen01' => ['dosen01', true, true, false, true, true, false, true],
-            'mahasiswa01' => ['mahasiswa01', false, false, true, false, false, false, false],
+            'admin' => ['admin', true, false, false, true, true, false, false, false],
+            'stafakademik' => ['stafakademik', true, false, false, true, true, true, false, true],
+            'stafprodi' => ['stafprodi', true, false, false, true, true, false, true, false],
+            'pimpinan' => ['pimpinan', false, false, false, false, false, false, false, false],
+            'dosen01' => ['dosen01', true, true, false, true, false, false, false, false],
+            'mahasiswa01' => ['mahasiswa01', false, false, true, false, false, false, false, false],
         ];
     }
 
     #[DataProvider('peranProvider')]
-    public function test_e01_izin_nilai_sesuai_matriks(string $u, bool $baca, bool $kelola, bool $mine, bool $transkrip, bool $bacaKoreksi, bool $ajukan, bool $putus): void
+    public function test_e01_izin_nilai_sesuai_matriks(string $u, bool $baca, bool $kelola, bool $mine, bool $transkrip, bool $bacaKoreksi, bool $ajukan, bool $putus, bool $buka): void
     {
         $k = $this->kelas();
         $this->komponen($k);
@@ -207,6 +211,7 @@ class GradeTest extends TestCase
         $this->putJson("/api/v1/class-offerings/{$k->id}/grade-components", ['components' => [['name' => 'Tunggal', 'weight' => 100]]])->assertStatus($kelola ? 200 : 403);
         $this->putJson("/api/v1/class-offerings/{$k->id}/grades", ['scores' => [['studentId' => $id, 'componentId' => $id, 'score' => 1]]])->assertStatus($kelola ? 422 : 403);
         $this->postJson("/api/v1/class-offerings/{$k->id}/grades/lock")->assertStatus($kelola ? 422 : 403);
+        $this->postJson("/api/v1/class-offerings/{$k->id}/grades/unlock", [])->assertStatus($buka ? 422 : 403);
         $this->getJson('/api/v1/grades/mine')->assertStatus($mine ? 200 : 403);
         $this->getJson("/api/v1/students/{$this->m1->id}/transcript")->assertStatus($transkrip ? 200 : 403);
         $this->getJson('/api/v1/grade-corrections')->assertStatus($bacaKoreksi ? 200 : 403);
@@ -623,26 +628,26 @@ class GradeTest extends TestCase
         $this->koreksi(['newScore' => 80])->assertStatus(409)->assertJsonPath('error.type', 'correction_pending');
     }
 
-    public function test_kaprodi_menyetujui_koreksi_nilai_dan_ipk_berubah(): void
+    public function test_staf_prodi_menyetujui_koreksi_nilai_dan_ipk_berubah(): void
     {
         $this->kelasTerkunci();
         $this->masuk('stafakademik');
         $id = $this->koreksi()->assertStatus(201)->json('data.id');
 
-        $this->masuk($this->kaprodi);
+        $this->masuk($this->stafProdi);
         $this->getJson('/api/v1/grade-corrections?needsAction=1')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.canDecide', true);
         $this->postJson("/api/v1/grade-corrections/{$id}/decision", ['decision' => 'setuju', 'note' => 'Sesuai berkas'])->assertOk()
-            ->assertJsonPath('data.status', 'disetujui')->assertJsonPath('data.decidedByName', $this->kaprodi->name)->assertJsonPath('data.canDecide', false);
+            ->assertJsonPath('data.status', 'disetujui')->assertJsonPath('data.decidedByName', $this->stafProdi->name)->assertJsonPath('data.canDecide', false);
 
         $g = ClassGrade::where('student_id', $this->m2->id)->where('class_id', $this->classId)->sole();
         $this->assertSame([72.0, 'B', 3.0], [(float) $g->final_score, $g->letter, (float) $g->points]);
         $this->masuk($this->m2);
         $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', 3);
-        $this->masuk($this->kaprodi);
+        $this->masuk($this->stafProdi);
         $this->getJson('/api/v1/grade-corrections?needsAction=1')->assertJsonCount(0, 'data');
 
         $log = AuditLog::where('action', 'grade.correction.decision')->where('object_id', $id)->sole();
-        $this->assertSame($this->kaprodi->id, $log->user_id);
+        $this->assertSame($this->stafProdi->id, $log->user_id);
         $this->assertSame('Sesuai berkas', $log->reason);
         $this->assertEquals(56, $log->old_values['finalScore']);
         $this->assertEquals(72, $log->new_values['finalScore']);
@@ -659,7 +664,7 @@ class GradeTest extends TestCase
         $this->masuk('stafakademik');
         $id = $this->koreksi()->assertStatus(201)->json('data.id');
 
-        $this->masuk($this->kaprodi);
+        $this->masuk($this->stafProdi);
         $this->postJson("/api/v1/grade-corrections/{$id}/decision", ['decision' => 'tolak'])->assertStatus(422);
         $this->postJson("/api/v1/grade-corrections/{$id}/decision", ['decision' => 'tolak', 'note' => '  '])->assertStatus(422);
         $this->postJson("/api/v1/grade-corrections/{$id}/decision", ['decision' => 'mungkin'])->assertStatus(422);
@@ -667,29 +672,28 @@ class GradeTest extends TestCase
         $this->assertSame(56.0, (float) ClassGrade::where('student_id', $this->m2->id)->where('class_id', $this->classId)->value('final_score'));
     }
 
-    public function test_e02_hanya_kaprodi_prodi_kelas_yang_memutuskan_dan_bukan_pengampunya(): void
+    public function test_e02_hanya_staf_prodi_prodi_kelas_yang_memutuskan(): void
     {
         $this->kelasTerkunci();
         $this->masuk('stafakademik');
         $id = $this->koreksi()->assertStatus(201)->json('data.id');
         $dosenLain = $this->akun(Role::Dosen, $this->ti, 'dosen-lain');
-        $kaprodiSi = $this->akun(Role::Dosen, $this->si, 'kaprodi-si');
-        $this->si->forceFill(['head_id' => $kaprodiSi->id])->save();
+        $stafProdiSi = $this->akun(Role::StafProdi, $this->si, 'staf-prodi-si');
 
-        foreach ([$this->dosen, $dosenLain, $kaprodiSi] as $u) {          // pengampu, dosen biasa, Kaprodi prodi lain
-            $this->masuk($u);
-            $this->postJson("/api/v1/grade-corrections/{$id}/decision", ['decision' => 'setuju'])->assertStatus(404);
-        }
-        foreach (['stafakademik', 'stafprodi', 'admin', 'pimpinan', 'mahasiswa01'] as $u) {
+        // Staf Prodi prodi lain: izin lolos, objek di luar cakupan dijawab 404.
+        $this->masuk($stafProdiSi);
+        $this->postJson("/api/v1/grade-corrections/{$id}/decision", ['decision' => 'setuju'])->assertStatus(404);
+        // Pengampu, dosen lain, dan Kaprodi (Dosen) tidak punya izin memutuskan, begitu pula role lain.
+        foreach ([$this->dosen, $dosenLain, $this->kaprodi, 'stafakademik', 'admin', 'pimpinan', 'mahasiswa01'] as $u) {
             $this->masuk($u);
             $this->postJson("/api/v1/grade-corrections/{$id}/decision", ['decision' => 'setuju'])->assertStatus(403);
         }
         $this->assertSame('diajukan', GradeCorrectionStatus::of($id));
 
-        // Kaprodi yang sekaligus pengampu kelas tidak boleh menyetujui koreksi kelasnya sendiri.
-        ClassOffering::whereKey($this->classId)->update(['lecturer_id' => $this->kaprodi->id]);
-        $this->masuk($this->kaprodi);
-        $this->postJson("/api/v1/grade-corrections/{$id}/decision", ['decision' => 'setuju'])->assertStatus(403)->assertJsonPath('error.type', 'forbidden');
+        // Staf Prodi tanpa prodi tidak punya cakupan sama sekali.
+        $tanpaProdi = $this->akun(Role::StafProdi, null, 'staf-prodi-kosong');
+        $this->masuk($tanpaProdi);
+        $this->postJson("/api/v1/grade-corrections/{$id}/decision", ['decision' => 'setuju'])->assertStatus(404);
         $this->assertSame('diajukan', GradeCorrectionStatus::of($id));
     }
 
@@ -698,23 +702,90 @@ class GradeTest extends TestCase
         $this->kelasTerkunci();
         $this->masuk('stafakademik');
         $this->koreksi()->assertStatus(201);
-        $kaprodiSi = $this->akun(Role::Dosen, $this->si, 'kaprodi-si');
-        $this->si->forceFill(['head_id' => $kaprodiSi->id])->save();
-        $dosenLain = $this->akun(Role::Dosen, $this->ti, 'dosen-lain');
+        $stafProdiSi = $this->akun(Role::StafProdi, $this->si, 'staf-prodi-si');
 
-        foreach (['stafakademik', 'admin', $this->kaprodi] as $u) {
+        foreach (['stafakademik', 'admin', $this->stafProdi] as $u) {
             $this->masuk($u);
             $this->getJson('/api/v1/grade-corrections')->assertOk()->assertJsonCount(1, 'data');
         }
-        foreach ([$kaprodiSi, $dosenLain, $this->dosen] as $u) {
+        $this->masuk($stafProdiSi);
+        $this->getJson('/api/v1/grade-corrections')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/grade-corrections?needsAction=1')->assertOk()->assertJsonCount(0, 'data');
+        // Dosen (termasuk pengampu dan Kaprodi) tidak punya akses daftar koreksi.
+        foreach ([$this->dosen, $this->kaprodi] as $u) {
             $this->masuk($u);
-            $this->getJson('/api/v1/grade-corrections')->assertOk()->assertJsonCount(0, 'data');
+            $this->getJson('/api/v1/grade-corrections')->assertStatus(403);
         }
-        // Staf Akademik tidak punya "perlu keputusan saya".
+        // Staf Akademik tidak punya "perlu keputusan saya"; Staf Prodi TI punya.
         $this->masuk('stafakademik');
         $this->getJson('/api/v1/grade-corrections?needsAction=1')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/grade-corrections?status=bukan')->assertStatus(422);
         $this->getJson('/api/v1/grade-corrections?status=diajukan')->assertOk()->assertJsonCount(1, 'data');
+        $this->masuk($this->stafProdi);
+        $this->getJson('/api/v1/grade-corrections?needsAction=1')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    // ---- Buka kunci nilai (NIL-5) ----
+
+    public function test_staf_akademik_membuka_kunci_dan_dosen_bisa_mengunci_ulang(): void
+    {
+        $k = $this->kelasTerkunci();
+        $this->masuk($this->m2);
+        $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', 2);
+
+        $this->masuk('stafakademik');
+        $this->postJson("/api/v1/class-offerings/{$k->id}/grades/unlock", ['reason' => 'Salah input komponen UAS'])->assertOk()
+            ->assertJsonPath('data.locked', false);
+        $this->assertSame(0, ClassGrade::where('class_id', $k->id)->count());
+        $this->assertNull(ClassOffering::whereKey($k->id)->value('grades_locked_at'));
+
+        // Nilai akhir tidak lagi dipakai KHS, IPK, dan kelas bisa diedit pengampu.
+        $this->masuk($this->m2);
+        $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', null);
+        $this->masuk($this->dosen);
+        $this->getJson("/api/v1/class-offerings/{$k->id}/grades")->assertOk()->assertJsonPath('data.canEdit', true);
+        $this->kunci($k)->assertOk()->assertJsonPath('data.locked', true);
+        $this->assertSame(2, ClassGrade::where('class_id', $k->id)->count());
+
+        $log = AuditLog::where('action', 'grade.unlock')->where('object_id', $k->id)->sole();
+        $this->assertSame(User::where('username', 'stafakademik')->value('id'), $log->user_id);
+        $this->assertSame('Salah input komponen UAS', $log->reason);
+        $this->assertTrue($log->old_values['locked']);
+        $this->assertFalse($log->new_values['locked']);
+    }
+
+    public function test_buka_kunci_wajib_alasan_dan_hanya_untuk_kelas_terkunci(): void
+    {
+        $k = $this->kelasTerkunci();
+        $this->masuk('stafakademik');
+        $this->postJson("/api/v1/class-offerings/{$k->id}/grades/unlock", [])->assertStatus(422);
+        $this->postJson("/api/v1/class-offerings/{$k->id}/grades/unlock", ['reason' => '  x  '])->assertStatus(422);
+        $this->postJson("/api/v1/class-offerings/{$k->id}/grades/unlock", ['reason' => str_repeat('x', 501)])->assertStatus(422);
+        $this->assertSame(2, ClassGrade::where('class_id', $k->id)->count());
+
+        $this->postJson("/api/v1/class-offerings/{$k->id}/grades/unlock", ['reason' => 'Alasan yang cukup'])->assertOk();
+        // Sudah terbuka: tidak bisa dibuka lagi; kelas tidak ada: 404.
+        $this->postJson("/api/v1/class-offerings/{$k->id}/grades/unlock", ['reason' => 'Alasan yang cukup'])->assertStatus(409)->assertJsonPath('error.type', 'grades_not_locked');
+        $this->postJson('/api/v1/class-offerings/01HZZZZZZZZZZZZZZZZZZZZZZZ/grades/unlock', ['reason' => 'Alasan yang cukup'])->assertStatus(404);
+    }
+
+    public function test_buka_kunci_ditolak_bila_pernah_dikoreksi(): void
+    {
+        $k = $this->kelasTerkunci();
+        $this->masuk('stafakademik');
+        $this->koreksi()->assertStatus(201);
+        $this->postJson("/api/v1/class-offerings/{$k->id}/grades/unlock", ['reason' => 'Alasan yang cukup'])->assertStatus(409)->assertJsonPath('error.type', 'correction_exists');
+        $this->assertSame(2, ClassGrade::where('class_id', $k->id)->count());
+        $this->assertNotNull(ClassOffering::whereKey($k->id)->value('grades_locked_at'));
+    }
+
+    public function test_buka_kunci_ditolak_bila_periode_kelas_sudah_selesai(): void
+    {
+        $k = $this->kelasTerkunci();
+        $this->period->forceFill(['status' => 'selesai'])->save();
+        $this->masuk('stafakademik');
+        $this->postJson("/api/v1/class-offerings/{$k->id}/grades/unlock", ['reason' => 'Alasan yang cukup'])->assertStatus(409)->assertJsonPath('error.type', 'period_closed');
+        $this->assertSame(2, ClassGrade::where('class_id', $k->id)->count());
     }
 
     // ---- Database ----

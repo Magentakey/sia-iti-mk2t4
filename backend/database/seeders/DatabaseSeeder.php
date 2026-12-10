@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             [Role::StafAkademik, 'stafakademik', 'Staf Akademik', null],
             [Role::StafProdi, 'stafprodi', 'Staf Prodi TI', $ti->id],
             [Role::Pimpinan, 'pimpinan', 'Pimpinan', null],
+            [Role::StafKeuangan, 'stafkeuangan', 'Staf Keuangan', null],
             [Role::Dosen, 'dosen01', 'Dosen Contoh 1', $ti->id],
             [Role::Mahasiswa, 'mahasiswa01', 'Mahasiswa Contoh 1', $ti->id],
         ];

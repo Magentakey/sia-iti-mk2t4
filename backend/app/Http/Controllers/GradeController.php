@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\ClassGrade;
 use App\Models\ClassOffering;
 use App\Models\GradeComponent;
+use App\Models\GradeCorrection;
 use App\Models\GradeScore;
 use App\Models\User;
 use App\Support\AcademicRelations;
@@ -162,7 +163,7 @@ class GradeController extends Controller
         });
     }
 
-    /** Kunci nilai: butuh bobot 100 dan semua komponen terisi untuk semua peserta. Membuat nilai akhir. Tidak bisa dibuka lagi. */
+    /** Kunci nilai: butuh bobot 100 dan semua komponen terisi untuk semua peserta. Membuat nilai akhir. Dibuka lagi lewat unlock() oleh Staf Akademik. */
     public function lock(Request $request, string $id): JsonResponse
     {
         return DB::transaction(function () use ($request, $id) {
@@ -204,6 +205,42 @@ class GradeController extends Controller
             Audit::record('grade.lock', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, old: ['locked' => false], new: ['locked' => true, 'students' => $studentIds->count()]);
 
             return ApiResponse::success($this->payload($class->refresh()->load(['course', 'lockedBy']), $request->user()), 'Nilai dikunci.');
+        });
+    }
+
+    /**
+     * Buka kunci nilai (Staf Akademik, alasan wajib). Nilai akhir dihapus sehingga KHS, IPK, dan laporan tidak
+     * lagi memakainya; nilai mentah komponen tetap. Dosen pengampu mengubah lalu mengunci ulang.
+     * Ditolak bila periode kelas sudah selesai atau pernah ada koreksi nilai (jalur koreksi sudah dipakai).
+     */
+    public function unlock(Request $request, string $id): JsonResponse
+    {
+        $input = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+        $reason = trim($input['reason']);
+        if (mb_strlen($reason) < 5) {
+            throw ValidationException::withMessages(['reason' => 'Alasan minimal 5 karakter.']);
+        }
+
+        return DB::transaction(function () use ($request, $id, $reason) {
+            $class = ClassOffering::with('period')->whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($class->grades_locked_at === null) {
+                return ApiResponse::error('Nilai kelas belum dikunci.', 409, 'grades_not_locked');
+            }
+            if ($class->period?->status === 'selesai') {
+                return ApiResponse::error('Periode sudah selesai, kunci nilai tidak dapat dibuka.', 409, 'period_closed');
+            }
+            $gradeIds = ClassGrade::where('class_id', $class->id)->pluck('id');
+            if (GradeCorrection::whereIn('class_grade_id', $gradeIds)->exists()) {
+                return ApiResponse::error('Kelas ini sudah pernah dikoreksi, kunci tidak dapat dibuka.', 409, 'correction_exists');
+            }
+
+            ClassGrade::where('class_id', $class->id)->delete();
+            $class->forceFill(['grades_locked_at' => null, 'grades_locked_by' => null])->save();
+
+            Audit::record('grade.unlock', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id,
+                old: ['locked' => true], new: ['locked' => false, 'students' => $gradeIds->count()], reason: $reason);
+
+            return ApiResponse::success($this->payload($class->refresh()->load(['course', 'lockedBy']), $request->user()), 'Kunci nilai dibuka.');
         });
     }
 

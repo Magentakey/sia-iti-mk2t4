@@ -32,4 +32,4 @@ Semua respons memakai `App\Support\ApiResponse`. Jangan menulis `response()->jso
 - Aturan akses dicek per request di server, default tolak (E-01).
 
 ## Role
-`mahasiswa`, `dosen`, `staf_akademik`, `staf_prodi`, `admin`, `pimpinan`. Kaprodi dan Dosen PA bukan role, melainkan relasi pada akun dosen (lihat `domain.md`).
+`mahasiswa`, `dosen`, `staf_akademik`, `staf_prodi`, `admin`, `pimpinan`, `staf_keuangan`. Kaprodi dan Dosen PA bukan role, melainkan relasi pada akun dosen (lihat `domain.md`).

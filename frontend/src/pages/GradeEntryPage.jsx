@@ -76,7 +76,7 @@ export default function GradeEntryPage() {
       const res = await api(`${base}/grades/lock`, { method: 'POST' });
       apply(res.data);
       setConfirmLock(false);
-      setNotice('Nilai akhir dikunci. Perubahan berikutnya hanya lewat koreksi Staf Akademik dengan persetujuan Kaprodi.');
+      setNotice('Nilai akhir dikunci. Perubahan berikutnya lewat koreksi Staf Akademik (disetujui Staf Prodi) atau pembukaan kunci oleh Staf Akademik.');
     } catch (err) {
       setConfirmLock(false);
       const e = firstErrors(err);
@@ -103,7 +103,7 @@ export default function GradeEntryPage() {
       <p className="t-body"><Link to="/nilai">Kembali ke daftar kelas</Link></p>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      {data.locked && <Alert tone="info">Nilai dikunci oleh {data.lockedByName || '-'}. Perubahan hanya lewat koreksi nilai.</Alert>}
+      {data.locked && <Alert tone="info">Nilai dikunci oleh {data.lockedByName || '-'}. Perubahan lewat koreksi nilai atau pembukaan kunci oleh Staf Akademik.</Alert>}
 
       <section style={{ marginBottom: 'var(--space-24)' }}>
         <h2 className="t-h20">Komponen penilaian</h2>
@@ -186,7 +186,7 @@ export default function GradeEntryPage() {
             </>
           )}
         >
-          <p className="t-body">Setelah dikunci, nilai tidak bisa diubah oleh Anda. Perubahan hanya lewat koreksi Staf Akademik yang disetujui Kaprodi. Semua nilai peserta harus sudah lengkap.</p>
+          <p className="t-body">Setelah dikunci, nilai tidak bisa diubah oleh Anda. Perubahan lewat koreksi Staf Akademik yang disetujui Staf Prodi, atau Staf Akademik membuka kunci. Semua nilai peserta harus sudah lengkap.</p>
         </Modal>
       )}
     </>

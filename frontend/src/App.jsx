@@ -7,6 +7,10 @@ import AttendanceClassPage from './pages/AttendanceClassPage';
 import AttendanceClassesPage from './pages/AttendanceClassesPage';
 import AttendanceMeetingPage from './pages/AttendanceMeetingPage';
 import AttendanceMinePage from './pages/AttendanceMinePage';
+import BillingMinePage from './pages/BillingMinePage';
+import BillingPage from './pages/BillingPage';
+import BillingStatusPage from './pages/BillingStatusPage';
+import BillingSummaryPage from './pages/BillingSummary';
 import CurriculumPage from './pages/CurriculumPage';
 import ClassSchedulePage from './pages/ClassSchedulePage';
 import JadwalPage from './pages/JadwalPage';
@@ -27,7 +31,7 @@ import Soon from './pages/Soon';
 const ADVISOR_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
 const SCHEDULE_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
 const KRS_REVIEW_ROLES = ['dosen', 'staf_akademik', 'staf_prodi', 'admin'];
-const CORRECTION_ROLES = ['staf_akademik', 'admin', 'dosen'];
+const CORRECTION_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
 const ATTENDANCE_STAFF_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
 const ATTENDANCE_READ_ROLES = ['dosen', ...ATTENDANCE_STAFF_ROLES];
 const REPORT_ROLES = ['staf_akademik', 'staf_prodi', 'admin', 'pimpinan'];
@@ -90,6 +94,10 @@ export default function App() {
         />
         <Route path="presensi/kelas/:classId" element={ATTENDANCE_READ_ROLES.includes(user?.role) ? <AttendanceClassPage /> : <Navigate to="/" replace />} />
         <Route path="presensi/pertemuan/:meetingId" element={ATTENDANCE_READ_ROLES.includes(user?.role) ? <AttendanceMeetingPage /> : <Navigate to="/" replace />} />
+        <Route path="tagihan" element={user?.role === 'mahasiswa' ? <BillingMinePage /> : <Navigate to="/" replace />} />
+        <Route path="keuangan/tagihan" element={user?.role === 'staf_keuangan' ? <BillingPage /> : <Navigate to="/" replace />} />
+        <Route path="akademik/status-pembayaran" element={['staf_akademik', 'staf_prodi'].includes(user?.role) ? <BillingStatusPage /> : <Navigate to="/" replace />} />
+        <Route path="laporan/tagihan" element={user?.role === 'pimpinan' ? <BillingSummaryPage /> : <Navigate to="/" replace />} />
         <Route path="laporan" element={REPORT_ROLES.includes(user?.role) ? <ReportPage /> : <Navigate to="/" replace />} />
         {soonPaths.map((p) => <Route key={p} path={p} element={<Soon />} />)}
       </Route>

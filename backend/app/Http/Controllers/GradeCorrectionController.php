@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Enums\Role;
 use App\Models\ClassGrade;
 use App\Models\GradeCorrection;
-use App\Models\StudyProgram;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\GradeScale;
@@ -17,8 +16,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Koreksi nilai setelah kunci (BR-11, R-02, E-02): Staf Akademik mengajukan dengan alasan, Kaprodi prodi kelas
- * memutuskan. Dosen pengampu kelas tidak bisa memutuskan koreksi nilai kelasnya sendiri.
+ * Koreksi nilai setelah kunci (BR-11, R-02, E-02): Staf Akademik mengajukan dengan alasan, Staf Prodi prodi kelas
+ * memutuskan. Dosen pengampu tidak ikut memutuskan (bukan Staf Prodi).
  */
 class GradeCorrectionController extends Controller
 {
@@ -59,7 +58,7 @@ class GradeCorrectionController extends Controller
             return ApiResponse::error('Sudah ada koreksi yang menunggu keputusan untuk nilai ini.', 409, 'correction_pending');
         }
 
-        return ApiResponse::success($this->item($correction->load($this->with()), $request->user()), 'Koreksi diajukan ke Kaprodi.', 201);
+        return ApiResponse::success($this->item($correction->load($this->with()), $request->user()), 'Koreksi diajukan ke Staf Prodi.', 201);
     }
 
     public function index(Request $request): JsonResponse
@@ -71,14 +70,14 @@ class GradeCorrectionController extends Controller
         $user = $request->user();
 
         $query = GradeCorrection::with($this->with())->latest('created_at');
-        if ($user->role === Role::Dosen) {
-            // Dosen melihat koreksi untuk prodi yang ia pimpin saja.
-            $query->whereHas('classGrade.classOffering', fn ($q) => $q->whereIn('study_program_id', StudyProgram::where('head_id', $user->id)->select('id')));
+        if ($user->role === Role::StafProdi) {
+            // Staf Prodi melihat koreksi untuk prodinya saja.
+            $query->whereHas('classGrade.classOffering', fn ($q) => $q->where('study_program_id', $user->study_program_id));
         }
         $query->when($request->query('status'), fn ($q, $v) => $q->where('status', $v));
         if ($request->boolean('needsAction')) {
-            $query->where('status', 'diajukan')->whereDoesntHave('classGrade.classOffering', fn ($q) => $q->where('lecturer_id', $user->id));
-            if ($user->role !== Role::Dosen) {
+            $query->where('status', 'diajukan');
+            if ($user->role !== Role::StafProdi) {
                 $query->whereRaw('1 = 0');
             }
         }
@@ -104,12 +103,10 @@ class GradeCorrectionController extends Controller
             $grade = ClassGrade::whereKey($correction->class_grade_id)->lockForUpdate()->firstOrFail();
             $class = $grade->classOffering;
 
-            // Hanya Kaprodi prodi kelas; yang lain dijawab 404.
-            if (! StudyProgram::where('id', $class->study_program_id)->where('head_id', $request->user()->id)->exists()) {
+            // Hanya Staf Prodi prodi kelas; yang lain dijawab 404.
+            $viewer = $request->user();
+            if ($viewer->study_program_id === null || $viewer->study_program_id !== $class->study_program_id) {
                 abort(404);
-            }
-            if ($class->lecturer_id === $request->user()->id) {
-                return ApiResponse::error('Pengampu kelas tidak dapat memutuskan koreksi nilai kelasnya sendiri.', 403, 'forbidden');
             }
             if ($correction->status !== 'diajukan') {
                 return ApiResponse::error('Koreksi sudah diputuskan.', 409, 'invalid_status');
@@ -145,7 +142,7 @@ class GradeCorrectionController extends Controller
     {
         $g = $c->classGrade;
         $class = $g->classOffering;
-        $isHead = $viewer->role === Role::Dosen && StudyProgram::where('id', $class->study_program_id)->where('head_id', $viewer->id)->exists();
+        $isProdi = $viewer->role === Role::StafProdi && $viewer->study_program_id !== null && $viewer->study_program_id === $class->study_program_id;
 
         return [
             'id' => $c->id,
@@ -168,7 +165,7 @@ class GradeCorrectionController extends Controller
             'decidedByName' => $c->decider?->name,
             'decidedAt' => $c->decided_at?->toIso8601String(),
             'decisionNote' => $c->decision_note,
-            'canDecide' => $c->status === 'diajukan' && $isHead && $class->lecturer_id !== $viewer->id,
+            'canDecide' => $c->status === 'diajukan' && $isProdi,
         ];
     }
 }

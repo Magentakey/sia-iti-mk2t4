@@ -21,6 +21,7 @@ tags:
   - name: Nilai
   - name: Presensi
   - name: Laporan
+  - name: Tagihan
   - name: Audit
 
 paths:
@@ -718,13 +719,13 @@ paths:
       summary: Ajukan KRS ke Dosen PA (Mahasiswa)
       description: >
         Memeriksa ulang semua aturan, lalu menahan kursi kelas secara atomik (satu kelas penuh menggagalkan seluruh
-        pengajuan tanpa kursi setengah). Keputusan lama dihapus. Butuh Dosen PA aktif.
+        pengajuan tanpa kursi setengah). Keputusan lama dihapus. Butuh Dosen PA aktif. Bila ada tagihan terbit periode ini yang belum lunas dan tanpa dispensasi, ditolak 409 `billing_unpaid`.
       responses:
         '200': { $ref: '#/components/responses/KrsOne' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
-          description: "`krs_closed`, `no_active_period`, `no_advisor`, `invalid_status`, atau `quota_full` (error.details.classIds memuat id kelas penuh)"
+          description: "`krs_closed`, `no_active_period`, `no_advisor`, `billing_unpaid`, `invalid_status`, atau `quota_full` (error.details.classIds memuat id kelas penuh)"
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
@@ -869,10 +870,11 @@ paths:
     post:
       tags: [Akademik]
       operationId: decideKrs
-      summary: Putuskan KRS pada tahap milik akun ini (Dosen)
+      summary: Putuskan KRS pada tahap milik akun ini (Dosen PA atau Staf Prodi)
       description: >
-        Tahap ditentukan relasi, bukan klien: Dosen PA mahasiswa memutuskan KRS berstatus diajukan; Kaprodi prodi
-        mahasiswa memutuskan yang berstatus disetujui_pa. Akun lain 404. Menolak wajib beralasan (`note`) dan
+        Tahap ditentukan relasi, bukan klien: Dosen PA mahasiswa memutuskan KRS berstatus diajukan; Staf Prodi prodi
+        mahasiswa memutuskan yang berstatus disetujui_pa (tahap kedua; hasilnya di field `head`). Akun lain 404
+        (termasuk Kaprodi, yang tidak lagi memutuskan KRS). Menolak wajib beralasan (`note`) dan
         melepas kursi; menolak di tahap mana pun menjadikan status ditolak. Dicatat di audit
         (`krs.pa_decision`, `krs.head_decision`).
       requestBody:
@@ -1068,7 +1070,8 @@ paths:
       description: >
         Syarat: total bobot 100, ada peserta, dan semua peserta memiliki nilai di semua komponen (422 `students`
         menyebut nama yang belum lengkap). Menghitung nilai akhir (jumlah nilai x bobot / 100, dua desimal), huruf, dan
-        bobot dalam satu transaksi. Tidak bisa dibuka lagi: perubahan sesudahnya hanya lewat koreksi nilai (BR-11).
+        bobot dalam satu transaksi. Perubahan sesudahnya lewat koreksi nilai (BR-11) atau pembukaan kunci oleh Staf Akademik
+        (`POST /class-offerings/{id}/grades/unlock`).
         Kunci kedua 409 `grades_locked`. Audit `grade.lock`.
       responses:
         '200': { $ref: '#/components/responses/ClassGrades' }
@@ -1076,6 +1079,39 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/GradesLocked' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-offerings/{id}/grades/unlock:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Nilai]
+      operationId: unlockClassGrades
+      summary: Buka kunci nilai kelas (Staf Akademik)
+      description: >
+        Alasan wajib (5-500 karakter). Nilai akhir kelas dihapus sehingga KHS, IPK, dan laporan tidak lagi memakainya;
+        nilai mentah komponen tetap dan dosen pengampu bisa mengubah lalu mengunci ulang. Ditolak bila kelas belum
+        dikunci (409 `grades_not_locked`), periode kelas sudah selesai (409 `period_closed`), atau pernah ada koreksi
+        nilai pada kelas itu (409 `correction_exists`). Audit `grade.unlock` memuat alasan dan jumlah mahasiswa.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200': { $ref: '#/components/responses/ClassGrades' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Belum dikunci, periode selesai, atau pernah dikoreksi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
   /grades/mine:
@@ -1113,7 +1149,7 @@ paths:
       operationId: listGradeCorrections
       summary: Daftar koreksi nilai
       description: >
-        Staf Akademik dan Admin semua; Dosen hanya koreksi kelas prodi yang ia pimpin (Kaprodi). Filter `status`
+        Staf Akademik dan Admin semua; Staf Prodi hanya koreksi kelas prodinya. Dosen tidak punya akses. Filter `status`
         (diajukan, disetujui, ditolak) dan `needsAction` (hanya yang bisa diputuskan akun ini).
       parameters:
         - { $ref: '#/components/parameters/Page' }
@@ -1135,7 +1171,7 @@ paths:
       summary: Ajukan koreksi nilai akhir yang sudah dikunci (Staf Akademik)
       description: >
         Nilai akhir baru harus berbeda dari yang tersimpan; alasan wajib (minimal 5 karakter, maks 500). Satu koreksi
-        menunggu per nilai (409 `correction_pending`). Nilai belum berubah sampai Kaprodi menyetujui. Audit
+        menunggu per nilai (409 `correction_pending`). Nilai belum berubah sampai Staf Prodi prodi kelas menyetujui. Audit
         `grade.correction.request`.
       requestBody:
         required: true
@@ -1166,10 +1202,10 @@ paths:
     post:
       tags: [Nilai]
       operationId: decideGradeCorrection
-      summary: Putuskan koreksi nilai (Kaprodi)
+      summary: Putuskan koreksi nilai (Staf Prodi)
       description: >
-        Hanya Kaprodi prodi kelas tersebut (dosen lain 404). Kaprodi yang juga pengampu kelas tidak boleh memutuskan
-        koreksi kelasnya sendiri (403 `forbidden`). Menolak wajib beralasan (`note`). Menyetujui memperbarui nilai
+        Hanya Staf Prodi prodi kelas tersebut (Staf Prodi prodi lain atau tanpa prodi 404; Dosen, termasuk pengampu
+        dan Kaprodi, 403). Menolak wajib beralasan (`note`). Menyetujui memperbarui nilai
         akhir, huruf, dan bobot; IPK ikut berubah. Koreksi yang sudah diputuskan 409 `invalid_status`. Audit
         `grade.correction.decision`.
       requestBody:
@@ -1461,6 +1497,412 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /billing/rates:
+    get:
+      tags: [Tagihan]
+      operationId: listBillingRates
+      summary: Tarif per prodi dan periode (Staf Keuangan)
+      description: >
+        Komponen biaya (nama dan nominal rupiah bulat). Filter `periodId` dan `studyProgramId` opsional.
+      parameters:
+        - { name: periodId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+        - { name: studyProgramId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    put:
+      tags: [Tagihan]
+      operationId: saveBillingRates
+      summary: Simpan tarif satu prodi pada satu periode (Staf Keuangan)
+      description: >
+        Mengganti seluruh komponen (1-10, nama unik tanpa membedakan huruf besar kecil, nominal bulat 1 sampai 1.000.000.000). Tagihan yang sudah dibuat tidak berubah. Periode selesai 409 `period_closed`. Audit `billing.rates.save`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studyProgramId, periodId, items]
+              properties:
+                studyProgramId: { $ref: '#/components/schemas/Ulid' }
+                periodId: { $ref: '#/components/schemas/Ulid' }
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: object
+                    required: [name, amount]
+                    properties:
+                      name: { type: string, maxLength: 80 }
+                      amount: { type: integer, minimum: 1, maximum: 1000000000 }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Status tidak sesuai atau konflik
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /billing/invoices/generate:
+    post:
+      tags: [Tagihan]
+      operationId: generateInvoices
+      summary: Buat draf tagihan satu prodi dan periode (Staf Keuangan)
+      description: >
+        Untuk setiap mahasiswa aktif prodi yang belum punya tagihan aktif pada periode itu, menyalin komponen tarif yang berlaku. Tarif belum ada 422; periode selesai 409 `period_closed`. Hasil `created` dan `skipped`. Audit `billing.invoice.generate`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studyProgramId, periodId]
+              properties:
+                studyProgramId: { $ref: '#/components/schemas/Ulid' }
+                periodId: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Status tidak sesuai atau konflik
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /billing/invoices/issue:
+    post:
+      tags: [Tagihan]
+      operationId: issueInvoices
+      summary: Terbitkan semua draf satu prodi dan periode (Staf Keuangan)
+      description: >
+        Draf menjadi `terbit` dan baru terlihat oleh mahasiswa. Audit `billing.invoice.issue`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studyProgramId, periodId]
+              properties:
+                studyProgramId: { $ref: '#/components/schemas/Ulid' }
+                periodId: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Status tidak sesuai atau konflik
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /billing/invoices:
+    get:
+      tags: [Tagihan]
+      operationId: listInvoices
+      summary: Daftar tagihan (Staf Keuangan)
+      description: >
+        Filter `periodId`, `studyProgramId`, `status` (draf, terbit, dibatalkan), `paymentStatus` (belum_bayar, sebagian, lunas; hanya tagihan terbit), `q` (nama atau NIM), `page`, `perPage`. `state` dan `remaining` dihitung server dari pembayaran.
+      parameters:
+        - { name: periodId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+        - { name: studyProgramId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+        - { name: status, in: query, schema: { type: string, enum: [draf, terbit, dibatalkan] } }
+        - { name: paymentStatus, in: query, schema: { type: string, enum: [belum_bayar, sebagian, lunas] } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: perPage, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /billing/invoices/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Tagihan]
+      operationId: getInvoice
+      summary: Rincian tagihan beserta komponen dan pembayaran (Staf Keuangan)
+      description: >
+        Memuat `items`, `payments` (dengan `reversible`), `cancelReason`, dan `waiverId`.
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /billing/invoices/{id}/cancel:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Tagihan]
+      operationId: cancelInvoice
+      summary: Batalkan tagihan (Staf Keuangan)
+      description: >
+        Alasan wajib (5-500 karakter). Ditolak 409 `has_payments` bila masih ada pembayaran bersih (balik dulu) dan 409 `invalid_status` bila sudah dibatalkan. Tagihan yang dibatalkan boleh dibuat ulang. Audit `billing.invoice.cancel`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Status tidak sesuai atau konflik
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /billing/invoices/{id}/payments:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Tagihan]
+      operationId: recordPayment
+      summary: Catat pembayaran (Staf Keuangan)
+      description: >
+        Hanya untuk tagihan `terbit` (409 `invalid_status`). Nominal bulat 1 sampai sisa tagihan (lebih dari sisa 422), `paidAt` tidak boleh di masa depan menurut zona waktu kampus, `method` transfer, tunai, atau lainnya, `reference` wajib dan unik (409 `duplicate_reference`). Pembayaran tidak pernah diubah atau dihapus. Tanpa unggahan bukti pada versi ini. Audit `billing.payment.record`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, paidAt, method, reference]
+              properties:
+                amount: { type: integer, minimum: 1 }
+                paidAt: { type: string, format: date }
+                method: { type: string, enum: [transfer, tunai, lainnya] }
+                reference: { type: string, minLength: 3, maxLength: 100 }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Status tidak sesuai atau konflik
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /billing/payments/{id}/reverse:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Tagihan]
+      operationId: reversePayment
+      summary: Balik pembayaran yang salah catat (Staf Keuangan)
+      description: >
+        Membuat entri `pembalikan` bernilai sama; pembayaran asal tidak dihapus. Alasan wajib. Sekali saja per pembayaran (409 `already_reversed`); pembalikan tidak bisa dibalik. Audit `billing.payment.reverse`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Status tidak sesuai atau konflik
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /billing/waivers:
+    get:
+      tags: [Tagihan]
+      operationId: listWaivers
+      summary: Daftar dispensasi KRS (Staf Keuangan)
+      description: >
+        Filter `periodId`, `page`, `perPage`.
+      parameters:
+        - { name: periodId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Tagihan]
+      operationId: grantWaiver
+      summary: Beri dispensasi KRS (Staf Keuangan)
+      description: >
+        Mahasiswa boleh mengajukan KRS pada periode itu walau tagihan belum lunas. Alasan wajib (5-500 karakter). Satu dispensasi per mahasiswa per periode (409 `waiver_exists`). Audit `billing.waiver.grant`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId, periodId, reason]
+              properties:
+                studentId: { $ref: '#/components/schemas/Ulid' }
+                periodId: { $ref: '#/components/schemas/Ulid' }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Status tidak sesuai atau konflik
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /billing/waivers/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    delete:
+      tags: [Tagihan]
+      operationId: revokeWaiver
+      summary: Cabut dispensasi KRS (Staf Keuangan)
+      description: >
+        Audit `billing.waiver.revoke`.
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /billing/mine:
+    get:
+      tags: [Tagihan]
+      operationId: getMyInvoices
+      summary: Tagihan terbit milik saya (Mahasiswa)
+      description: >
+        Hanya tagihan `terbit` milik akun yang login, dengan komponen dan pembayaran. Tanpa id orang lain dan tanpa petugas pencatat. `waiver` menandai dispensasi KRS.
+      parameters:
+        - { name: periodId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /billing/status:
+    get:
+      tags: [Tagihan]
+      operationId: getBillingStatus
+      summary: Status lunas atau belum per mahasiswa (Staf Akademik, Staf Prodi)
+      description: >
+        Hanya `settled` (lunas atau belum) dan `waiver` untuk tagihan terbit pada periode aktif atau `periodId`; tanpa nominal. Staf Prodi hanya prodinya (`studyProgramId` prodi lain 404).
+      parameters:
+        - { name: periodId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+        - { name: studyProgramId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: perPage, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /billing/summary:
+    get:
+      tags: [Tagihan]
+      operationId: getBillingSummary
+      summary: Ringkasan tagihan per prodi (Staf Keuangan, Pimpinan)
+      description: >
+        Per prodi jumlah tagihan, lunas, belum lunas, ditagihkan, dan terbayar untuk periode aktif atau `periodId`. Untuk Pimpinan kelompok kurang dari `minGroup` (5) tagihan disamarkan (`suppressed: true`, angka null). Setiap pembukaan dicatat di audit `billing.summary.view`.
+      parameters:
+        - { name: periodId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /attendance/mine:
     get:
       tags: [Presensi]
@@ -1505,7 +1947,7 @@ paths:
         - { $ref: '#/components/parameters/Search' }
         - name: role
           in: query
-          schema: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan] }
+          schema: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan, staf_keuangan] }
         - name: status
           in: query
           schema: { type: string, enum: [aktif, nonaktif] }
@@ -1691,7 +2133,7 @@ components:
         name: { type: string, example: Contoh Mahasiswa }
         role:
           type: string
-          enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan]
+          enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan, staf_keuangan]
         identityNumber:
           type: string
           nullable: true
@@ -1766,7 +2208,7 @@ components:
         username: { type: string, pattern: '^[a-z0-9._-]{3,50}$', example: mahasiswa02 }
         name: { type: string, maxLength: 150 }
         email: { type: string, nullable: true, format: email }
-        role: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan] }
+        role: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan, staf_keuangan] }
         status: { type: string, enum: [aktif, nonaktif], default: aktif }
         studyProgramId: { type: string, nullable: true }
         identityNumber: { type: string, nullable: true, pattern: '^[A-Za-z0-9.-]{3,30}$' }
@@ -1779,7 +2221,7 @@ components:
       properties:
         name: { type: string, maxLength: 150 }
         email: { type: string, nullable: true, format: email }
-        role: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan] }
+        role: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan, staf_keuangan] }
         status: { type: string, enum: [aktif, nonaktif] }
         studyProgramId: { type: string, nullable: true }
         identityNumber: { type: string, nullable: true }
@@ -1986,7 +2428,7 @@ components:
         myStage:
           type: string
           nullable: true
-          enum: [pa, kaprodi]
+          enum: [pa, prodi]
           description: Tahap yang sedang menunggu keputusan akun ini, bila ada
         advisorName: { type: string, nullable: true, description: Hanya pada detail }
         studentGpa: { type: number, nullable: true, description: IPK mahasiswa, hanya pada detail }
@@ -2009,6 +2451,7 @@ components:
             krsCloseAt: { type: string, format: date-time, nullable: true }
         krsOpen: { type: boolean }
         krsChangeOpen: { type: boolean, description: Jendela perubahan KRS terbuka (krsChangeOpenAt sampai krsChangeCloseAt menurut jam server) }
+        billingBlocked: { type: boolean, description: Tagihan terbit periode ini belum lunas dan tanpa dispensasi, sehingga KRS belum bisa diajukan }
         creditLimit: { type: integer, example: 19, description: 24 bila IPK 3,00 atau lebih, selain itu 19 (tanpa nilai 19) }
         hasAdvisor: { type: boolean }
         krs:
@@ -2112,7 +2555,7 @@ components:
         decidedByName: { type: string, nullable: true }
         decidedAt: { type: string, format: date-time, nullable: true }
         decisionNote: { type: string, nullable: true }
-        canDecide: { type: boolean, description: Benar bila akun ini Kaprodi kelas, bukan pengampunya, dan status diajukan }
+        canDecide: { type: boolean, description: Benar bila akun ini Staf Prodi prodi kelas dan status diajukan }
 
     AttendanceCounts:
       type: object
