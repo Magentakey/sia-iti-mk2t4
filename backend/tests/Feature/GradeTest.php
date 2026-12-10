@@ -14,6 +14,7 @@ use App\Models\GradeScore;
 use App\Models\Krs;
 use App\Models\StudyProgram;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Support\GradeScale;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -403,6 +404,10 @@ class GradeTest extends TestCase
         $res = $this->kunci($k)->assertOk()->assertJsonPath('data.locked', true)->assertJsonPath('data.lockedByName', $this->dosen->name)->assertJsonPath('data.canEdit', false);
         $baris = collect($res->json('data.students'))->keyBy('studentId')[$this->m1->id];
         $this->assertEquals([86, 'A', 4], [$baris['finalScore'], $baris['letter'], $baris['points']]);
+        // Setiap peserta mendapat notifikasi nilai terbit.
+        foreach ([$this->m1, $this->m2] as $m) {
+            $this->assertSame(1, UserNotification::where('user_id', $m->id)->where('kind', 'nilai')->count());
+        }
         $g = ClassGrade::where('class_id', $k->id)->where('student_id', $this->m2->id)->sole();
         $this->assertSame([56.0, 'C', 2.0], [(float) $g->final_score, $g->letter, (float) $g->points]);
 
@@ -477,7 +482,28 @@ class GradeTest extends TestCase
         $this->nilaiAkhir($this->m1, $mk, 75);          // B
 
         $this->masuk($this->m1);
-        $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', 3)->assertJsonPath('data.passedCredits', 3)->assertJsonCount(2, 'data.semesters');
+        $res = $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', 3)->assertJsonPath('data.passedCredits', 3)->assertJsonCount(2, 'data.semesters');
+        // IPK kumulatif per semester: sesudah E (0, belum lulus) lalu sesudah mengulang dengan B.
+        $res->assertJsonPath('data.semesters.0.cumulativeGpa', 0)->assertJsonPath('data.semesters.0.cumulativeCredits', 0)
+            ->assertJsonPath('data.semesters.1.cumulativeGpa', 3)->assertJsonPath('data.semesters.1.cumulativeCredits', 3);
+        // Transkrip: satu baris per mata kuliah dengan nilai terbaik, percobaan ditandai.
+        $res->assertJsonCount(1, 'data.transcript')->assertJsonPath('data.transcript.0.letter', 'B')->assertJsonPath('data.transcript.0.attempts', 2)
+            ->assertJsonPath('data.transcript.0.passed', true)->assertJsonPath('data.totalCredits', 3);
+    }
+
+    public function test_transkrip_lengkap_banyak_semester_dengan_ipk_kumulatif(): void
+    {
+        $p1 = AcademicPeriod::create(['academic_year' => '2024/2025', 'semester' => 'ganjil', 'status' => 'selesai']);
+        $p2 = AcademicPeriod::create(['academic_year' => '2024/2025', 'semester' => 'genap', 'status' => 'selesai']);
+        $this->nilaiAkhir($this->m1, $this->mk('T1', 3), 90, $p1);   // A x 3 = 12
+        $this->nilaiAkhir($this->m1, $this->mk('T2', 3), 60, $p2);   // C x 3 = 6
+
+        $this->masuk($this->m1);
+        $this->getJson('/api/v1/grades/mine')->assertOk()
+            ->assertJsonPath('data.semesters.0.cumulativeGpa', 4)->assertJsonPath('data.semesters.0.gpa', 4)
+            ->assertJsonPath('data.semesters.1.gpa', 2)->assertJsonPath('data.semesters.1.cumulativeGpa', 3)   // (12+6)/6
+            ->assertJsonPath('data.semesters.1.cumulativeCredits', 6)->assertJsonPath('data.gpa', 3)
+            ->assertJsonCount(2, 'data.transcript')->assertJsonPath('data.totalCredits', 6);
     }
 
     public function test_khs_mahasiswa_tanpa_nilai_kosong(): void

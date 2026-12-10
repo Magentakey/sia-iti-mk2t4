@@ -9,6 +9,7 @@ use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\GradeScale;
 use App\Support\Listing;
+use App\Support\Notifier;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -128,6 +129,13 @@ class GradeCorrectionController extends Controller
                 new: ['status' => $correction->status, 'finalScore' => $approve ? (float) $correction->new_final_score : (float) $correction->old_final_score],
                 reason: $note ?: null,
             );
+
+            if ($approve) {
+                Notifier::safely(fn () => Notifier::send(
+                    $grade->student_id, 'nilai', "Nilai {$class->course->name} diperbarui",
+                    "Nilai akhir {$class->course->name} dikoreksi menjadi {$grade->letter}. Lihat di KHS dan transkrip.", '/nilai',
+                ));
+            }
 
             return ApiResponse::success($this->item($correction->refresh()->load($this->with()), $request->user()), $approve ? 'Koreksi disetujui.' : 'Koreksi ditolak.');
         });

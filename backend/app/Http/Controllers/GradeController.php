@@ -13,6 +13,7 @@ use App\Support\AcademicRelations;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\GradeScale;
+use App\Support\Notifier;
 use App\Support\ProgramScope;
 use App\Support\Transcript;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -203,6 +204,11 @@ class GradeController extends Controller
             $class->forceFill(['grades_locked_at' => now(), 'grades_locked_by' => $request->user()->id])->save();
 
             Audit::record('grade.lock', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, old: ['locked' => false], new: ['locked' => true, 'students' => $studentIds->count()]);
+
+            Notifier::safely(fn () => Notifier::send(
+                $studentIds->all(), 'nilai', "Nilai {$class->course->name} terbit",
+                "Nilai akhir {$class->course->name} kelas {$class->name} sudah terbit. Lihat di KHS dan transkrip.", '/nilai',
+            ));
 
             return ApiResponse::success($this->payload($class->refresh()->load(['course', 'lockedBy']), $request->user()), 'Nilai dikunci.');
         });

@@ -51,6 +51,9 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `billing.own` | ya |  |  |  |  |  |  |
 | `billing.status` |  |  | ya | ya |  |  |  |
 | `billing.summary` |  |  |  |  |  | ya | ya |
+| `notification.own` | ya | ya | ya | ya | ya | ya | ya |
+
+Catatan v1.25.0: `notification.own` untuk semua role (hanya notifikasi sendiri; milik orang lain dijawab 404). Foto profil (`/me/photo`), status 2FA (`/me/2fa`), kode pemulihan, dan `/me` hanya butuh login (daftar `LOGIN_ONLY` di `AuthorizationTest`). Detail pertemuan dan komentar memakai `schedule.mine` (Mahasiswa dan Dosen), lalu dibatasi lagi per kelas: Dosen pengampu atau Mahasiswa dengan KRS diajukan, disetujui_pa, atau disetujui di kelas itu. Reset 2FA akun lain (`DELETE /users/{id}/2fa`) memakai `user.manage` (Admin).
 
 Izin tulis master data mengikuti ringkasan peran di `openapi.yaml` (misalnya periode hanya Staf Akademik). Matriks ini draf awal dari openapi dan domain. Tim perlu menyetujui sebelum modul terkait dibangun.
 

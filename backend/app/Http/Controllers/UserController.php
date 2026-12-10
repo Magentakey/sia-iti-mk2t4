@@ -11,6 +11,7 @@ use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\Listing;
 use App\Support\Sessions;
+use App\Support\TwoFactor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -217,6 +218,7 @@ class UserController extends Controller
             'identityNumber' => $u->identity_number,
             'email' => $u->email,
             'googleEmail' => $u->google_email,
+            'twoFactorEnabled' => TwoFactor::enabled($u),
             'phone' => $u->phone,
             'studyProgramId' => $u->study_program_id,
             'entryYear' => $u->entry_year,

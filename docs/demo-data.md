@@ -2,6 +2,9 @@
 
 Hanya untuk lingkungan lokal (`APP_ENV=local`). Di lingkungan tes dan produksi seeder hanya membuat tujuh akun inti. Semua password: `password`. Semua data fiktif.
 
+## Verifikasi dua langkah di demo
+Semua akun demo sudah punya authenticator dengan rahasia tetap, kecuali `stafprodi.si` (dibiarkan belum terpasang untuk menguji pemasangan dengan QR). Tanpa ponsel, ambil kode saat ini dengan `php artisan 2fa:code mahasiswa01` (hanya jalan di `APP_ENV=local`). Akun yang baru dibuat lewat menu Akun pengguna wajib memasang sendiri saat login pertama. Untuk menjalankan pengingat dan sinkronisasi libur: `php artisan schedule:work` di terminal terpisah; email lokal masuk ke `storage/logs/laravel.log` (`MAIL_MAILER=log`).
+
 ## Memuat
 ```
 cd backend
@@ -36,7 +39,7 @@ php artisan migrate:fresh --seed
 Tarif: TI Rp4.500.000 (komponen tetap) ditambah Rp750.000; SI Rp4.000.000 ditambah Rp500.000.
 
 ## Kalender akademik
-Sebelas kegiatan contoh (seminar, ujian, libur, cuti bersama; yang bertanda "(contoh)" bukan tanggal resmi). Periode aktif: KRS dibuka 1 Des 2026 sampai 3 Jan 2027 23:59, perubahan KRS 4 sampai 17 Jan 2027, perkuliahan 4 Jan sampai 30 Apr 2027.
+Libur nasional dan cuti bersama 2026 dan 2027 resmi (SKB 3 Menteri, `source=resmi`, diisi `HolidaySync`), ditambah kegiatan contoh (seminar, ujian) dan satu cuti akademik contoh (22 sampai 26 Mar 2027, bertanda "(contoh)"). Periode aktif: KRS dibuka 1 Des 2026 sampai 3 Jan 2027 23:59, perubahan KRS 4 sampai 17 Jan 2027, perkuliahan 4 Jan sampai 30 Apr 2027.
 
 ## Periode lampau
-Empat periode selesai (2024/2025 dan 2025/2026, ganjil dan genap) dengan kelas dan nilai terkunci (UTS 30, UAS 40, Tugas 30), dipakai untuk prasyarat lulus atau belum.
+Enam periode selesai (2023/2024 sampai 2025/2026, ganjil dan genap) dengan kelas dan nilai terkunci (UTS 30, UAS 40, Tugas 30), dipakai untuk prasyarat lulus atau belum dan untuk uji KHS serta transkrip. `mahasiswa04` punya riwayat enam semester (IPK kumulatif naik dari 2,55 ke 3,12 dengan 49 SKS); `mahasiswa02` mengulang IF104 (nilai E lalu lulus), jadi transkripnya menampilkan 2 percobaan; `mahasiswa08` (SI) punya dua semester.

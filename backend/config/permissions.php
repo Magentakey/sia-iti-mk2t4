@@ -16,6 +16,8 @@ $semua = array_map(fn (Role $r) => $r->value, Role::cases());
 
 return [
     'master.read' => $semua,
+    // Lonceng notifikasi milik sendiri: semua role.
+    'notification.own' => $semua,
     'study_program.write' => [Role::Admin->value, Role::StafAkademik->value],
     'study_program.head' => [Role::Admin->value, Role::StafAkademik->value],
     'room.write' => [Role::Admin->value, Role::StafAkademik->value],

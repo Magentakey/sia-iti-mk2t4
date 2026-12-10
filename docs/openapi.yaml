@@ -22,6 +22,7 @@ tags:
   - name: Presensi
   - name: Laporan
   - name: Tagihan
+  - name: Notifikasi
   - name: Audit
 
 paths:
@@ -39,7 +40,11 @@ paths:
       tags: [Auth]
       operationId: login
       summary: Login dengan username dan password
-      description: Refresh token dikirim sebagai cookie httpOnly (Set-Cookie).
+      description: >
+        Verifikasi dua langkah (TOTP, Google Authenticator) wajib untuk semua role. Bila password benar dan akun wajib
+        verifikasi, respons 200 hanya berisi `twoFactor` (`required` bila akun sudah punya authenticator, `setup` bila belum)
+        dan `challenge` berumur pendek; sesi belum dibuat. Lanjutkan ke `/auth/2fa/verify` atau `/auth/2fa/setup` lalu
+        `/auth/2fa/enable`. Refresh token dikirim sebagai cookie httpOnly (Set-Cookie) setelah langkah kedua lolos.
       security: []
       requestBody:
         required: true
@@ -47,9 +52,107 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/LoginRequest' }
       responses:
-        '200': { $ref: '#/components/responses/Login' }
+        '200':
+          description: Sesi penuh (LoginData) atau tantangan verifikasi dua langkah (TwoFactorChallenge)
+          headers:
+            Set-Cookie: { description: Refresh token, hanya pada sesi penuh, schema: { type: string } }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data:
+                        oneOf:
+                          - { $ref: '#/components/schemas/LoginData' }
+                          - { $ref: '#/components/schemas/TwoFactorChallenge' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/2fa/verify:
+    post:
+      tags: [Auth]
+      operationId: verifyTwoFactor
+      summary: Langkah kedua login, kode authenticator atau kode pemulihan
+      description: >
+        Tantangan `required` dari login. Kode 6 digit (jendela plus minus satu langkah 30 detik, satu kode hanya sekali pakai)
+        atau salah satu `recoveryCode` sekali pakai. Salah 5 kali menghanguskan tantangan; 10 kegagalan per akun dalam 5 menit
+        dikunci 429. Berhasil: sesi penuh (LoginData) dan cookie refresh.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge]
+              properties:
+                challenge: { type: string }
+                code: { type: string, example: '123456' }
+                recoveryCode: { type: string, example: 'a1b2c-3d4e5' }
+      responses:
+        '200': { $ref: '#/components/responses/Login' }
+        '401': { description: Tantangan tidak valid, kedaluwarsa, atau bukan untuk langkah ini (`challenge_expired`), content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+        '422': { description: Kode salah atau sudah dipakai (`invalid_code`), content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+        '429': { description: Terlalu banyak percobaan, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+
+  /auth/2fa/setup:
+    post:
+      tags: [Auth]
+      operationId: setupTwoFactor
+      summary: Mulai pemasangan authenticator (tantangan `setup`)
+      description: Membuat rahasia baru (belum aktif) dan alamat `otpauth://` untuk QR. Boleh diulang sebelum dikonfirmasi; rahasia tidak pernah muncul lagi setelah aktif.
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [challenge], properties: { challenge: { type: string } } } } }
+      responses:
+        '200':
+          description: Rahasia dan alamat otpauth
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          secret: { type: string, example: JBSWY3DPEHPK3PXP }
+                          otpauthUri: { type: string }
+        '401': { description: Tantangan tidak valid atau kedaluwarsa, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+
+  /auth/2fa/enable:
+    post:
+      tags: [Auth]
+      operationId: enableTwoFactor
+      summary: Konfirmasi kode pertama, aktifkan, dan masuk
+      description: 'Berhasil: authenticator aktif, 8 kode pemulihan sekali pakai (`recoveryCodes`, tampil sekali), dan sesi penuh. Audit `auth.2fa_enabled`.'
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [challenge, code], properties: { challenge: { type: string }, code: { type: string } } } } }
+      responses:
+        '200':
+          description: Sesi penuh disertai kode pemulihan
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data:
+                        allOf:
+                          - { $ref: '#/components/schemas/LoginData' }
+                          - type: object
+                            properties:
+                              recoveryCodes: { type: array, items: { type: string } }
+        '401': { description: Tantangan tidak valid atau kedaluwarsa, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+        '409': { description: Pemasangan belum dimulai (`setup_not_started`), content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+        '422': { description: Kode salah, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
 
   /auth/refresh:
     post:
@@ -122,6 +225,139 @@ paths:
         '200': { $ref: '#/components/responses/Empty' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { description: Lebih dari 10 permintaan per menit dari satu IP, ada header Retry-After }
+
+  /me/photo:
+    get:
+      tags: [Profil]
+      operationId: getMyPhoto
+      summary: Foto profil sendiri (gambar JPEG, butuh login)
+      responses:
+        '200': { description: Gambar, content: { image/jpeg: { schema: { type: string, format: binary } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Profil]
+      operationId: setMyPhoto
+      summary: Unggah foto profil (jpg, png, webp, maks 2 MB)
+      description: Gambar dibaca ulang dan disimpan sebagai JPEG 512x512 di penyimpanan privat; nama berkas dari klien tidak dipakai. Maks 10 unggahan per menit. Audit `profile.photo.set`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: binary }
+      responses:
+        '200': { $ref: '#/components/responses/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Profil]
+      operationId: removeMyPhoto
+      summary: Hapus foto profil
+      responses:
+        '200': { $ref: '#/components/responses/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/2fa:
+    get:
+      tags: [Profil]
+      operationId: getMyTwoFactor
+      summary: Status verifikasi dua langkah sendiri
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          enabled: { type: boolean }
+                          confirmedAt: { type: string, format: date-time, nullable: true }
+                          recoveryRemaining: { type: integer }
+                          enforced: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/2fa/recovery-codes:
+    post:
+      tags: [Profil]
+      operationId: regenerateRecoveryCodes
+      summary: Buat kode pemulihan baru (yang lama hangus)
+      description: Butuh password saat ini dan kode authenticator saat ini. Salah dihitung ke batas percobaan akun (422 `invalid_credentials`, 429).
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [password, code], properties: { password: { type: string, format: password }, code: { type: string } } } } }
+      responses:
+        '200':
+          description: Kode baru, tampil sekali
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data: { type: object, properties: { recoveryCodes: { type: array, items: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /notifications:
+    get:
+      tags: [Notifikasi]
+      operationId: listMyNotifications
+      summary: Lonceng notifikasi milik sendiri (semua role)
+      description: Terbaru di atas. Notifikasi dibuat server untuk KRS (diajukan, divalidasi, ditolak), nilai (terbit dan setiap koreksi), tagihan, komentar pertemuan, pengingat kegiatan akademik (H-1) dan kuliah (2 jam sebelum). Email dengan isi yang sama dikirim ke akun yang punya email.
+      parameters:
+        - { name: unread, in: query, schema: { type: boolean } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        '200':
+          description: Jumlah belum dibaca dan daftar
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          unread: { type: integer }
+                          items: { type: array, items: { $ref: '#/components/schemas/NotificationItem' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /notifications/read-all:
+    post:
+      tags: [Notifikasi]
+      operationId: markAllNotificationsRead
+      summary: Tandai semua notifikasi sendiri sudah dibaca
+      responses:
+        '200': { description: Jumlah yang ditandai, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/SuccessEnvelope' }, { type: object, properties: { data: { type: object, properties: { marked: { type: integer } } } } } ] } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /notifications/{id}/read:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Notifikasi]
+      operationId: markNotificationRead
+      summary: Tandai satu notifikasi sudah dibaca
+      description: Notifikasi akun lain dijawab 404.
+      responses:
+        '200': { description: Notifikasi, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/SuccessEnvelope' }, { type: object, properties: { data: { $ref: '#/components/schemas/NotificationItem' } } } ] } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /me:
     get:
@@ -1038,6 +1274,53 @@ paths:
                             roomCode: { type: string, nullable: true }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /schedule/learning/{classId}/{number}:
+    parameters:
+      - { name: classId, in: path, required: true, schema: { $ref: '#/components/schemas/Ulid' } }
+      - { name: number, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 16 } }
+    get:
+      tags: [Akademik]
+      operationId: getLearningMeeting
+      summary: Detail satu pertemuan dan komentarnya (Dosen pengampu, Mahasiswa peserta)
+      description: Hanya Dosen pengampu kelas dan Mahasiswa dengan KRS berstatus diajukan, disetujui_pa, atau disetujui di kelas itu; selain itu 404. Pertemuan hanya berisi jadwal dan komentar (tanpa tugas atau materi).
+      responses:
+        '200':
+          description: Pertemuan dan komentar (terlama dulu)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          meeting: { type: object, description: Seperti entri `/schedule/learning` ditambah `participants` }
+                          comments: { type: array, items: { $ref: '#/components/schemas/MeetingComment' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /schedule/learning/{classId}/{number}/comments:
+    parameters:
+      - { name: classId, in: path, required: true, schema: { $ref: '#/components/schemas/Ulid' } }
+      - { name: number, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 16 } }
+    post:
+      tags: [Akademik]
+      operationId: postMeetingComment
+      summary: Tulis komentar pada pertemuan (Dosen pengampu, Mahasiswa peserta)
+      description: Isi 1 sampai 1000 karakter (spasi di tepi dibuang). Pengirim selalu akun sesi. Komentar tidak bisa diubah atau dihapus lewat API. Dosen menulis, seluruh peserta kelas diberi notifikasi; Mahasiswa menulis, Dosen pengampu diberi notifikasi. Maks 20 per menit. Audit `meeting.comment.post`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, minLength: 1, maxLength: 1000 } } } } }
+      responses:
+        '201': { description: Komentar dibuat, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/SuccessEnvelope' }, { type: object, properties: { data: { $ref: '#/components/schemas/MeetingComment' } } } ] } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /academic-events:
     get:
@@ -2170,6 +2453,24 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /users/{id}/2fa:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    delete:
+      tags: [Akun]
+      operationId: resetUserTwoFactor
+      summary: Atur ulang verifikasi dua langkah akun lain (hanya Admin)
+      description: Untuk ponsel hilang. Alasan wajib (5 sampai 500 karakter). Rahasia dan kode pemulihan dihapus, semua sesi akun dicabut, akun wajib memasang ulang saat login berikutnya. Tidak bisa untuk akun sendiri (422). Audit `user.2fa.reset`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 500 } } } } }
+      responses:
+        '200': { description: Diatur ulang, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/SuccessEnvelope' }, { type: object, properties: { data: { type: object, properties: { id: { $ref: '#/components/schemas/Ulid' }, twoFactorEnabled: { type: boolean } } } } } ] } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /audit-logs:
     get:
       tags: [Audit]
@@ -2219,12 +2520,38 @@ components:
       schema: { type: string }
 
   schemas:
+    TwoFactorChallenge:
+      type: object
+      properties:
+        twoFactor: { type: string, enum: [required, setup] }
+        challenge: { type: string }
+        scope: { type: string, enum: [required, setup] }
+        expiresIn: { type: integer, example: 300 }
+    NotificationItem:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        kind: { type: string, enum: [krs, nilai, tagihan, kalender, pembelajaran, komentar, umum] }
+        title: { type: string }
+        body: { type: string }
+        url: { type: string, nullable: true, description: Alamat halaman di aplikasi }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    MeetingComment:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+        authorId: { $ref: '#/components/schemas/Ulid' }
+        authorName: { type: string }
+        authorRole: { type: string, enum: [dosen, mahasiswa] }
     AcademicEventInput:
       type: object
       required: [title, kind, startDate, endDate]
       properties:
         title: { type: string, minLength: 3, maxLength: 150 }
-        kind: { type: string, enum: [kegiatan, seminar, libur, cuti_bersama, ujian, lainnya] }
+        kind: { type: string, enum: [kegiatan, seminar, libur, cuti_bersama, cuti_akademik, ujian, lainnya], description: 'cuti_akademik = kegiatan belajar mengajar diliburkan; hanya tampil di kalender, jadwal pembelajaran tidak berubah otomatis' }
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         description: { type: string, nullable: true, maxLength: 500 }
@@ -2237,6 +2564,7 @@ components:
             - type: object
               properties:
                 id: { $ref: '#/components/schemas/Ulid' }
+                source: { type: string, enum: [manual, resmi], description: 'resmi = diisi otomatis dari SKB 3 Menteri (perintah calendar:sync-holidays); tetap bisa diubah dan dihapus Staf Akademik' }
     AcademicEventList:
       type: object
       properties:
@@ -2318,6 +2646,8 @@ components:
           example: '1152800013'
         email: { type: string, nullable: true, example: user@contoh.ac.id }
         googleEmail: { type: string, nullable: true, example: null }
+        photoUrl: { type: string, nullable: true, description: '/api/v1/me/photo bila punya foto' }
+        twoFactorEnabled: { type: boolean, description: Hanya pada daftar akun Admin }
         phone: { type: string, nullable: true, example: null }
         photoUrl: { type: string, nullable: true, example: null }
         studyProgramId: { type: string, nullable: true, example: 01JF8Z3Q7K5M2N9X4V6B1C8D0E }
@@ -2698,6 +3028,22 @@ components:
         studentIdentity: { type: string, nullable: true }
         gpa: { type: number, nullable: true, description: IPK, null bila belum ada nilai }
         passedCredits: { type: integer }
+        totalCredits: { type: integer, description: SKS dari nilai terbaik tiap mata kuliah (dasar IPK) }
+        transcript:
+          type: array
+          description: Transkrip lengkap, satu baris per mata kuliah dengan nilai terbaik
+          items:
+            type: object
+            properties:
+              courseCode: { type: string }
+              courseName: { type: string }
+              credits: { type: integer }
+              finalScore: { type: number }
+              letter: { type: string }
+              points: { type: number }
+              period: { type: string }
+              attempts: { type: integer, description: Berapa kali diambil }
+              passed: { type: boolean }
         semesters:
           type: array
           items:
@@ -2707,6 +3053,8 @@ components:
               label: { type: string, example: 2026/2027 ganjil }
               credits: { type: integer }
               gpa: { type: number, nullable: true, description: IPS }
+              cumulativeGpa: { type: number, nullable: true, description: IPK sampai semester ini }
+              cumulativeCredits: { type: integer, description: SKS kumulatif sampai semester ini }
               courses:
                 type: array
                 items: { $ref: '#/components/schemas/TranscriptCourse' }

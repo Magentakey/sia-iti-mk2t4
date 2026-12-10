@@ -61,7 +61,7 @@ export default function KalenderPage() {
   const monthPrefix = `${ym.year}-${String(ym.month + 1).padStart(2, '0')}`;
   const inMonth = events.filter((e) => e.startDate.slice(0, 7) <= monthPrefix && e.endDate.slice(0, 7) >= monthPrefix);
   const columns = [
-    { key: 'title', header: 'Kegiatan' },
+    { key: 'title', header: 'Kegiatan', render: (r) => (r.source === 'resmi' ? <>{r.title} <span className="t-caption muted">(resmi)</span></> : r.title) },
     { key: 'kind', header: 'Jenis', render: (r) => EVENT_KIND[r.kind]?.[0] },
     { key: 'date', header: 'Tanggal', render: (r) => (r.startDate === r.endDate ? r.startDate : `${r.startDate} s.d. ${r.endDate}`) },
     { key: 'description', header: 'Keterangan', render: (r) => r.description || '-' },
@@ -80,7 +80,7 @@ export default function KalenderPage() {
     <>
       <PageHeader
         title="Kalender akademik"
-        subtitle="Seminar, libur, cuti bersama, ujian, dan kegiatan kampus. Libur dan cuti bersama tidak dihitung sebagai pertemuan kuliah."
+        subtitle="Seminar, libur, cuti bersama, cuti akademik, ujian, dan kegiatan kampus. Libur nasional dan cuti bersama resmi terisi otomatis tiap tahun dan boleh diubah atau dihapus staf. Libur dan cuti bersama tidak dihitung sebagai pertemuan kuliah; cuti akademik tidak mengubah jadwal pembelajaran."
         actions={canManage && <Button icon={Plus} onClick={() => setForm({ ...EMPTY })}>Tambah kegiatan</Button>}
       />
       {error && <Alert>{error}</Alert>}

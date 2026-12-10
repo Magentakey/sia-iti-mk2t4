@@ -16,6 +16,7 @@ use App\Support\BillingRules;
 use App\Support\CreditLimit;
 use App\Support\KrsRules;
 use App\Support\Listing;
+use App\Support\Notifier;
 use App\Support\StudentSemester;
 use App\Support\Transcript;
 use Illuminate\Database\Eloquent\Builder;
@@ -188,6 +189,10 @@ class KrsController extends Controller
 
             Audit::record('krs.submit', actor: $student, request: $request, objectType: 'krs', objectId: $locked->id, old: $old,
                 new: ['status' => Krs::DIAJUKAN, 'classIds' => $ids, 'totalCredits' => KrsRules::totalCredits($classes)]);
+        });
+
+        Notifier::safely(function () use ($student) {
+            Notifier::send(AcademicRelations::advisorIdOf($student->id), 'krs', 'KRS menunggu validasi Anda', "{$student->name} mengajukan KRS. Periksa dan putuskan.", '/akademik/persetujuan-krs');
         });
 
         return ApiResponse::success($this->detail($krs->fresh()), 'KRS diajukan ke Dosen PA.');
@@ -435,6 +440,20 @@ class KrsController extends Controller
                 old: $old, new: ['status' => $krs->status, 'decision' => $input['decision']], reason: $note);
 
             return $krs;
+        });
+
+        Notifier::safely(function () use ($krs, $input, $note) {
+            $headStage = $krs->head_decided_by !== null;
+            $by = $headStage ? 'Staf Prodi' : 'Dosen PA';
+            if ($input['decision'] === 'tolak') {
+                Notifier::send($krs->student_id, 'krs', "KRS ditolak {$by}", "Alasan: {$note}. Perbarui pilihan kelas lalu ajukan kembali.", '/krs');
+            } elseif ($headStage) {
+                Notifier::send($krs->student_id, 'krs', 'KRS disetujui', 'KRS Anda disetujui Staf Prodi. Jadwal kuliah sudah final.', '/krs');
+            } else {
+                Notifier::send($krs->student_id, 'krs', 'KRS divalidasi Dosen PA', 'Menunggu validasi Staf Prodi.', '/krs');
+                $prodiStaff = User::where('role', Role::StafProdi->value)->where('study_program_id', $krs->student->study_program_id)->pluck('id');
+                Notifier::send($prodiStaff, 'krs', 'KRS menunggu validasi Staf Prodi', "KRS {$krs->student->name} sudah divalidasi Dosen PA.", '/akademik/persetujuan-krs');
+            }
         });
 
         return ApiResponse::success($this->detail($krs->fresh(), $user), 'Keputusan KRS disimpan.');

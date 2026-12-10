@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import CalendarView from '../components/CalendarView';
+import MeetingModal from '../components/MeetingModal';
 import { Alert, Badge, Button, DataTable, PageHeader } from '../components/ui';
 import { eventsByDate, rangeFor, todayLocal } from './calendarShared';
 import { KRS_STATUS } from './krsShared';
@@ -72,6 +74,10 @@ function Learning() {
   const [events, setEvents] = useState([]);
   const [error, setError] = useState('');
   const [ym, setYm] = useState(null); // dipilih setelah data periode dimuat
+  const [params, setParams] = useSearchParams();
+  const [open, setOpen] = useState(null); // { classId, number }
+  const deepClass = params.get('kelas');
+  const deepNumber = Number(params.get('pertemuan'));
 
   const load = useCallback(async () => {
     try {
@@ -96,12 +102,20 @@ function Learning() {
     (data?.entries || []).forEach((e) => {
       colors[e.classId] ||= PALETTE[Object.keys(colors).length % PALETTE.length];
       const [bg, fg] = colors[e.classId];
-      (out[e.date] ||= []).push({ key: `${e.classId}-${e.number}`, label: `${e.startTime} ${e.courseCode} #${e.number}`, title: `Pertemuan ${e.number}: ${e.courseCode} ${e.courseName} kelas ${e.className}, ${e.startTime}-${e.endTime}, ruang ${e.roomCode || '-'}`, bg, fg });
+      (out[e.date] ||= []).push({ key: `${e.classId}-${e.number}`, label: `${e.startTime} ${e.courseCode} #${e.number}`, title: `Pertemuan ${e.number}: ${e.courseCode} ${e.courseName} kelas ${e.className}, ${e.startTime}-${e.endTime}, ruang ${e.roomCode || '-'}`, bg, fg, onClick: () => setOpen({ classId: e.classId, number: e.number }) });
     });
     const off = eventsByDate(events, from, to);
     Object.entries(off).forEach(([d, list]) => { out[d] = [...list, ...(out[d] || [])]; });
     return out;
   }, [data, events, from, to]);
+
+  // Tautan dari notifikasi (?kelas=..&pertemuan=..) membuka detail pertemuan langsung.
+  useEffect(() => {
+    if (deepClass && deepNumber) {
+      setOpen({ classId: deepClass, number: deepNumber });
+      setParams({}, { replace: true });
+    }
+  }, [deepClass, deepNumber, setParams]);
 
   const legend = useMemo(() => {
     const seen = {};
@@ -121,7 +135,9 @@ function Learning() {
       )}
       {data && data.entries.length === 0 && data.period?.classStartAt && <Alert tone="info">Belum ada pertemuan. Kelas muncul setelah KRS diajukan (mahasiswa) atau bila Anda mengampu kelas yang berjadwal (dosen).</Alert>}
       {legend.length > 0 && <p className="t-caption muted">Kelas: {legend.join(' · ')}</p>}
+      {data?.entries?.length > 0 && <p className="t-caption muted">Klik pertemuan di kalender untuk melihat detail dan komentar.</p>}
       {ym && <CalendarView year={ym.year} month={ym.month} onChange={(year, month) => setYm({ year, month })} itemsByDate={items} todayIso={today} />}
+      {open && <MeetingModal classId={open.classId} number={open.number} onClose={() => setOpen(null)} />}
     </>
   );
 }

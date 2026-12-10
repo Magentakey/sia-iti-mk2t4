@@ -3,15 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
-use App\Models\AcademicEvent;
 use App\Models\AcademicPeriod;
-use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\ClassSchedule;
 use App\Models\Krs;
 use App\Models\Room;
 use App\Support\ApiResponse;
 use App\Support\Audit;
+use App\Support\LearningSchedule;
 use App\Support\ProgramScope;
 use App\Support\ScheduleRules;
 use Illuminate\Http\JsonResponse;
@@ -196,39 +195,7 @@ class ScheduleController extends Controller
                 ->where('period_id', $period->id)->where('lecturer_id', $user->id)->get();
         }
 
-        $start = $period->class_start_at->copy()->startOfDay();
-        $end = $period->class_end_at->copy()->startOfDay();
-        $off = [];
-        foreach (AcademicEvent::whereIn('kind', AcademicEvent::NO_CLASS)->where('end_date', '>=', $start->toDateString())->where('start_date', '<=', $end->toDateString())->get() as $e) {
-            for ($d = $e->start_date->copy(); $d->lte($e->end_date); $d->addDay()) {
-                $off[$d->toDateString()] = true;
-            }
-        }
-
-        $entries = [];
-        foreach ($classes as $c) {
-            $occurrences = [];
-            for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
-                if (isset($off[$d->toDateString()])) {
-                    continue;
-                }
-                foreach ($c->schedules as $s) {
-                    if ($s->day === $d->dayOfWeekIso) {
-                        $occurrences[] = [$d->toDateString(), $s->start_minute, $s];
-                    }
-                }
-            }
-            usort($occurrences, fn ($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
-            foreach (array_slice($occurrences, 0, ClassMeeting::MAX_PER_CLASS) as $i => [$date, , $s]) {
-                $entries[] = [
-                    'classId' => $c->id, 'number' => $i + 1, 'date' => $date,
-                    'startTime' => ClassSchedule::clock($s->start_minute), 'endTime' => ClassSchedule::clock($s->end_minute),
-                    'roomCode' => $s->room?->code, 'courseCode' => $c->course?->code, 'courseName' => $c->course?->name,
-                    'className' => $c->name, 'lecturerName' => $c->lecturer?->name, 'krsStatus' => $krsStatus[$c->id] ?? null,
-                ];
-            }
-        }
-        usort($entries, fn ($a, $b) => [$a['date'], $a['startTime']] <=> [$b['date'], $b['startTime']]);
+        $entries = LearningSchedule::entries($classes, $period, $krsStatus);
 
         return ApiResponse::success(['period' => $info, 'entries' => $entries]);
     }

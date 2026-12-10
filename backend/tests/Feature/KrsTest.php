@@ -11,6 +11,7 @@ use App\Models\Course;
 use App\Models\Krs;
 use App\Models\StudyProgram;
 use App\Models\User;
+use App\Models\UserNotification;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -371,6 +372,8 @@ class KrsTest extends TestCase
     {
         $a = $this->kelas('K1');
         $id = $this->ajukan($this->mhs, [$a]);
+        // Notifikasi: Dosen PA diberi tahu ada KRS menunggu.
+        $this->assertSame(1, UserNotification::where('user_id', $this->pa->id)->where('kind', 'krs')->count());
 
         // Staf Prodi belum bisa memutuskan sebelum PA.
         $this->masuk($this->stafProdi);
@@ -392,9 +395,13 @@ class KrsTest extends TestCase
 
         $this->masuk($this->stafProdi);
         $this->getJson("/api/v1/krs/{$id}")->assertOk()->assertJsonPath('data.myStage', 'prodi');
+        // Setelah validasi PA: mahasiswa dan Staf Prodi prodinya diberi tahu.
+        $this->assertSame(['KRS divalidasi Dosen PA'], UserNotification::where('user_id', $this->mhs->id)->pluck('title')->all());
+        $this->assertSame(1, UserNotification::where('user_id', $this->stafProdi->id)->where('title', 'KRS menunggu validasi Staf Prodi')->count());
         $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'setuju'])->assertOk()
             ->assertJsonPath('data.status', 'disetujui')
             ->assertJsonPath('data.head.decidedByName', $this->stafProdi->name);
+        $this->assertTrue(UserNotification::where('user_id', $this->mhs->id)->where('title', 'KRS disetujui')->exists());
 
         // Kursi tetap tertahan setelah disetujui; keputusan final tidak bisa diubah.
         $this->assertSame(1, $this->filled($a));

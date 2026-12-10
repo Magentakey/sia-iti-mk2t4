@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { List, SignOut } from '@phosphor-icons/react';
 import { useAuth } from '../auth/AuthContext';
+import Avatar from '../components/Avatar';
+import NotificationBell from '../components/NotificationBell';
 import { NAV, ROLE_LABEL } from './nav';
 
 export default function AppShell() {
@@ -23,10 +25,14 @@ export default function AppShell() {
         </button>
         <span className="brand t-h16">SIA ITI</span>
         <div className="topbar-right">
-          <div className="who">
-            <span className="t-body-m">{user.name}</span>
-            <span className="t-caption on-dark-muted">{ROLE_LABEL[user.role] || user.role}</span>
-          </div>
+          <NotificationBell />
+          <NavLink to="/profil" className="who" title="Profil saya" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-8)', color: 'inherit', textDecoration: 'none' }}>
+            <Avatar size={32} />
+            <span style={{ display: 'flex', flexDirection: 'column' }}>
+              <span className="t-body-m">{user.name}</span>
+              <span className="t-caption on-dark-muted">{ROLE_LABEL[user.role] || user.role}</span>
+            </span>
+          </NavLink>
           <button className="icon-btn on-dark" onClick={onLogout} aria-label="Keluar" title="Keluar">
             <SignOut size={22} />
           </button>

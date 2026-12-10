@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\Sessions;
+use App\Support\TwoFactor;
 use App\Support\UserPayload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -63,6 +64,20 @@ class AuthController extends Controller
 
         RateLimiter::clear($key);
 
+        // Verifikasi dua langkah: setelah password benar, klien hanya mendapat tantangan. Sesi baru dibuat setelah kode benar.
+        if (TwoFactor::needed($user)) {
+            $challenge = TwoFactor::issueChallenge($user);
+            Audit::record('auth.2fa_challenge', actor: $user, request: $request, objectType: 'user', objectId: $user->id, new: ['scope' => $challenge['scope']]);
+
+            return ApiResponse::success(['twoFactor' => $challenge['scope']] + $challenge, $challenge['scope'] === TwoFactor::SETUP ? 'Pasang verifikasi dua langkah untuk melanjutkan.' : 'Masukkan kode dari aplikasi authenticator.');
+        }
+
+        return self::startSession($user, $request);
+    }
+
+    /** Sesi penuh (access token + cookie refresh) setelah semua langkah login lolos. */
+    public static function startSession(User $user, Request $request, array $extra = []): JsonResponse
+    {
         Audit::record('auth.login_success', actor: $user, request: $request);
 
         [$access, $cookie] = Sessions::start($user, $request);
@@ -72,7 +87,7 @@ class AuthController extends Controller
             'tokenType' => 'Bearer',
             'expiresIn' => config('session_tokens.access_ttl_minutes') * 60,
             'user' => UserPayload::make($user, true),
-        ], 'Login berhasil.')->withCookie($cookie);
+        ] + $extra, 'Login berhasil.')->withCookie($cookie);
     }
 
     public function me(Request $request): JsonResponse

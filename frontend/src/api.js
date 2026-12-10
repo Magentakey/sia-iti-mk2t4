@@ -12,17 +12,20 @@ export function setSessionEndHandler(fn) {
   onSessionEnd = fn;
 }
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, as } = {}) {
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   const res = await fetch(`${BASE}${path}`, {
     method,
     credentials: 'include',
     headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
+      // FormData: biarkan browser menulis Content-Type beserta boundary.
+      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
+      Accept: as === 'blob' ? 'image/*' : 'application/json',
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
   });
+  if (as === 'blob' && res.ok) return res.blob();
   const json = await res.json().catch(() => null);
   if (!res.ok) {
     const err = new Error(json?.message || 'Terjadi kesalahan');

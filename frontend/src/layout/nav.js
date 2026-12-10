@@ -42,7 +42,7 @@ export const NAV = {
       { label: 'KRS', to: '/krs', icon: ClipboardText },
       { label: 'Jadwal', to: '/jadwal', icon: CalendarBlank },
       { label: 'Presensi', to: '/presensi', icon: ClipboardText },
-      { label: 'Nilai dan KHS', to: '/nilai', icon: ListChecks },
+      { label: 'KHS dan transkrip', to: '/nilai', icon: ListChecks },
     ] },
     { title: 'Keuangan', items: [{ label: 'Tagihan saya', to: '/tagihan', icon: CurrencyCircleDollar }] },
   ],

@@ -19,6 +19,9 @@ class RouteAccessTest extends TestCase
         'POST api/v1/auth/login',
         'POST api/v1/auth/refresh',
         'POST api/v1/auth/logout',
+        'POST api/v1/auth/2fa/verify',
+        'POST api/v1/auth/2fa/setup',
+        'POST api/v1/auth/2fa/enable',
         'POST api/v1/auth/forgot-password',
         'POST api/v1/auth/reset-password',
     ];

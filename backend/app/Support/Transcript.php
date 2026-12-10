@@ -69,12 +69,36 @@ class Transcript
                 'credits' => (int) $r->credits, 'finalScore' => (float) $r->final_score, 'letter' => $r->letter, 'points' => (float) $r->points,
             ];
         }
+        // IPS memakai semua baris periode; IPK kumulatif sampai periode itu memakai nilai terbaik per mata kuliah.
+        $bestSoFar = [];
         foreach ($semesters as &$s) {
             $credits = array_sum(array_column($s['courses'], 'credits'));
             $s['credits'] = $credits;
             $s['gpa'] = $credits === 0 ? null : round(array_sum(array_map(fn ($c) => $c['points'] * $c['credits'], $s['courses'])) / $credits, 2);
+            foreach ($s['courses'] as $c) {
+                $bestSoFar[$c['courseCode']] = max($bestSoFar[$c['courseCode']] ?? [-1.0, 0], [$c['points'], $c['credits']]);
+            }
+            $cum = array_sum(array_column($bestSoFar, 1));
+            $s['cumulativeCredits'] = array_sum(array_map(fn ($b) => $b[0] >= GradeScale::PASS_POINTS ? $b[1] : 0, $bestSoFar));
+            $s['cumulativeGpa'] = $cum === 0 ? null : round(array_sum(array_map(fn ($b) => $b[0] * $b[1], $bestSoFar)) / $cum, 2);
         }
         unset($s);
+
+        // Transkrip: satu baris per mata kuliah dengan nilai terbaik; mengulang ditandai.
+        $perCourse = [];
+        foreach ($rows as $r) {
+            $perCourse[$r->code]['attempts'] = ($perCourse[$r->code]['attempts'] ?? 0) + 1;
+            if (! isset($perCourse[$r->code]['row']) || (float) $r->points > (float) $perCourse[$r->code]['row']->points) {
+                $perCourse[$r->code]['row'] = $r;
+            }
+        }
+        $transcript = array_values(array_map(fn ($x) => [
+            'courseCode' => $x['row']->code, 'courseName' => $x['row']->name, 'credits' => (int) $x['row']->credits,
+            'finalScore' => (float) $x['row']->final_score, 'letter' => $x['row']->letter, 'points' => (float) $x['row']->points,
+            'period' => "{$x['row']->academic_year} {$x['row']->semester}", 'attempts' => $x['attempts'],
+            'passed' => (float) $x['row']->points >= GradeScale::PASS_POINTS,
+        ], $perCourse));
+        usort($transcript, fn ($a, $b) => [$a['period'], $a['courseCode']] <=> [$b['period'], $b['courseCode']]);
 
         $best = self::bestPoints($id);
         $passedCredits = 0;
@@ -86,6 +110,6 @@ class Transcript
             }
         }
 
-        return ['gpa' => self::gpa($id), 'passedCredits' => $passedCredits, 'semesters' => array_values($semesters)];
+        return ['gpa' => self::gpa($id), 'passedCredits' => $passedCredits, 'totalCredits' => array_sum(array_column($transcript, 'credits')), 'transcript' => $transcript, 'semesters' => array_values($semesters)];
     }
 }
