@@ -95,3 +95,9 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - Menyusun jadwal memakai izin `class.write` (`PUT /class-offerings/{id}/schedules`): Staf Akademik semua prodi, Staf Prodi hanya kelas prodinya (prodi lain 404). Membaca jadwal satu kelas ikut `master.read` (Mahasiswa hanya kelas prodinya). Admin hanya melihat.
 - `schedule.mine`: Mahasiswa (dari KRS yang menahan kursi) dan Dosen (kelas yang diampu) melihat jadwal pribadinya; role lain 403.
 - Asumsi yang perlu disetujui tim: hari, jam, dan ruang kelas boleh diubah kapan saja (dosen berhalangan, ruang berubah), asalkan tidak bentrok dengan kelas lain di KRS mahasiswa yang sudah memilihnya; kuota kelas tidak boleh melebihi kapasitas ruang terkecil yang dipakainya.
+
+## Laporan (I-02, R-01)
+- `report.view` (Staf Akademik, Staf Prodi, Admin, Pimpinan): `GET /reports/overview`, hanya angka agregat per prodi dan periode, tidak ada data per orang. Staf Prodi hanya prodinya (prodi lain 404); Staf Akademik dan Admin lintas prodi; Mahasiswa dan Dosen 403.
+- Pimpinan hanya agregat: rata-rata, kelulusan, sebaran nilai, jumlah KRS, dan kelayakan ujian dari kelompok kurang dari 5 orang disamarkan (`suppressed`), supaya angka tidak dipakai mengenali individu. Staf dan Admin sudah berhak melihat data per orang lewat modulnya, jadi tidak disamarkan.
+- Setiap pembukaan laporan masuk audit (`report.view`).
+- Asumsi yang perlu disetujui tim: batas kelompok minimal 5 orang untuk Pimpinan; nilai hanya dari kelas yang sudah dikunci; layak ujian memakai batas 75% yang sama dengan modul presensi.

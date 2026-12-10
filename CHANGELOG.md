@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 23:40 10/12/2026 · v1.19.0 · Laporan agregat per prodi (STRIDE I-02, R-01)
+- `GET /reports/overview?periodId=&prodiId=` (izin `report.view`): per prodi jumlah mahasiswa, KRS per status, kelas dan keterisian kuota, rata-rata dan kelulusan serta sebaran huruf dari kelas yang nilainya terkunci, dan jumlah mahasiswa layak ujian (kehadiran minimal 75%). Hanya angka agregat, tanpa id, nama, atau username orang. Tanpa `periodId` dipakai periode aktif.
+- Cakupan: Pimpinan, Staf Akademik, dan Admin lintas prodi; Staf Prodi hanya prodinya (prodi lain 404); Mahasiswa dan Dosen 403. Untuk Pimpinan, kelompok kurang dari 5 orang disamarkan (`suppressed`, angka null). Setiap pembukaan laporan dicatat di audit `report.view`.
+- Frontend: halaman Laporan (menu Pimpinan, Staf Akademik, Staf Prodi, Admin) dengan pilihan periode, tabel per prodi, dan sebaran nilai.
+- Asumsi (perlu disetujui tim): batas kelompok minimal 5 untuk Pimpinan; nilai hanya dari kelas terkunci; layak ujian memakai batas 75% yang sama dengan presensi.
+- Tidak ada migrasi baru. Sandbox: 435 tes lulus (3137 assertion), grup stride 404 lulus, Pint bersih, build frontend berhasil. Status: belum diuji tim di lokal atau CI.
+
 ### 23:10 10/12/2026 · v1.18.0 · Pertemuan dan presensi dengan kunci jam server (STRIDE T-02, E-01, I-01, R-01)
 - Dosen pengampu membuka pertemuan dari slot jadwal: `POST /class-offerings/{id}/meetings` (izin `attendance.manage`). Tanggal dan jam tidak dikirim klien: tanggal hari ini dan jam slot diambil dari jam server pada zona kampus (`ACADEMIC_TIMEZONE`, bawaan Asia/Jakarta; berkas `config/academic.php`). Hanya pada hari slot dan selama jam slot (422 `slotId`), satu pertemuan per slot per hari (409 `meeting_exists`), nomor berurutan maks 16 (422), periode selesai 409 `period_closed`, dosen lain 404. Audit `attendance.meeting.open`.
 - Mengisi presensi: `PUT /class-meetings/{id}/attendance` (maks 500 baris, atomik; status hadir, izin, sakit, alpa; hanya peserta dengan KRS `disetujui`, tanpa dobel). `POST /class-meetings/{id}/close` mencatat alpa untuk yang belum dicatat, `POST /class-meetings/{id}/reopen` membuka lagi. Keduanya hanya selama jam belum lewat. Begitu jam selesai lewat (jam server) presensi terkunci: 409 `meeting_locked`; ditutup 409 `meeting_closed`. Audit `attendance.save`, `attendance.close`, `attendance.reopen`.

@@ -30,6 +30,8 @@ const attendanceMonitor = { label: 'Presensi kelas', to: '/akademik/presensi', i
 const curricula = { label: 'Kurikulum', to: '/akademik/kurikulum', icon: Books };
 
 // Item bergrup. `soon: true` = halaman belum dibangun (tampil "Segera hadir").
+const report = { label: 'Laporan', to: '/laporan', icon: ChartBar };
+
 export const NAV = {
   mahasiswa: [
     { items: [home] },
@@ -53,22 +55,22 @@ export const NAV = {
   staf_akademik: [
     { items: [home] },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
-    { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor] },
+    { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, report] },
   ],
   staf_prodi: [
     { items: [home] },
     { title: 'Master data', items: [master.courses, master.rooms, master.classes] },
-    { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), attendanceMonitor] },
+    { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), attendanceMonitor, report] },
   ],
   admin: [
     { items: [home] },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
-    { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor] },
+    { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, report] },
     { title: 'Administrasi', items: [{ label: 'Akun pengguna', to: '/master/akun', icon: UsersThree }] },
   ],
   pimpinan: [
     { items: [home] },
-    { title: 'Laporan', items: [{ label: 'Ringkasan', to: '/laporan', icon: ChartBar, soon: true }] },
+    { title: 'Laporan', items: [report] },
   ],
 };
 
