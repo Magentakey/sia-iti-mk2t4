@@ -23,6 +23,9 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `course.write` | | | ya | ya | | |
 | `class.write` | | | ya | ya | | |
 | `curriculum.write` | | | ya | ya | | |
+| `krs.own` | ya | | | | | |
+| `krs.read` | | ya | ya | ya | ya | |
+| `krs.decide` | | ya | | | | |
 | `lecturer.read` | | | ya | ya | ya | |
 | `user.manage` | | | | | ya | |
 | `audit.read` | | | | | ya | |
@@ -68,3 +71,10 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - Kelas dari mata kuliah milik prodi lain ditolak (422); mata kuliah umum boleh dibuka oleh prodi mana pun. Prodi kelas tidak bisa diubah setelah dibuat. Mata kuliah tidak bisa dipindah ke prodi lain bila sudah dipakai kelas atau kurikulum prodi lain.
 - Kurikulum dibatasi sampai ke pembacaan: Staf Prodi, Dosen, dan Mahasiswa hanya melihat kurikulum prodi pada akunnya (`users.study_program_id`; daftar disaring di server, detail prodi lain 404, tanpa prodi tidak melihat apa pun). Staf Akademik, Admin, dan Pimpinan membaca semua prodi. Mata kuliah dan kelas tetap terbaca semua role karena dipakai sebagai referensi lintas prodi.
 - Kurikulum: draf, aktif, arsip; arsip terkunci (409). Isinya hanya mata kuliah prodi itu atau umum, prasyarat dalam kurikulum harus di semester lebih awal. Audit: `curriculum.create`, `curriculum.update`, `curriculum.courses.update`.
+
+## KRS (T-01, E-01, I-01, I-02, R-02)
+- `krs.own`: Mahasiswa mengisi dan mengajukan KRS miliknya lewat `/krs/mine/*`. Id mahasiswa tidak pernah dari klien, selalu akun yang login.
+- `krs.read`: daftar dan detail KRS yang sudah diajukan (draf hanya terlihat pemiliknya lewat `/krs/mine`). Cakupan dihitung server: Admin dan Staf Akademik semua; Staf Prodi prodinya (tanpa prodi, kosong); Dosen mahasiswa bimbingannya dan prodi yang ia pimpin. Di luar cakupan dijawab 404.
+- `krs.decide`: izin hanya membuka pintu. Hak memutuskan ditentukan relasi per request: Dosen PA mahasiswa memutuskan tahap `diajukan`, Kaprodi prodi mahasiswa memutuskan tahap `disetujui_pa`. Dosen lain 404, status tidak sesuai tahap 409 `invalid_status`. Staf dan Admin tidak memutuskan (override Staf Akademik menyusul).
+- Mahasiswa hanya melihat kelas prodinya (`GET /class-offerings`, detail prodi lain 404); role lain tetap lintas prodi.
+- Asumsi yang perlu disetujui tim: Kaprodi memutuskan setelah Dosen PA (dua tahap penuh); penolakan di tahap mana pun mengembalikan KRS ke Mahasiswa dan melepas kursi.

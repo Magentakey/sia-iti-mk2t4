@@ -2,7 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Role;
 use App\Models\AcademicPeriod;
+use App\Models\AdvisorAssignment;
 use App\Models\ClassOffering;
 use App\Models\Course;
 use App\Models\Curriculum;
@@ -50,6 +52,17 @@ class MasterDataSeeder extends Seeder
         Room::create(['code' => 'LAB1', 'name' => 'Laboratorium Komputer 1', 'capacity' => 30]);
 
         $dosen = User::where('username', 'dosen01')->first();
+        $mahasiswa = User::where('username', 'mahasiswa01')->first();
+
+        // Untuk mencoba KRS dua tahap di lokal: dosen01 Dosen PA mahasiswa01, dosen02 Kaprodi TI (BR-16: dua dosen berbeda).
+        if ($ti && $dosen && $mahasiswa) {
+            $kaprodi = User::create([
+                'study_program_id' => $ti->id, 'username' => 'dosen02', 'name' => 'Dosen Contoh 2 (Kaprodi TI)',
+                'email' => 'dosen02@contoh.ac.id', 'password' => 'password', 'role' => Role::Dosen, 'status' => 'aktif',
+            ]);
+            $ti->forceFill(['head_id' => $kaprodi->id])->save();
+            AdvisorAssignment::create(['student_id' => $mahasiswa->id, 'lecturer_id' => $dosen->id]);
+        }
 
         if ($dosen) {
             foreach ([$algo, $struktur, $basisData] as $course) {

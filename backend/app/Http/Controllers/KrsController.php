@@ -1,0 +1,463 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\Role;
+use App\Models\AcademicPeriod;
+use App\Models\AdvisorAssignment;
+use App\Models\ClassOffering;
+use App\Models\Krs;
+use App\Models\StudyProgram;
+use App\Models\User;
+use App\Support\AcademicRelations;
+use App\Support\ApiResponse;
+use App\Support\Audit;
+use App\Support\CreditLimit;
+use App\Support\KrsRules;
+use App\Support\Listing;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * KRS dua tahap: Mahasiswa mengajukan, Dosen PA memutuskan, lalu Kaprodi memutuskan.
+ * Status: draf, diajukan, disetujui_pa, disetujui, ditolak. Kursi kelas ditahan sejak diajukan dan dilepas
+ * saat ditarik atau ditolak (kuota diambil atomik). Semua aturan dan relasi (Dosen PA, Kaprodi) dihitung server.
+ *
+ * Baca: Mahasiswa hanya KRS-nya sendiri (/krs/mine). Dosen hanya mahasiswa bimbingannya dan prodi yang ia pimpin.
+ * Staf Prodi hanya prodinya. Staf Akademik dan Admin semua. Draf milik mahasiswa dan tidak terlihat orang lain.
+ * Di luar cakupan dijawab 404.
+ */
+class KrsController extends Controller
+{
+    private const MAX_CLASSES = 15;
+
+    // ---- Mahasiswa ----
+
+    public function mine(Request $request): JsonResponse
+    {
+        $request->validate(['periodId' => ['sometimes', 'string', 'ulid']]);
+        $student = $request->user();
+
+        $period = $request->query('periodId')
+            ? AcademicPeriod::findOrFail($request->query('periodId'))
+            : $this->activePeriod();
+
+        $krs = $period ? Krs::where('student_id', $student->id)->where('period_id', $period->id)->first() : null;
+
+        return ApiResponse::success([
+            'period' => $period ? $this->periodInfo($period) : null,
+            'krsOpen' => $period !== null && KrsRules::isOpen($period),
+            'creditLimit' => CreditLimit::for($student),
+            'hasAdvisor' => AcademicRelations::advisorIdOf($student->id) !== null,
+            'krs' => $krs ? $this->detail($krs) : null,
+        ]);
+    }
+
+    /** Ganti seluruh pilihan kelas pada draf (atau KRS yang ditolak, yang kembali menjadi draf). */
+    public function saveClasses(Request $request): JsonResponse
+    {
+        $student = $request->user();
+        $input = $request->validate([
+            'classIds' => ['present', 'array', 'max:'.self::MAX_CLASSES],
+            'classIds.*' => ['string', 'ulid', 'distinct'],
+        ]);
+
+        $period = $this->activePeriodOrFail();
+        KrsRules::assertOpen($period);
+        $krs = $this->krsFor($student, $period);
+
+        DB::transaction(function () use ($request, $student, $period, $krs, $input) {
+            $locked = $this->lock($krs);
+            $this->assertStatus($locked, [Krs::DRAF, Krs::DITOLAK]);
+
+            $classes = KrsRules::classesFor($student, $period, $input['classIds']);
+            KrsRules::assertSelection($student, $classes);
+
+            $old = ['status' => $locked->status, 'classIds' => $locked->classes()->pluck('class_offerings.id')->sort()->values()->all()];
+            $locked->classes()->sync($classes->pluck('id')->all());
+            if ($locked->status === Krs::DITOLAK) {
+                $locked->update(['status' => Krs::DRAF]);
+            }
+
+            Audit::record('krs.save', actor: $student, request: $request, objectType: 'krs', objectId: $locked->id, old: $old,
+                new: ['status' => $locked->status, 'classIds' => $classes->pluck('id')->sort()->values()->all()]);
+        });
+
+        return ApiResponse::success($this->detail($krs->fresh()), 'Pilihan kelas disimpan.');
+    }
+
+    public function submit(Request $request): JsonResponse
+    {
+        $student = $request->user();
+        $period = $this->activePeriodOrFail();
+        KrsRules::assertOpen($period);
+
+        if (AcademicRelations::advisorIdOf($student->id) === null) {
+            return ApiResponse::error('Anda belum memiliki Dosen PA. Hubungi Staf Prodi.', 409, 'no_advisor');
+        }
+
+        $krs = Krs::where('student_id', $student->id)->where('period_id', $period->id)->first();
+        if ($krs === null) {
+            throw ValidationException::withMessages(['classIds' => 'Pilih minimal satu kelas.']);
+        }
+
+        DB::transaction(function () use ($request, $student, $period, $krs) {
+            $locked = $this->lock($krs);
+            $this->assertStatus($locked, [Krs::DRAF, Krs::DITOLAK]);
+
+            // Pilihan divalidasi ulang pada saat diajukan: kelas bisa berubah sejak disimpan.
+            $ids = $locked->classes()->pluck('class_offerings.id')->sort()->values()->all();
+            if ($ids === []) {
+                throw ValidationException::withMessages(['classIds' => 'Pilih minimal satu kelas.']);
+            }
+            $classes = KrsRules::classesFor($student, $period, $ids);
+            KrsRules::assertSelection($student, $classes);
+
+            $this->holdSeats($ids);
+
+            $old = ['status' => $locked->status];
+            $locked->update([
+                'status' => Krs::DIAJUKAN, 'submitted_at' => now(),
+                'pa_decided_by' => null, 'pa_decided_at' => null, 'pa_note' => null,
+                'head_decided_by' => null, 'head_decided_at' => null, 'head_note' => null,
+            ]);
+
+            Audit::record('krs.submit', actor: $student, request: $request, objectType: 'krs', objectId: $locked->id, old: $old,
+                new: ['status' => Krs::DIAJUKAN, 'classIds' => $ids, 'totalCredits' => KrsRules::totalCredits($classes)]);
+        });
+
+        return ApiResponse::success($this->detail($krs->fresh()), 'KRS diajukan ke Dosen PA.');
+    }
+
+    /** Tarik KRS selama belum diputuskan Dosen PA: kursi dilepas dan KRS kembali menjadi draf. */
+    public function withdraw(Request $request): JsonResponse
+    {
+        $student = $request->user();
+        $period = $this->activePeriodOrFail();
+        $krs = Krs::where('student_id', $student->id)->where('period_id', $period->id)->firstOrFail();
+
+        DB::transaction(function () use ($request, $student, $krs) {
+            $locked = $this->lock($krs);
+            $this->assertStatus($locked, [Krs::DIAJUKAN]);
+
+            $this->releaseSeats($locked);
+            $locked->update(['status' => Krs::DRAF, 'submitted_at' => null]);
+
+            Audit::record('krs.withdraw', actor: $student, request: $request, objectType: 'krs', objectId: $locked->id,
+                old: ['status' => Krs::DIAJUKAN], new: ['status' => Krs::DRAF]);
+        });
+
+        return ApiResponse::success($this->detail($krs->fresh()), 'KRS ditarik.');
+    }
+
+    // ---- Dosen, Staf, Admin ----
+
+    public function index(Request $request): JsonResponse
+    {
+        $request->validate(Listing::rules() + [
+            'status' => ['sometimes', Rule::in(array_diff(Krs::STATUSES, [Krs::DRAF]))],
+            'periodId' => ['sometimes', 'string', 'ulid'],
+            'studyProgramId' => ['sometimes', 'string', 'ulid'],
+            'needsAction' => ['sometimes', Rule::in(['0', '1', 'true', 'false'])],
+        ]);
+        $user = $request->user();
+
+        $query = $this->scoped($user)
+            ->with(['student', 'period', 'paDecider', 'headDecider'])
+            ->withCount('classes')
+            ->addSelect(['total_credits' => DB::table('krs_items')
+                ->join('class_offerings', 'class_offerings.id', '=', 'krs_items.class_id')
+                ->join('courses', 'courses.id', '=', 'class_offerings.course_id')
+                ->whereColumn('krs_items.krs_id', 'krs.id')
+                ->selectRaw('COALESCE(SUM(courses.credits), 0)')])
+            ->when($request->query('status'), fn ($q, $v) => $q->where('krs.status', $v))
+            ->when($request->query('periodId'), fn ($q, $v) => $q->where('krs.period_id', $v))
+            ->when($request->query('studyProgramId'), fn ($q, $v) => $q->whereHas('student', fn ($s) => $s->where('study_program_id', $v)))
+            ->when($user->role === Role::Dosen && filter_var($request->query('needsAction', false), FILTER_VALIDATE_BOOLEAN), function ($q) use ($user) {
+                [$advisees, $headed] = $this->dosenScope($user);
+                $q->where(fn ($w) => $w
+                    ->where(fn ($a) => $a->where('krs.status', Krs::DIAJUKAN)->whereIn('krs.student_id', $advisees))
+                    ->orWhere(fn ($b) => $b->where('krs.status', Krs::DISETUJUI_PA)
+                        ->whereHas('student', fn ($s) => $s->whereIn('study_program_id', $headed))));
+            });
+
+        if ($term = $request->query('q')) {
+            $like = '%'.addcslashes(mb_strtolower($term), '%_\\').'%';
+            $query->whereHas('student', fn (Builder $s) => $s->where(fn (Builder $w) => $w
+                ->whereRaw("LOWER(name) LIKE ? ESCAPE '\\'", [$like])
+                ->orWhereRaw("LOWER(COALESCE(identity_number, '')) LIKE ? ESCAPE '\\'", [$like])));
+        }
+
+        $page = $query->orderByDesc('krs.submitted_at')->orderByDesc('krs.id')->paginate(Listing::perPage($request));
+        $ctx = $user->role === Role::Dosen ? $this->dosenScope($user) : null;
+
+        return Listing::respond($page, fn (Krs $k) => $this->item($k, $user, $ctx));
+    }
+
+    public function show(Request $request, string $id): JsonResponse
+    {
+        $krs = $this->scoped($request->user())->whereKey($id)->firstOrFail();
+
+        return ApiResponse::success($this->detail($krs, $request->user()));
+    }
+
+    /**
+     * Keputusan satu tahap. Tahapnya ditentukan relasi pemutus: Dosen PA mahasiswa itu memutuskan KRS yang
+     * diajukan; Kaprodi prodi mahasiswa itu memutuskan KRS yang disetujui PA. Bukan keduanya: 404.
+     */
+    public function decision(Request $request, string $id): JsonResponse
+    {
+        $user = $request->user();
+        $input = $request->validate([
+            'decision' => ['required', Rule::in(['setuju', 'tolak'])],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+        $note = isset($input['note']) ? trim($input['note']) : null;
+        if ($input['decision'] === 'tolak' && ($note === null || $note === '')) {
+            throw ValidationException::withMessages(['note' => 'Alasan penolakan wajib diisi.']);
+        }
+        $note = $note === '' ? null : $note;
+
+        $krs = DB::transaction(function () use ($request, $user, $id, $input, $note) {
+            $krs = Krs::with('student')->whereKey($id)->where('status', '!=', Krs::DRAF)->lockForUpdate()->first();
+            if ($krs === null) {
+                throw new ModelNotFoundException;
+            }
+
+            $approve = $input['decision'] === 'setuju';
+            if (AcademicRelations::isAdvisorOf($user, $krs->student_id)) {
+                $stage = 'pa';
+                $this->assertStatus($krs, [Krs::DIAJUKAN]);
+                $values = ['status' => $approve ? Krs::DISETUJUI_PA : Krs::DITOLAK, 'pa_decided_by' => $user->id, 'pa_decided_at' => now(), 'pa_note' => $note];
+            } elseif (AcademicRelations::isHeadOf($user, $krs->student->study_program_id)) {
+                $stage = 'kaprodi';
+                $this->assertStatus($krs, [Krs::DISETUJUI_PA]);
+                $values = ['status' => $approve ? Krs::DISETUJUI : Krs::DITOLAK, 'head_decided_by' => $user->id, 'head_decided_at' => now(), 'head_note' => $note];
+            } else {
+                throw new ModelNotFoundException;
+            }
+
+            $old = ['status' => $krs->status];
+            if (! $approve) {
+                $this->releaseSeats($krs);
+            }
+            $krs->update($values);
+
+            Audit::record($stage === 'pa' ? 'krs.pa_decision' : 'krs.head_decision', actor: $user, request: $request, objectType: 'krs', objectId: $krs->id,
+                old: $old, new: ['status' => $krs->status, 'decision' => $input['decision']], reason: $note);
+
+            return $krs;
+        });
+
+        return ApiResponse::success($this->detail($krs->fresh(), $user), 'Keputusan KRS disimpan.');
+    }
+
+    // ---- Kuota, kunci, dan status ----
+
+    /**
+     * Ambil kursi atomik: UPDATE bersyarat (filled < quota) per kelas, urut id supaya dua pengajuan bersamaan
+     * tidak saling mengunci. Bila ada yang penuh, seluruh transaksi dibatalkan (tidak ada kursi setengah terambil).
+     *
+     * @param  array<int, string>  $classIds
+     */
+    private function holdSeats(array $classIds): void
+    {
+        sort($classIds);
+        $full = [];
+        foreach ($classIds as $classId) {
+            $taken = ClassOffering::whereKey($classId)->whereColumn('filled', '<', 'quota')->increment('filled');
+            if ($taken === 0) {
+                $full[] = $classId;
+            }
+        }
+        if ($full !== []) {
+            throw new HttpResponseException(ApiResponse::error('Kuota kelas penuh.', 409, 'quota_full', ['classIds' => $full]));
+        }
+    }
+
+    private function releaseSeats(Krs $krs): void
+    {
+        $ids = $krs->classes()->pluck('class_offerings.id')->sort()->values()->all();
+        foreach ($ids as $classId) {
+            ClassOffering::whereKey($classId)->where('filled', '>', 0)->decrement('filled');
+        }
+    }
+
+    /** Kunci baris KRS (dan dengan itu mahasiswanya) selama transaksi: dua permintaan bersamaan berurutan. */
+    private function lock(Krs $krs): Krs
+    {
+        return Krs::whereKey($krs->id)->lockForUpdate()->firstOrFail();
+    }
+
+    /** @param  array<int, string>  $allowed */
+    private function assertStatus(Krs $krs, array $allowed): void
+    {
+        if (! in_array($krs->status, $allowed, true)) {
+            throw new HttpResponseException(ApiResponse::error("Status KRS saat ini ({$krs->status}) tidak memungkinkan aksi ini.", 409, 'invalid_status'));
+        }
+    }
+
+    private function krsFor(User $student, AcademicPeriod $period): Krs
+    {
+        $find = fn () => Krs::where('student_id', $student->id)->where('period_id', $period->id)->first();
+
+        if ($existing = $find()) {
+            return $existing;
+        }
+
+        try {
+            return Krs::create(['student_id' => $student->id, 'period_id' => $period->id, 'status' => Krs::DRAF]);
+        } catch (UniqueConstraintViolationException) {
+            return $find();
+        }
+    }
+
+    private function activePeriod(): ?AcademicPeriod
+    {
+        return AcademicPeriod::where('status', 'aktif')->first();
+    }
+
+    private function activePeriodOrFail(): AcademicPeriod
+    {
+        return $this->activePeriod()
+            ?? throw new HttpResponseException(ApiResponse::error('Tidak ada periode akademik yang aktif.', 409, 'no_active_period'));
+    }
+
+    // ---- Cakupan baca ----
+
+    /** KRS yang boleh dibaca $user; draf tidak pernah (hanya pemiliknya lewat /krs/mine). */
+    private function scoped(User $user): Builder
+    {
+        $query = Krs::query()->select('krs.*')->where('krs.status', '!=', Krs::DRAF);
+
+        return match ($user->role) {
+            Role::Admin, Role::StafAkademik => $query,
+            Role::StafProdi => $user->study_program_id === null
+                ? $query->whereRaw('1 = 0')
+                : $query->whereHas('student', fn ($s) => $s->where('study_program_id', $user->study_program_id)),
+            Role::Dosen => $this->scopeDosen($query, $user),
+            default => $query->whereRaw('1 = 0'),
+        };
+    }
+
+    private function scopeDosen(Builder $query, User $user): Builder
+    {
+        [$advisees, $headed] = $this->dosenScope($user);
+
+        return $query->where(fn ($w) => $w
+            ->whereIn('krs.student_id', $advisees)
+            ->orWhereHas('student', fn ($s) => $s->whereIn('study_program_id', $headed)));
+    }
+
+    /** @return array{0: array<int, string>, 1: array<int, string>} id mahasiswa bimbingan aktif, id prodi yang dipimpin */
+    private function dosenScope(User $user): array
+    {
+        return [
+            AdvisorAssignment::where('lecturer_id', $user->id)->whereNull('ended_at')->pluck('student_id')->all(),
+            StudyProgram::where('head_id', $user->id)->pluck('id')->all(),
+        ];
+    }
+
+    // ---- Bentuk respons (field eksplisit, I-03) ----
+
+    private function periodInfo(AcademicPeriod $p): array
+    {
+        return [
+            'id' => $p->id,
+            'label' => "{$p->academic_year} {$p->semester}",
+            'status' => $p->status,
+            'krsOpenAt' => $p->krs_open_at?->toIso8601String(),
+            'krsCloseAt' => $p->krs_close_at?->toIso8601String(),
+        ];
+    }
+
+    /** @param  array{0: array<int, string>, 1: array<int, string>}|null  $ctx  cakupan Dosen yang sudah dihitung */
+    private function item(Krs $k, ?User $viewer = null, ?array $ctx = null): array
+    {
+        $student = $k->student;
+
+        return [
+            'id' => $k->id,
+            'studentId' => $k->student_id,
+            'studentName' => $student?->name,
+            'studentIdentity' => $student?->identity_number,
+            'studyProgramId' => $student?->study_program_id,
+            'periodId' => $k->period_id,
+            'periodLabel' => $k->period ? "{$k->period->academic_year} {$k->period->semester}" : null,
+            'status' => $k->status,
+            'classCount' => $k->classes_count ?? $k->classes()->count(),
+            'totalCredits' => $this->totalCredits($k),
+            'submittedAt' => $k->submitted_at?->toIso8601String(),
+            'pa' => $this->decisionInfo($k->paDecider?->name, $k->pa_decided_at, $k->pa_note),
+            'head' => $this->decisionInfo($k->headDecider?->name, $k->head_decided_at, $k->head_note),
+            'myStage' => $viewer ? $this->myStage($k, $viewer, $ctx) : null,
+        ];
+    }
+
+    private function detail(Krs $k, ?User $viewer = null): array
+    {
+        $k->loadMissing(['student', 'period', 'paDecider', 'headDecider']);
+        $k->load(['classes.course', 'classes.lecturer']);
+
+        return array_merge($this->item($k, $viewer, $viewer?->role === Role::Dosen ? $this->dosenScope($viewer) : null), [
+            'advisorName' => ($id = AcademicRelations::advisorIdOf($k->student_id)) ? User::whereKey($id)->value('name') : null,
+            'classes' => $k->classes->sortBy(fn (ClassOffering $c) => $c->course?->code)->values()->map(fn (ClassOffering $c) => [
+                'id' => $c->id,
+                'courseCode' => $c->course?->code,
+                'courseName' => $c->course?->name,
+                'credits' => $c->course?->credits,
+                'name' => $c->name,
+                'lecturerName' => $c->lecturer?->name,
+                'quota' => $c->quota,
+                'filled' => $c->filled,
+            ])->all(),
+        ]);
+    }
+
+    /** Dari subkueri daftar (total_credits), dari relasi yang sudah dimuat (detail), atau satu kueri. */
+    private function totalCredits(Krs $k): int
+    {
+        if (isset($k->total_credits)) {
+            return (int) $k->total_credits;
+        }
+        if ($k->relationLoaded('classes')) {
+            return KrsRules::totalCredits($k->classes);
+        }
+
+        return (int) $k->classes()->join('courses', 'courses.id', '=', 'class_offerings.course_id')->sum('courses.credits');
+    }
+
+    private function decisionInfo(?string $byName, $at, ?string $note): array
+    {
+        return [
+            'decidedByName' => $byName,
+            'decidedAt' => $at?->toIso8601String(),
+            'note' => $note,
+        ];
+    }
+
+    /** 'pa' atau 'kaprodi' bila $viewer bisa memutuskan KRS ini sekarang, selain itu null. */
+    private function myStage(Krs $k, User $viewer, ?array $ctx): ?string
+    {
+        if ($viewer->role !== Role::Dosen) {
+            return null;
+        }
+        [$advisees, $headed] = $ctx ?? $this->dosenScope($viewer);
+
+        if ($k->status === Krs::DIAJUKAN && in_array($k->student_id, $advisees, true)) {
+            return 'pa';
+        }
+        if ($k->status === Krs::DISETUJUI_PA && in_array($k->student?->study_program_id, $headed, true)) {
+            return 'kaprodi';
+        }
+
+        return null;
+    }
+}

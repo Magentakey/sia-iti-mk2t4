@@ -249,11 +249,17 @@ class ProgramScopeTest extends TestCase
     {
         $this->kelas($this->matkul('IF101', $this->ti), $this->ti);
         $this->kelas($this->matkul('SI101', $this->si), $this->si, 'B');
-        $this->masuk('mahasiswa01');
+        $this->masuk('stafakademik');
 
         $this->getJson('/api/v1/class-offerings')->assertOk()->assertJsonCount(2, 'data');
         $this->getJson("/api/v1/class-offerings?studyProgramId={$this->si->id}")->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.studyProgramId', $this->si->id);
         $this->getJson('/api/v1/class-offerings?studyProgramId=bukan-ulid')->assertStatus(422);
+
+        // Mahasiswa (TI) hanya melihat kelas prodinya; menyaring prodi lain tidak membuka apa pun.
+        $this->masuk('mahasiswa01');
+        $this->getJson('/api/v1/class-offerings')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.studyProgramId', $this->ti->id);
+        $this->getJson("/api/v1/class-offerings?studyProgramId={$this->si->id}")->assertOk()->assertJsonCount(0, 'data');
     }
 }

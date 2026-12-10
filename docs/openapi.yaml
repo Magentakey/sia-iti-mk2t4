@@ -647,11 +647,179 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
-          description: Periode sudah selesai, kelas terkunci (error.type period_closed)
+          description: Periode sudah selesai, kelas terkunci (`period_closed`), atau periode atau mata kuliah diubah padahal kelas sudah dipilih di KRS (`class_in_use`)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /krs/mine:
+    get:
+      tags: [Akademik]
+      operationId: getMyKrs
+      summary: KRS saya pada periode aktif (Mahasiswa)
+      description: >
+        Selalu milik akun yang login (parameter lain tidak dipakai). `krsOpen` benar bila periode aktif dan waktu
+        sekarang di antara `krsOpenAt` dan `krsCloseAt`. `creditLimit` dihitung server (sementara 19 SKS tetap, tidak
+        pernah lebih dari 24). `krs` kosong bila belum ada.
+      parameters:
+        - name: periodId
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200': { $ref: '#/components/responses/KrsMine' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /krs/mine/classes:
+    put:
+      tags: [Akademik]
+      operationId: saveMyKrsClasses
+      summary: Simpan pilihan kelas sebagai draf, mengganti seluruhnya (Mahasiswa)
+      description: >
+        Boleh pada status draf atau ditolak (ditolak kembali menjadi draf). Kursi belum ditahan. Server memeriksa
+        periode aktif dan jendela KRS, kelas milik prodi mahasiswa pada periode aktif, satu kelas per mata kuliah,
+        maksimal 15 kelas, dan batas SKS. Kesalahan per kelas dikunci pada `classIds.N` (indeks pada larik kiriman).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [classIds]
+              properties:
+                classIds:
+                  type: array
+                  maxItems: 15
+                  items: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200': { $ref: '#/components/responses/KrsOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: KRS tertutup (`krs_closed`), tidak ada periode aktif (`no_active_period`), atau status tidak mengizinkan (`invalid_status`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /krs/mine/submit:
+    post:
+      tags: [Akademik]
+      operationId: submitMyKrs
+      summary: Ajukan KRS ke Dosen PA (Mahasiswa)
+      description: >
+        Memeriksa ulang semua aturan, lalu menahan kursi kelas secara atomik (satu kelas penuh menggagalkan seluruh
+        pengajuan tanpa kursi setengah). Keputusan lama dihapus. Butuh Dosen PA aktif.
+      responses:
+        '200': { $ref: '#/components/responses/KrsOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "`krs_closed`, `no_active_period`, `no_advisor`, `invalid_status`, atau `quota_full` (error.details.classIds memuat id kelas penuh)"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /krs/mine/withdraw:
+    post:
+      tags: [Akademik]
+      operationId: withdrawMyKrs
+      summary: Tarik pengajuan, kembali ke draf dan kursi dilepas (Mahasiswa)
+      description: Hanya saat status diajukan. Setelah Dosen PA menyetujui tidak bisa ditarik (pembatalan menyusul).
+      responses:
+        '200': { $ref: '#/components/responses/KrsOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Status bukan diajukan (`invalid_status`) atau jendela KRS tertutup
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /krs:
+    get:
+      tags: [Akademik]
+      operationId: listKrs
+      summary: Daftar KRS yang sudah diajukan (Dosen, Staf Akademik, Staf Prodi, Admin)
+      description: >
+        Draf tidak pernah tampil. Cakupan ditentukan server: Admin dan Staf Akademik semua; Staf Prodi prodinya
+        (tanpa prodi, kosong); Dosen mahasiswa bimbingannya dan prodi yang ia pimpin. `needsAction=1` hanya
+        menyisakan yang menunggu keputusan akun ini (`myStage`).
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [diajukan, disetujui_pa, disetujui, ditolak] }
+        - name: periodId
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+        - name: studyProgramId
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+        - name: needsAction
+          in: query
+          schema: { type: boolean }
+        - name: q
+          in: query
+          description: Nama atau NRP mahasiswa
+          schema: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/KrsList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /krs/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Akademik]
+      operationId: getKrs
+      summary: Detail KRS beserta kelasnya
+      description: Di luar cakupan akun, atau KRS masih draf, dijawab 404 (sama seperti tidak ada).
+      responses:
+        '200': { $ref: '#/components/responses/KrsOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /krs/{id}/decision:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Akademik]
+      operationId: decideKrs
+      summary: Putuskan KRS pada tahap milik akun ini (Dosen)
+      description: >
+        Tahap ditentukan relasi, bukan klien: Dosen PA mahasiswa memutuskan KRS berstatus diajukan; Kaprodi prodi
+        mahasiswa memutuskan yang berstatus disetujui_pa. Akun lain 404. Menolak wajib beralasan (`note`) dan
+        melepas kursi; menolak di tahap mana pun menjadikan status ditolak. Dicatat di audit
+        (`krs.pa_decision`, `krs.head_decision`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [setuju, tolak] }
+                note: { type: string, maxLength: 500, description: Wajib bila tolak }
+      responses:
+        '200': { $ref: '#/components/responses/KrsOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Status tidak sesuai tahap (`invalid_status`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
   /lecturers:
@@ -1109,6 +1277,7 @@ components:
             - { $ref: '#/components/schemas/Ulid' }
         courseCode: { type: string, example: IF101, description: Hanya baca }
         courseName: { type: string, example: Algoritma dan Pemrograman, description: Hanya baca }
+        courseCredits: { type: integer, example: 3, description: SKS mata kuliah, hanya baca }
         periodLabel: { type: string, example: 2026/2027 ganjil, description: Hanya baca }
         lecturerName: { type: string, example: Dosen Contoh 1, description: Hanya baca }
         studyProgramId: { $ref: '#/components/schemas/Ulid' }
@@ -1116,6 +1285,72 @@ components:
         name: { type: string, example: A }
         quota: { type: integer, example: 40 }
         filled: { type: integer, example: 12 }
+
+    KrsDecision:
+      type: object
+      properties:
+        decidedByName: { type: string, nullable: true }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        note: { type: string, nullable: true }
+
+    KrsClass:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        courseCode: { type: string }
+        courseName: { type: string }
+        credits: { type: integer }
+        name: { type: string }
+        lecturerName: { type: string, nullable: true }
+        quota: { type: integer }
+        filled: { type: integer }
+
+    Krs:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        studentId: { $ref: '#/components/schemas/Ulid' }
+        studentName: { type: string }
+        studentIdentity: { type: string, nullable: true }
+        studyProgramId: { $ref: '#/components/schemas/Ulid' }
+        periodId: { $ref: '#/components/schemas/Ulid' }
+        periodLabel: { type: string, example: 2026/2027 ganjil }
+        status: { type: string, enum: [draf, diajukan, disetujui_pa, disetujui, ditolak] }
+        classCount: { type: integer }
+        totalCredits: { type: integer }
+        submittedAt: { type: string, format: date-time, nullable: true }
+        pa: { $ref: '#/components/schemas/KrsDecision' }
+        head: { $ref: '#/components/schemas/KrsDecision' }
+        myStage:
+          type: string
+          nullable: true
+          enum: [pa, kaprodi]
+          description: Tahap yang sedang menunggu keputusan akun ini, bila ada
+        advisorName: { type: string, nullable: true, description: Hanya pada detail }
+        classes:
+          type: array
+          description: Hanya pada detail
+          items: { $ref: '#/components/schemas/KrsClass' }
+
+    KrsMine:
+      type: object
+      properties:
+        period:
+          type: object
+          nullable: true
+          properties:
+            id: { $ref: '#/components/schemas/Ulid' }
+            label: { type: string }
+            status: { type: string }
+            krsOpenAt: { type: string, format: date-time, nullable: true }
+            krsCloseAt: { type: string, format: date-time, nullable: true }
+        krsOpen: { type: boolean }
+        creditLimit: { type: integer, example: 19 }
+        hasAdvisor: { type: boolean }
+        krs:
+          nullable: true
+          allOf:
+            - { $ref: '#/components/schemas/Krs' }
 
     ClassOfferingInput:
       type: object
@@ -1471,6 +1706,39 @@ components:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/Curriculum' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
+    KrsOne:
+      description: Satu KRS
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Krs' }
+    KrsMine:
+      description: KRS saya beserta periode, jendela, dan batas SKS
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/KrsMine' }
+    KrsList:
+      description: Daftar KRS
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Krs' }
                   meta: { $ref: '#/components/schemas/Pagination' }
     ClassOne:
       description: Satu kelas

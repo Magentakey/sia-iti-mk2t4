@@ -23,6 +23,7 @@ const master = {
 };
 
 const advisors = { label: 'Dosen PA', to: '/akademik/dosen-pa', icon: UserCheck };
+const krsReview = (label) => ({ label, to: '/akademik/persetujuan-krs', icon: ListChecks });
 const curricula = { label: 'Kurikulum', to: '/akademik/kurikulum', icon: Books };
 
 // Item bergrup. `soon: true` = halaman belum dibangun (tampil "Segera hadir").
@@ -30,13 +31,14 @@ export const NAV = {
   mahasiswa: [
     { items: [home] },
     { title: 'Akademik', items: [
-      { label: 'KRS', to: '/krs', icon: ClipboardText, soon: true },
+      { label: 'KRS', to: '/krs', icon: ClipboardText },
       { label: 'Jadwal', to: '/jadwal', icon: CalendarBlank, soon: true },
       { label: 'Nilai dan KHS', to: '/nilai', icon: ListChecks, soon: true },
     ] },
   ],
   dosen: [
     { items: [home] },
+    { title: 'Akademik', items: [krsReview('Persetujuan KRS')] },
     { title: 'Mengajar', items: [
       { label: 'Kelas saya', to: '/kelas-saya', icon: ChalkboardTeacher, soon: true },
       { label: 'Presensi', to: '/presensi', icon: ClipboardText, soon: true },
@@ -46,17 +48,17 @@ export const NAV = {
   staf_akademik: [
     { items: [home] },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
-    { title: 'Akademik', items: [curricula, advisors] },
+    { title: 'Akademik', items: [curricula, advisors, krsReview('KRS mahasiswa')] },
   ],
   staf_prodi: [
     { items: [home] },
     { title: 'Master data', items: [master.courses, master.rooms, master.classes] },
-    { title: 'Akademik', items: [curricula, advisors] },
+    { title: 'Akademik', items: [curricula, advisors, krsReview('KRS mahasiswa')] },
   ],
   admin: [
     { items: [home] },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
-    { title: 'Akademik', items: [curricula, advisors] },
+    { title: 'Akademik', items: [curricula, advisors, krsReview('KRS mahasiswa')] },
     { title: 'Administrasi', items: [{ label: 'Akun pengguna', to: '/master/akun', icon: UsersThree }] },
   ],
   pimpinan: [
