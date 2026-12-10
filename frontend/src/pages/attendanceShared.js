@@ -6,6 +6,7 @@ export const ATT_STATUS = [
 ];
 
 export const MEETING_STATE = {
+  dijadwalkan: ['Dijadwalkan', 'info'],
   terbuka: ['Terbuka', 'success'],
   ditutup: ['Ditutup', 'warning'],
   terkunci: ['Terkunci', 'neutral'],

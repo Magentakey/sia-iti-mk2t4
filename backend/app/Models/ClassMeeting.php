@@ -18,7 +18,7 @@ class ClassMeeting extends Model
 
     protected function casts(): array
     {
-        return ['meeting_date' => 'date:Y-m-d', 'closed_at' => 'datetime'];
+        return ['meeting_date' => 'date:Y-m-d', 'closed_at' => 'datetime', 'is_extra' => 'boolean'];
     }
 
     public function classOffering(): BelongsTo
@@ -58,11 +58,14 @@ class ClassMeeting extends Model
         return self::now()->greaterThanOrEqualTo($this->endsAt());
     }
 
-    /** terbuka (dosen mengisi), ditutup (belum lewat jam, masih bisa dibuka lagi), terkunci (jam lewat). */
+    /** dijadwalkan (belum mulai), terbuka (dosen mengisi), ditutup (belum lewat jam, masih bisa dibuka lagi), terkunci (jam lewat). */
     public function state(): string
     {
         if ($this->isLocked()) {
             return 'terkunci';
+        }
+        if ($this->closed_at === null && self::now()->lessThan($this->startsAt())) {
+            return 'dijadwalkan';
         }
 
         return $this->closed_at !== null ? 'ditutup' : 'terbuka';

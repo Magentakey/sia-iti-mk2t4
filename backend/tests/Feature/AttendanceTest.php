@@ -200,11 +200,11 @@ class AttendanceTest extends TestCase
         $this->assertSame(1, AuditLog::where('action', 'attendance.meeting.open')->count());
     }
 
-    public function test_tanggal_dari_server_bukan_dari_klien(): void
+    public function test_pertemuan_dari_slot_memakai_jam_slot_bukan_kiriman_klien(): void
     {
         $this->jam('2026-12-14 09:00');
         $this->masuk($this->dosen);
-        $this->postJson("/api/v1/class-offerings/{$this->kelas->id}/meetings", ['slotId' => $this->senin->id, 'date' => '2026-12-01', 'startTime' => '01:00'])->assertStatus(201)
+        $this->postJson("/api/v1/class-offerings/{$this->kelas->id}/meetings", ['slotId' => $this->senin->id, 'startTime' => '01:00', 'endTime' => '23:00'])->assertStatus(201)
             ->assertJsonPath('data.date', '2026-12-14')->assertJsonPath('data.startTime', '08:00');
     }
 
@@ -490,6 +490,222 @@ class AttendanceTest extends TestCase
         $this->period->update(['status' => 'selesai']);
         $this->masuk($this->m1);
         $this->getJson('/api/v1/attendance/mine')->assertOk()->assertJsonPath('data.period', null)->assertJsonCount(0, 'data.classes');
+    }
+
+    // ---- Pertemuan pengganti, urutan, ubah dan batalkan ----
+
+    private function pengganti(string $tanggal, string $mulai = '08:00', string $selesai = '10:00', ?ClassOffering $k = null)
+    {
+        return $this->postJson('/api/v1/class-offerings/'.($k ?? $this->kelas)->id.'/meetings', ['date' => $tanggal, 'startTime' => $mulai, 'endTime' => $selesai, 'topic' => 'Kelas pengganti']);
+    }
+
+    public function test_pertemuan_pengganti_di_tanggal_dan_jam_pilihan_dosen(): void
+    {
+        $this->jam('2026-12-10 09:00');
+        $this->masuk($this->dosen);
+
+        $res = $this->pengganti('2026-12-17', '19:00', '21:00')->assertStatus(201);
+        $res->assertJsonPath('data.number', 1)->assertJsonPath('data.date', '2026-12-17')->assertJsonPath('data.startTime', '19:00')
+            ->assertJsonPath('data.extra', true)->assertJsonPath('data.state', 'dijadwalkan')->assertJsonPath('data.canEdit', false)->assertJsonPath('data.canReschedule', true);
+        $id = $res->json('data.id');
+        // Belum mulai: presensi belum bisa diisi atau ditutup.
+        $this->simpan($id, [$this->entri($this->m1, 'hadir')])->assertStatus(409)->assertJsonPath('error.type', 'meeting_not_started');
+        $this->postJson("/api/v1/class-meetings/{$id}/close")->assertStatus(409)->assertJsonPath('error.type', 'meeting_not_started');
+        // Saat jamnya tiba, bisa diisi seperti pertemuan biasa.
+        $this->jam('2026-12-17 19:05');
+        $this->simpan($id, [$this->entri($this->m1, 'hadir')])->assertOk()->assertJsonPath('data.state', 'terbuka');
+        $this->jam('2026-12-17 21:00');
+        $this->simpan($id, [$this->entri($this->m2, 'hadir')])->assertStatus(409)->assertJsonPath('error.type', 'meeting_locked');
+        $this->assertTrue(AuditLog::where('action', 'attendance.meeting.open')->sole()->new_values['extra']);
+    }
+
+    public function test_pertemuan_pengganti_hari_ini_dan_validasi_bentuk(): void
+    {
+        $this->jam('2026-12-10 09:00');
+        $this->masuk($this->dosen);
+        $url = "/api/v1/class-offerings/{$this->kelas->id}/meetings";
+
+        $this->postJson($url, [])->assertStatus(422);
+        $this->postJson($url, ['slotId' => $this->senin->id, 'date' => '2026-12-17', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(422);   // dua cara sekaligus
+        $this->postJson($url, ['date' => '2026-12-17', 'startTime' => '08:00'])->assertStatus(422);
+        $this->postJson($url, ['date' => '17/12/2026', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(422);
+        $this->postJson($url, ['date' => '2026-12-17', 'startTime' => '8am', 'endTime' => '10:00'])->assertStatus(422);
+        $this->pengganti('2026-12-17', '10:00', '08:00')->assertStatus(422)->assertJsonValidationErrors(['endTime'], 'error.details');
+        $this->pengganti('2026-12-17', '10:00', '10:00')->assertStatus(422);
+        $this->pengganti('2026-12-09')->assertStatus(422)->assertJsonValidationErrors(['date'], 'error.details');           // lampau
+        $this->pengganti('2026-12-10', '07:00', '08:30')->assertStatus(422);                                                // sudah berakhir hari ini
+        $this->assertSame(0, ClassMeeting::count());
+        $this->pengganti('2026-12-10', '08:00', '12:00')->assertStatus(201)->assertJsonPath('data.state', 'terbuka');       // sedang berjalan
+        $this->pengganti('2026-12-10', '08:00', '12:00')->assertStatus(409)->assertJsonPath('error.type', 'meeting_exists');
+    }
+
+    public function test_nomor_pertemuan_mengikuti_urutan_waktu(): void
+    {
+        $this->jam('2026-12-10 09:00');
+        $this->masuk($this->dosen);
+        $a = $this->pengganti('2026-12-15')->assertStatus(201)->json('data.id');             // ke-1
+        $this->pengganti('2026-12-14')->assertStatus(422)->assertJsonValidationErrors(['startTime'], 'error.details');   // ke-2 tidak boleh lebih awal dari ke-1
+        $this->pengganti('2026-12-15', '09:00', '11:00')->assertStatus(422);                  // beririsan dengan ke-1
+        $b = $this->pengganti('2026-12-15', '10:00', '12:00')->assertStatus(201)->json('data.id');    // tepat sesudah ke-1: boleh
+        $c = $this->pengganti('2026-12-17')->assertStatus(201)->json('data.id');
+
+        // Sebaliknya: pertemuan yang lebih awal tidak boleh digeser melewati yang sesudahnya, dan yang sesudahnya tidak boleh mendahului yang lebih awal.
+        $patch = fn ($id, $tgl, $m = '08:00', $s = '10:00') => $this->patchJson("/api/v1/class-meetings/{$id}", ['date' => $tgl, 'startTime' => $m, 'endTime' => $s]);
+        $patch($a, '2026-12-16')->assertStatus(422);                    // ke-1 melewati ke-2 (15 Des 10:00)
+        $patch($b, '2026-12-14')->assertStatus(422);                    // ke-2 mendahului ke-1
+        $patch($c, '2026-12-15', '09:00', '10:00')->assertStatus(422);  // ke-3 mendahului ke-2
+        $patch($a, '2026-12-15', '07:00', '09:00')->assertOk();         // masih sebelum ke-2
+        $patch($c, '2026-12-20')->assertOk();
+        $this->assertSame(['2026-12-15', '2026-12-15', '2026-12-20'], ClassMeeting::orderBy('number')->get()->map(fn ($m) => $m->meeting_date->format('Y-m-d'))->all());
+        $this->assertSame(2, AuditLog::where('action', 'attendance.meeting.reschedule')->count());
+    }
+
+    public function test_slot_biasa_tidak_boleh_mendahului_pertemuan_pengganti_yang_sudah_ada(): void
+    {
+        $this->jam('2026-12-10 09:00');
+        $this->masuk($this->dosen);
+        $this->pengganti('2026-12-16')->assertStatus(201);        // ke-1 pada Rabu 16 Des
+        $this->jam('2026-12-14 08:30');                           // Senin: slot biasa akan menjadi ke-2 tetapi lebih awal dari ke-1
+        $this->buka()->assertStatus(422)->assertJsonValidationErrors(['slotId'], 'error.details');
+        $this->assertSame(1, ClassMeeting::count());
+    }
+
+    public function test_pengganti_tidak_boleh_menabrak_waktu_dosen(): void
+    {
+        $lain = $this->buatKelas();
+        $this->pertemuan('2026-12-17', 1140, 1260, $lain);                  // kelas lain dosen yang sama, 19:00-21:00
+        $this->jam('2026-12-10 09:00');
+        $this->masuk($this->dosen);
+        $this->pengganti('2026-12-17', '20:00', '22:00')->assertStatus(422)->assertJsonValidationErrors(['startTime'], 'error.details');
+        $this->pengganti('2026-12-17', '21:00', '22:00')->assertStatus(201);
+        // Jadwal tetap kelas lain milik dosen yang sama (Senin 08:00-10:00 pada periode yang sama).
+        $room = Room::create(['code' => 'T-903', 'name' => 'Teori 903', 'capacity' => 60]);
+        $this->slot($lain, 1, 480, 600, $room);
+        $this->pengganti('2026-12-21', '09:00', '11:00')->assertStatus(422);
+    }
+
+    public function test_ubah_jadwal_hanya_sebelum_mulai_dan_hanya_pengampu(): void
+    {
+        $this->jam('2026-12-10 09:00');
+        $this->masuk($this->dosen);
+        $id = $this->pengganti('2026-12-17')->json('data.id');
+        $berjalan = $this->pengganti('2026-12-10', '08:00', '12:00')->assertStatus(422);        // tidak boleh mendahului ke-1? ke-1 17 Des, ini lebih awal
+        $lain = User::factory()->create(['role' => Role::Dosen, 'username' => 'dosen-lain', 'study_program_id' => $this->ti->id]);
+        $this->masuk($lain);
+        $this->patchJson("/api/v1/class-meetings/{$id}", ['date' => '2026-12-18', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(404);
+        $this->deleteJson("/api/v1/class-meetings/{$id}")->assertStatus(404);
+        foreach (['stafakademik', 'stafprodi', 'admin', 'mahasiswa01'] as $u) {
+            $this->masuk($u);
+            $this->patchJson("/api/v1/class-meetings/{$id}", ['date' => '2026-12-18', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(403);
+            $this->deleteJson("/api/v1/class-meetings/{$id}")->assertStatus(403);
+        }
+        $this->assertSame('2026-12-17', ClassMeeting::find($id)->meeting_date->format('Y-m-d'));
+
+        // Sudah dimulai: tidak bisa dibatalkan.
+        $this->masuk($this->dosen);
+        $this->jam('2026-12-17 08:30');
+        $this->deleteJson("/api/v1/class-meetings/{$id}")->assertStatus(409)->assertJsonPath('error.type', 'meeting_started');
+    }
+
+    public function test_kelas_terlewat_dipindah_ke_hari_lain_dan_status_kembali_semula(): void
+    {
+        // Selasa 15 Des 08:00-10:00 tidak berlangsung (dosen sakit), baru dikabari Rabu; dipindah ke Sabtu 19 Des.
+        $this->jam('2026-12-15 08:30');
+        $this->masuk($this->dosen);
+        $id = $this->pengganti('2026-12-15', '08:00', '10:00')->assertStatus(201)->json('data.id');
+        $this->postJson("/api/v1/class-meetings/{$id}/close")->assertOk();                  // ditutup, belum dicatat menjadi alpa
+        $this->assertGreaterThan(0, Attendance::where('meeting_id', $id)->count());
+        $this->jam('2026-12-16 09:00');
+        $this->getJson("/api/v1/class-meetings/{$id}")->assertJsonPath('data.state', 'terkunci');
+        $this->getJson("/api/v1/class-offerings/{$this->kelas->id}/attendance")->assertJsonPath('data.finishedMeetings', 1);
+
+        $this->patchJson("/api/v1/class-meetings/{$id}", ['date' => '2026-12-19', 'startTime' => '08:00', 'endTime' => '10:00'])
+            ->assertOk()->assertJsonPath('data.date', '2026-12-19')->assertJsonPath('data.state', 'dijadwalkan')->assertJsonPath('data.number', 1);
+        $this->assertSame(0, Attendance::where('meeting_id', $id)->count());
+        $this->assertNull(ClassMeeting::find($id)->closed_at);
+        $this->getJson("/api/v1/class-offerings/{$this->kelas->id}/attendance")->assertJsonPath('data.finishedMeetings', 0);
+        $log = AuditLog::where('action', 'attendance.meeting.reschedule')->sole();
+        $this->assertSame('2026-12-15', $log->old_values['date']);
+
+        // Pada hari barunya dikerjakan seperti pertemuan biasa.
+        $this->jam('2026-12-19 08:10');
+        $this->simpan($id, [$this->entri($this->m1, 'hadir')])->assertOk()->assertJsonPath('data.state', 'terbuka');
+    }
+
+    public function test_pertemuan_yang_sudah_ada_presensinya_boleh_dipindah_dengan_alasan_dan_tercatat_di_audit(): void
+    {
+        $this->jam('2026-12-15 08:30');
+        $this->masuk($this->dosen);
+        $id = $this->pengganti('2026-12-15', '08:00', '10:00')->json('data.id');
+        $this->simpan($id, [$this->entri($this->m1, 'hadir'), $this->entri($this->m2, 'sakit')])->assertOk();
+        $body = ['date' => '2026-12-19', 'startTime' => '08:00', 'endTime' => '10:00'];
+        $this->jam('2026-12-16 09:00');
+        // Tanpa alasan atau alasan terlalu pendek: ditolak, tidak ada yang terhapus.
+        $this->patchJson("/api/v1/class-meetings/{$id}", $body)->assertStatus(422)->assertJsonValidationErrors(['reason'], 'error.details');
+        $this->patchJson("/api/v1/class-meetings/{$id}", $body + ['reason' => 'ab'])->assertStatus(422);
+        $this->assertSame(2, Attendance::where('meeting_id', $id)->count());
+
+        $this->patchJson("/api/v1/class-meetings/{$id}", $body + ['reason' => 'Dosen sakit, kelas tidak jadi berlangsung'])->assertOk()->assertJsonPath('data.state', 'dijadwalkan');
+        $this->assertSame(0, Attendance::where('meeting_id', $id)->count());
+        $log = AuditLog::where('action', 'attendance.meeting.reschedule')->sole();
+        $this->assertSame(1, $log->old_values['removedAttendance']['hadir']);
+        $this->assertSame(1, $log->old_values['removedAttendance']['sakit']);
+        $this->assertSame('Dosen sakit, kelas tidak jadi berlangsung', $log->old_values['reason']);
+    }
+
+    public function test_pertemuan_terlewat_hanya_alpa_dipindah_tanpa_alasan(): void
+    {
+        $this->jam('2026-12-15 08:30');
+        $this->masuk($this->dosen);
+        $id = $this->pengganti('2026-12-15', '08:00', '10:00')->json('data.id');
+        $this->postJson("/api/v1/class-meetings/{$id}/close")->assertOk();
+        $this->jam('2026-12-16 09:00');
+        $this->patchJson("/api/v1/class-meetings/{$id}", ['date' => '2026-12-19', 'startTime' => '08:00', 'endTime' => '10:00'])->assertOk();
+        // Yang pernah dikoreksi dihitung sebagai presensi tercatat: alasan wajib.
+        $this->jam('2026-12-19 08:30');
+        $this->postJson("/api/v1/class-meetings/{$id}/close")->assertOk();
+        $this->jam('2026-12-19 10:30');
+        Attendance::where('meeting_id', $id)->where('student_id', $this->m1->id)->update(['correction_reason' => 'Salah catat', 'corrected_by' => $this->dosen->id]);
+        $this->patchJson("/api/v1/class-meetings/{$id}", ['date' => '2026-12-26', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(422)->assertJsonValidationErrors(['reason'], 'error.details');
+    }
+
+    public function test_pindah_pertemuan_terlewat_tetap_menjaga_urutan(): void
+    {
+        $this->jam('2026-12-15 08:30');
+        $this->masuk($this->dosen);
+        $a = $this->pengganti('2026-12-15', '08:00', '10:00')->json('data.id');
+        $this->pengganti('2026-12-18', '08:00', '10:00')->assertStatus(201);       // ke-2 Jumat
+        $this->jam('2026-12-16 09:00');
+        // Memindahkan ke-1 ke Sabtu melewati ke-2 (Jumat): ditolak. Hari Kamis masih sebelum ke-2: boleh.
+        $this->patchJson("/api/v1/class-meetings/{$a}", ['date' => '2026-12-19', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(422);
+        $this->patchJson("/api/v1/class-meetings/{$a}", ['date' => '2026-12-17', 'startTime' => '08:00', 'endTime' => '10:00'])->assertOk();
+        // Tanggal baru yang sudah lewat tetap ditolak.
+        $this->patchJson("/api/v1/class-meetings/{$a}", ['date' => '2026-12-15', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(422);
+    }
+
+    public function test_batalkan_pertemuan_menurunkan_nomor_sesudahnya(): void
+    {
+        $this->jam('2026-12-10 09:00');
+        $this->masuk($this->dosen);
+        $a = $this->pengganti('2026-12-15')->json('data.id');
+        $this->pengganti('2026-12-16');
+        $this->pengganti('2026-12-17');
+
+        $this->deleteJson("/api/v1/class-meetings/{$a}")->assertOk();
+        $this->assertSame([1, 2], ClassMeeting::orderBy('number')->pluck('number')->all());
+        $this->assertSame(['2026-12-16', '2026-12-17'], ClassMeeting::orderBy('number')->get()->map(fn ($m) => $m->meeting_date->format('Y-m-d'))->all());
+        $this->assertSame(1, AuditLog::where('action', 'attendance.meeting.cancel')->count());
+        $this->getJson("/api/v1/class-meetings/{$a}")->assertStatus(404);
+    }
+
+    public function test_pertemuan_dijadwalkan_tidak_dihitung_di_rekap(): void
+    {
+        $this->jam('2026-12-10 09:00');
+        $this->masuk($this->dosen);
+        $this->pengganti('2026-12-17');
+        $baris = $this->getJson("/api/v1/class-offerings/{$this->kelas->id}/attendance")->assertOk()->assertJsonPath('data.finishedMeetings', 0)->json('data.students.0');
+        $this->assertNull($baris['percent']);
+        $this->getJson("/api/v1/class-offerings/{$this->kelas->id}/meetings")->assertJsonPath('data.meetings.0.state', 'dijadwalkan')->assertJsonPath('data.meetings.0.extra', true);
     }
 
     // ---- Cakupan baca ----

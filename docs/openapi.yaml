@@ -1134,8 +1134,9 @@ paths:
       summary: Pertemuan dan slot jadwal satu kelas
       description: >
         Dosen hanya kelas yang ia ampu (lainnya 404); Staf Prodi hanya prodinya (lainnya 404); Staf Akademik dan Admin
-        semua. `slots[].openNow` benar bila hari dan jam server berada di dalam slot. `state`: terbuka, ditutup,
-        terkunci (jam selesai sudah lewat menurut jam server).
+        semua. `slots[].openNow` benar bila hari dan jam server berada di dalam slot. `state`: dijadwalkan (belum
+        mulai), terbuka, ditutup, terkunci (jam selesai sudah lewat menurut jam server). `extra` benar untuk pertemuan
+        pengganti atau tambahan.
       responses:
         '200': { $ref: '#/components/responses/ClassMeetings' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -1144,21 +1145,28 @@ paths:
     post:
       tags: [Presensi]
       operationId: openClassMeeting
-      summary: Buka pertemuan dari slot jadwal (Dosen pengampu)
+      summary: Buka pertemuan dari slot jadwal atau jadwalkan kelas pengganti (Dosen pengampu)
       description: >
-        Tanggal dan jam tidak dikirim klien: tanggal hari ini dan jam slot diambil dari jam server pada zona kampus
-        (`ACADEMIC_TIMEZONE`, bawaan Asia/Jakarta). Hanya pada hari slot dan selama jam slot (422 `slotId`). Satu
-        pertemuan per slot per hari (409 `meeting_exists`), nomor berurutan maks 16 (422), periode selesai 409
-        `period_closed`. Audit `attendance.meeting.open`.
+        Pilih salah satu cara (keduanya atau tidak satu pun: 422). (1) `slotId`: tanggal hari ini dan jam slot diambil
+        dari jam server pada zona kampus (`ACADEMIC_TIMEZONE`, bawaan Asia/Jakarta); hanya pada hari slot dan selama
+        jam slot (422 `slotId`). (2) `date`, `startTime`, `endTime` (H:i): kelas pengganti atau tambahan pada tanggal
+        dan jam pilihan dosen, hari ini atau nanti; tanggal atau jam yang sudah lewat ditolak (422), `endTime` harus
+        setelah `startTime`. Nomor pertemuan = urutan berikutnya (maks 16) dan harus mengikuti urutan waktu: mulai
+        tidak boleh lebih awal dari selesai pertemuan sebelumnya, selesai tidak boleh melewati mulai pertemuan
+        sesudahnya (422). Dosen tidak boleh bentrok dengan pertemuan atau kelas terjadwal lain miliknya (422). Satu
+        pertemuan per tanggal dan jam mulai (409 `meeting_exists`), periode selesai 409 `period_closed`. Audit
+        `attendance.meeting.open`.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [slotId]
               properties:
                 slotId: { $ref: '#/components/schemas/Ulid' }
+                date: { type: string, format: date }
+                startTime: { type: string, example: '19:00' }
+                endTime: { type: string, example: '21:00' }
                 topic: { type: string, maxLength: 200, nullable: true }
       responses:
         '201': { $ref: '#/components/responses/ClassMeeting' }
@@ -1202,6 +1210,55 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Presensi]
+      operationId: rescheduleClassMeeting
+      summary: Pindahkan tanggal dan jam pertemuan (Dosen pengampu)
+      description: >
+        Untuk pertemuan yang belum mulai, atau pertemuan yang sudah mulai atau terlewat (mis. dosen sakit, kelas
+        Selasa dipindah ke Sabtu) dan seluruh catatan presensinya dihapus, status kembali menjadi
+        `dijadwalkan`. Bila ada catatan hadir, izin, sakit, atau koreksi, `reason` (5-500) wajib (422) dan ringkasan
+        yang terhapus (jumlah per status) disimpan di audit log. Tanggal dan jam baru harus belum lewat; aturan urutan nomor dan bentrok dosen
+        sama dengan pembukaan pertemuan (422). Audit `attendance.meeting.reschedule`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [date, startTime, endTime]
+              properties:
+                date: { type: string, format: date }
+                startTime: { type: string, example: '19:00' }
+                endTime: { type: string, example: '21:00' }
+                topic: { type: string, maxLength: 200, nullable: true }
+                reason: { type: string, minLength: 5, maxLength: 500, nullable: true }
+      responses:
+        '200': { $ref: '#/components/responses/ClassMeeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Bentrok tanggal dan jam (`meeting_exists`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Presensi]
+      operationId: cancelClassMeeting
+      summary: Batalkan pertemuan yang belum mulai (Dosen pengampu)
+      description: Hanya sebelum jam mulai (409 `meeting_started`). Nomor pertemuan sesudahnya turun satu. Audit `attendance.meeting.cancel`.
+      responses:
+        '200': { description: Dibatalkan }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Pertemuan sudah dimulai (`meeting_started`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
 
   /class-meetings/{id}/attendance:
     parameters:
