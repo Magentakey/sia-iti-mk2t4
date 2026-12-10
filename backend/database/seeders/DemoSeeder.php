@@ -23,6 +23,8 @@ use App\Models\Room;
 use App\Models\StudyProgram;
 use App\Models\User;
 use App\Support\GradeScale;
+use App\Support\HolidaySync;
+use App\Support\Totp;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -85,6 +87,15 @@ class DemoSeeder extends Seeder
         $this->krs($periods['aktif'], $people);
         $this->billing($ti, $si, $periods['aktif'], $people);
         $this->events();
+        $this->twoFactor();
+    }
+
+    /** Akun demo berverifikasi dua langkah dengan rahasia tetap (lihat `php artisan 2fa:code`). Akun tanpa itu: stafprodi.si, untuk menguji pemasangan. */
+    private function twoFactor(): void
+    {
+        foreach (User::where('email', 'like', '%@contoh.ac.id')->where('username', '!=', 'stafprodi.si')->whereNull('two_factor_confirmed_at')->get() as $u) {
+            $u->forceFill(['two_factor_secret' => Totp::demoSecret($u->username), 'two_factor_confirmed_at' => now()])->save();
+        }
     }
 
     // ---- Orang ----
@@ -185,6 +196,8 @@ class DemoSeeder extends Seeder
         $mk = fn (string $year, string $sem, string $status, array $extra = []) => AcademicPeriod::updateOrCreate(['academic_year' => $year, 'semester' => $sem], ['status' => $status] + $extra);
 
         return [
+            'q1' => $mk('2023/2024', 'ganjil', 'selesai', ['class_start_at' => '2023-09-04', 'class_end_at' => '2023-12-22']),
+            'q2' => $mk('2023/2024', 'genap', 'selesai', ['class_start_at' => '2024-02-05', 'class_end_at' => '2024-06-07']),
             'p1' => $mk('2024/2025', 'ganjil', 'selesai', ['class_start_at' => '2024-09-02', 'class_end_at' => '2024-12-20']),
             'p2' => $mk('2024/2025', 'genap', 'selesai', ['class_start_at' => '2025-02-03', 'class_end_at' => '2025-06-06']),
             'p3' => $mk('2025/2026', 'ganjil', 'selesai', ['class_start_at' => '2025-09-01', 'class_end_at' => '2025-12-19']),
@@ -221,7 +234,7 @@ class DemoSeeder extends Seeder
         $siLect = [$people['dosen04'], $people['dosen05']];
 
         // Periode lalu: kelas tanpa jadwal (hanya untuk riwayat nilai). Angkatan 2024 dan 2023 menempuh semester 1 sampai 4 lebih dulu.
-        $past = ['p1' => [1], 'p2' => [2], 'p3' => [3, 1], 'p4' => [4, 2]];
+        $past = ['q1' => [1], 'q2' => [2], 'p1' => [1, 3], 'p2' => [2, 4], 'p3' => [3, 1, 5], 'p4' => [4, 2, 6]];
         foreach ($past as $key => $semesters) {
             foreach (self::TI_COURSES as $i => [$code, , , $sem]) {
                 if (in_array($sem, $semesters, true)) {
@@ -229,9 +242,12 @@ class DemoSeeder extends Seeder
                 }
             }
         }
-        foreach (['SI101', 'SI102'] as $i => $code) {
-            $this->offering($c[$code], $periods['p3'], $si, $siLect[$i % 2]);
+        foreach (['p1', 'p3'] as $key) {
+            foreach (['SI101', 'SI102'] as $i => $code) {
+                $this->offering($c[$code], $periods[$key], $si, $siLect[$i % 2]);
+            }
         }
+        $this->offering($c['SI201'], $periods['p3'], $si, $siLect[0]);
 
         // Periode aktif: semester ganjil ditambah satu mata kuliah semester 2 untuk uji prasyarat. Kelas dasar sudah ada dari MasterDataSeeder.
         $active = ['UM101', 'UM102', 'IF101', 'IF103', 'IF102', 'IF201', 'IF202', 'IF203', 'IF301', 'IF302', 'IF303', 'IF401'];
@@ -263,11 +279,15 @@ class DemoSeeder extends Seeder
         $plan = [
             ['m01', 'p1', 1, 86], ['m01', 'p2', 2, 82], ['m01', 'p3', 3, 78], ['m01', 'p4', 4, 84],
             ['m02', 'p1', 1, 74], ['m02', 'p2', 2, 70], ['m02', 'p3', 3, 68], ['m02', 'p4', 4, 72],
-            ['m04', 'p1', 1, 66], ['m04', 'p2', 2, 75], ['m04', 'p3', 3, 80], ['m04', 'p4', 4, 77],
+            // Angkatan 2023: semester 1 sampai 6 pada 2023/2024 sampai 2025/2026 (sekarang semester 7).
+            ['m04', 'q1', 1, 66], ['m04', 'q2', 2, 75], ['m04', 'p1', 3, 80], ['m04', 'p2', 4, 77], ['m04', 'p3', 5, 79], ['m04', 'p4', 6, 83],
+            ['m08', 'p1', 1, 77], ['m08', 'p3', 3, 81],
             ['m03', 'p3', 1, 88], ['m03', 'p4', 2, 81],
             ['m06', 'p3', 1, 72], ['m06', 'p4', 2, 69],
             ['m07', 'p3', 1, 79],
         ];
+        // Mengulang: m02 gagal IF104 (E) pada p2, mengulang dan lulus pada p4. IPK memakai nilai terbaik, IPS tetap memakai semua baris periode.
+        $retakes = [['m02', 'p4', 'IF104', 72]];
         $courseSem = [];
         foreach (self::TI_COURSES as [$code, , , $sem]) {
             $courseSem[$code] = $sem;
@@ -290,6 +310,10 @@ class DemoSeeder extends Seeder
                 $score = $who === 'm02' && $code === 'IF104' ? 30 : min(100, $base + (crc32($code.$who) % 9) - 4);
                 $this->grade($class, $student, $score, $people['dosen01']);
             }
+        }
+        foreach ($retakes as [$who, $pk, $code, $score]) {
+            $class = ClassOffering::where('course_id', $courses[$code]->id)->where('period_id', $periods[$pk]->id)->firstOrFail();
+            $this->grade($class, $people[$who], $score, $people['dosen01']);
         }
     }
 
@@ -390,18 +414,16 @@ class DemoSeeder extends Seeder
 
     private function events(): void
     {
+        // Libur nasional dan cuti bersama resmi (SKB 3 Menteri) diisi otomatis, bukan contoh.
+        HolidaySync::run();
         $by = User::where('username', 'stafakademik')->value('id');
         $rows = [
             ['Pembukaan KRS', 'kegiatan', '2026-12-01', '2026-12-01', 'Pengisian KRS periode 2026/2027 ganjil dibuka.'],
-            ['Cuti bersama akhir tahun (contoh)', 'cuti_bersama', '2026-12-24', '2026-12-24', null],
-            ['Libur Natal (contoh)', 'libur', '2026-12-25', '2026-12-25', null],
-            ['Libur Tahun Baru (contoh)', 'libur', '2027-01-01', '2027-01-01', null],
             ['Kuliah umum teknologi AI', 'seminar', '2027-01-20', '2027-01-20', 'Aula utama, terbuka untuk semua prodi.'],
             ['Seminar Nasional Teknologi Informasi', 'seminar', '2027-02-12', '2027-02-13', null],
             ['Dies Natalis kampus', 'kegiatan', '2027-02-20', '2027-02-20', null],
             ['Ujian Tengah Semester', 'ujian', '2027-03-01', '2027-03-05', null],
-            ['Libur hari raya (contoh)', 'libur', '2027-03-09', '2027-03-09', 'Tanggal contoh, bukan kalender resmi.'],
-            ['Cuti bersama hari raya (contoh)', 'cuti_bersama', '2027-03-10', '2027-03-12', 'Tanggal contoh, bukan kalender resmi.'],
+            ['Cuti akademik mahasiswa (contoh)', 'cuti_akademik', '2027-03-22', '2027-03-26', 'Pengajuan cuti akademik; jadwal pembelajaran tidak otomatis berubah.'],
             ['Ujian Akhir Semester', 'ujian', '2027-04-19', '2027-04-30', null],
         ];
         foreach ($rows as [$title, $kind, $start, $end, $desc]) {

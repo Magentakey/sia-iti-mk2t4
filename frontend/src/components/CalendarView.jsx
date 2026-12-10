@@ -6,7 +6,7 @@ const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 
 
 /**
  * Kalender bulanan. `itemsByDate`: { 'YYYY-MM-DD': [{ key, label, title, bg, fg }] }.
- * Bulan dikendalikan induk lewat `year`, `month` (0-11), dan `onChange(year, month)`.
+ * Item dengan `onClick` tampil sebagai tombol. Bulan dikendalikan induk lewat `year`, `month` (0-11), dan `onChange(year, month)`.
  */
 export default function CalendarView({ year, month, onChange, itemsByDate, todayIso }) {
   const cells = useMemo(() => {
@@ -36,7 +36,9 @@ export default function CalendarView({ year, month, onChange, itemsByDate, today
           <div key={c.iso} className={`cal-day${c.inMonth ? '' : ' out'}${c.iso === todayIso ? ' today' : ''}`}>
             <span className="cal-num t-caption">{c.day}</span>
             {(itemsByDate[c.iso] || []).map((it) => (
-              <span key={it.key} className="cal-chip" title={it.title || it.label} style={{ background: it.bg, color: it.fg }}>{it.label}</span>
+              it.onClick
+                ? <button key={it.key} type="button" className="cal-chip" title={it.title || it.label} onClick={it.onClick} style={{ background: it.bg, color: it.fg, cursor: 'pointer' }}>{it.label}</button>
+                : <span key={it.key} className="cal-chip" title={it.title || it.label} style={{ background: it.bg, color: it.fg }}>{it.label}</span>
             ))}
           </div>
         ))}

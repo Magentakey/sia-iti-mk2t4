@@ -15,6 +15,7 @@ use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\BillingRules;
 use App\Support\Listing;
+use App\Support\Notifier;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -156,6 +157,11 @@ class BillingController extends Controller
             Audit::record('billing.invoice.issue', actor: $request->user(), request: $request, objectType: 'study_program', objectId: $input['studyProgramId'],
                 new: ['periodId' => $input['periodId'], 'issued' => $ids->count()]);
 
+            Notifier::safely(fn () => Notifier::send(
+                Invoice::whereIn('id', $ids)->pluck('student_id'), 'tagihan', 'Tagihan baru terbit',
+                'Tagihan semester ini sudah terbit. Lunasi sebelum mengajukan KRS; rincian ada di menu Tagihan saya.', '/tagihan',
+            ));
+
             return $ids->count();
         });
 
@@ -257,6 +263,12 @@ class BillingController extends Controller
                 Audit::record('billing.payment.record', actor: $request->user(), request: $request, objectType: 'invoice', objectId: $invoice->id,
                     new: ['paymentId' => $payment->id, 'amount' => $input['amount'], 'reference' => $reference, 'method' => $input['method'], 'remaining' => $remaining - $input['amount']]);
 
+                $rp = fn (int $n) => 'Rp'.number_format($n, 0, ',', '.');
+                Notifier::safely(fn () => Notifier::send(
+                    $invoice->student_id, 'tagihan', 'Pembayaran tercatat',
+                    "Pembayaran {$rp($input['amount'])} tercatat. ".($remaining - $input['amount'] === 0 ? 'Tagihan lunas.' : "Sisa tagihan {$rp($remaining - $input['amount'])}."), '/tagihan',
+                ));
+
                 return ApiResponse::success($this->detail($invoice->fresh(['student', 'period', 'items', 'payments.recorder'])), 'Pembayaran dicatat.', 201);
             });
         } catch (UniqueConstraintViolationException) {
@@ -287,6 +299,11 @@ class BillingController extends Controller
                 ]);
                 Audit::record('billing.payment.reverse', actor: $request->user(), request: $request, objectType: 'invoice', objectId: $invoice->id,
                     new: ['paymentId' => $payment->id, 'reversalId' => $reversal->id, 'amount' => $payment->amount, 'reference' => $payment->reference], reason: $reason);
+
+                Notifier::safely(fn () => Notifier::send(
+                    $invoice->student_id, 'tagihan', 'Pembayaran dibalik',
+                    'Satu pembayaran Rp'.number_format($payment->amount, 0, ',', '.')." dibalik oleh Staf Keuangan. Alasan: {$reason}.", '/tagihan',
+                ));
 
                 return ApiResponse::success($this->detail($invoice->fresh(['student', 'period', 'items', 'payments.recorder'])), 'Pembayaran dibalik.');
             });
@@ -325,6 +342,8 @@ class BillingController extends Controller
         } catch (UniqueConstraintViolationException) {
             return ApiResponse::error('Mahasiswa ini sudah mendapat dispensasi pada periode tersebut.', 409, 'waiver_exists');
         }
+
+        Notifier::safely(fn () => Notifier::send($student->id, 'tagihan', 'Dispensasi KRS diberikan', "Anda boleh mengajukan KRS walau tagihan belum lunas. Alasan: {$reason}.", '/krs'));
 
         return ApiResponse::success($this->waiverItem($waiver->load('student', 'granter')), 'Dispensasi diberikan.', 201);
     }

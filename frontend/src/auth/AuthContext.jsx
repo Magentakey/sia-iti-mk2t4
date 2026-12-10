@@ -10,6 +10,7 @@ const REFRESH_MARGIN_MS = 60_000;
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [photoVersion, setPhotoVersion] = useState(0);
   const timer = useRef(null);
 
   const clearTimer = () => {
@@ -54,12 +55,36 @@ export function AuthProvider({ children }) {
     };
   }, [endSession, schedule]);
 
+  /** Simpan sesi penuh hasil login (atau langkah kedua verifikasi). */
+  const commitSession = useCallback((data) => {
+    setToken(data.accessToken);
+    setUser(data.user);
+    schedule(data.expiresIn);
+    return data.user;
+  }, [schedule]);
+
+  /**
+   * Langkah password. Bila server meminta verifikasi dua langkah, hasilnya { twoFactor: 'required'|'setup', challenge }
+   * dan sesi belum ada; selain itu sesi langsung dimulai.
+   */
   async function login(username, password) {
     const res = await api('/auth/login', { method: 'POST', body: { username, password } });
-    setToken(res.data.accessToken);
-    setUser(res.data.user);
-    schedule(res.data.expiresIn);
-    return res.data.user;
+    if (res.data.twoFactor) return { twoFactor: res.data.twoFactor, challenge: res.data.challenge };
+    return { user: commitSession(res.data) };
+  }
+
+  /** Langkah verifikasi dua langkah (verify atau enable). Mengembalikan data sesi; panggil commitSession setelah layar tambahan selesai. */
+  async function twoFactorStep(path, body) {
+    const res = await api(`/auth/2fa/${path}`, { method: 'POST', body });
+    return res.data;
+  }
+
+  /** Muat ulang data akun (setelah foto atau kontak berubah). */
+  async function reloadUser() {
+    const res = await api('/me');
+    setUser(res.data);
+    setPhotoVersion((v) => v + 1);
+    return res.data;
   }
 
   async function logout() {
@@ -71,7 +96,7 @@ export function AuthProvider({ children }) {
     endSession();
   }
 
-  return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, logout, reloadUser, photoVersion, twoFactorStep, commitSession }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

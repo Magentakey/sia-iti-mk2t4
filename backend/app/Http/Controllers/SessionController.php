@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\Sessions;
+use App\Support\TwoFactor;
 use App\Support\UserPayload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,6 +49,13 @@ class SessionController extends Controller
             if ($user) {
                 Sessions::revokeFamily($user, $row->family_id);
             }
+
+            return $this->ended();
+        }
+
+        // Verifikasi dua langkah wajib: sesi lama dari sebelum akun memasangnya tidak boleh diperpanjang.
+        if (TwoFactor::enforced() && ! TwoFactor::enabled($user)) {
+            Sessions::revokeFamily($user, $row->family_id);
 
             return $this->ended();
         }

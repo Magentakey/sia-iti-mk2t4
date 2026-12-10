@@ -41,7 +41,7 @@ class AcademicEventController extends Controller
         $input = $this->validated($request);
 
         $event = DB::transaction(function () use ($request, $input) {
-            $e = AcademicEvent::create($this->columns($input) + ['created_by' => $request->user()->id]);
+            $e = AcademicEvent::create($this->columns($input) + ['created_by' => $request->user()->id, 'source' => 'manual']);
             Audit::record('calendar.event.create', actor: $request->user(), request: $request, objectType: 'academic_event', objectId: $e->id, new: self::item($e));
 
             return $e;
@@ -109,7 +109,7 @@ class AcademicEventController extends Controller
     {
         return [
             'id' => $e->id, 'title' => $e->title, 'kind' => $e->kind,
-            'startDate' => $e->start_date->toDateString(), 'endDate' => $e->end_date->toDateString(), 'description' => $e->description,
+            'startDate' => $e->start_date->toDateString(), 'endDate' => $e->end_date->toDateString(), 'description' => $e->description, 'source' => $e->source,
         ];
     }
 }

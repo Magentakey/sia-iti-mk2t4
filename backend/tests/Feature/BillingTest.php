@@ -13,6 +13,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\StudyProgram;
 use App\Models\User;
+use App\Models\UserNotification;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -209,6 +210,12 @@ class BillingTest extends TestCase
         $inv = $this->terbitkan();
         $this->bayar($inv, 2000000, 'TRF-1')->assertStatus(201)->assertJsonPath('data.state', 'sebagian')->assertJsonPath('data.remaining', 3000000);
         $this->bayar($inv, 3000000, 'TRF-2')->assertStatus(201)->assertJsonPath('data.state', 'lunas')->assertJsonPath('data.remaining', 0);
+
+        // Mahasiswa menerima notifikasi tagihan terbit dan tiap pembayaran, lengkap dengan sisa.
+        $judul = UserNotification::where('user_id', $this->mhs->id)->where('kind', 'tagihan')->orderBy('id')->pluck('title')->all();
+        $this->assertSame(['Tagihan baru terbit', 'Pembayaran tercatat', 'Pembayaran tercatat'], $judul);
+        $this->assertStringContainsString('Sisa tagihan Rp3.000.000', UserNotification::where('user_id', $this->mhs->id)->where('title', 'Pembayaran tercatat')->orderBy('id')->value('body'));
+        $this->assertStringContainsString('lunas', UserNotification::where('user_id', $this->mhs->id)->orderByDesc('id')->value('body'));
     }
 
     public function test_pembayaran_melebihi_sisa_atau_tidak_valid_ditolak(): void

@@ -27,6 +27,8 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import MasterPage, { MASTER } from './pages/MasterPage';
 import ResetPassword from './pages/ResetPassword';
+import NotificationsPage from './pages/NotificationsPage';
+import ProfilePage from './pages/ProfilePage';
 import ReportPage from './pages/ReportPage';
 import Soon from './pages/Soon';
 
@@ -81,6 +83,8 @@ export default function App() {
         <Route path="krs" element={user?.role === 'mahasiswa' ? <KrsPage /> : <Navigate to="/" replace />} />
         <Route path="krs/pilih" element={user?.role === 'mahasiswa' ? <KrsPickPage /> : <Navigate to="/" replace />} />
         <Route path="kalender" element={<KalenderPage />} />
+        <Route path="profil" element={<ProfilePage />} />
+        <Route path="notifikasi" element={<NotificationsPage />} />
         <Route
           path="akademik/persetujuan-krs"
           element={KRS_REVIEW_ROLES.includes(user?.role) ? <KrsReviewPage /> : <Navigate to="/" replace />}

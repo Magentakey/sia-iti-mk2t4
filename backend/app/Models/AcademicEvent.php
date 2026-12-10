@@ -9,9 +9,9 @@ class AcademicEvent extends Model
 {
     use HasUlids;
 
-    public const KINDS = ['kegiatan', 'seminar', 'libur', 'cuti_bersama', 'ujian', 'lainnya'];
+    public const KINDS = ['kegiatan', 'seminar', 'libur', 'cuti_bersama', 'cuti_akademik', 'ujian', 'lainnya'];
 
-    /** Jenis yang meniadakan perkuliahan pada tanggalnya. */
+    /** Jenis yang meniadakan perkuliahan pada tanggalnya. cuti_akademik sengaja tidak termasuk: staf atau dosen menyesuaikan jadwal pembelajaran sendiri. */
     public const NO_CLASS = ['libur', 'cuti_bersama'];
 
     protected $guarded = [];

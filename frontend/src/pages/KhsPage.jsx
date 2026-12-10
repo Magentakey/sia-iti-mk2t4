@@ -1,18 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
-import { Alert, DataTable, PageHeader } from '../components/ui';
+import { Alert, Badge, Button, DataTable, PageHeader, Select } from '../components/ui';
 import { fmtScore } from './gradeShared';
 
-/** KHS dan IPK mahasiswa. Hanya nilai yang sudah dikunci dosen. Kontrak: GET /grades/mine. */
+/**
+ * Nilai mahasiswa: KHS per semester (IPS, IPK kumulatif) dan transkrip lengkap seluruh semester.
+ * Hanya nilai yang sudah dikunci dosen. Kontrak: GET /grades/mine.
+ */
 export default function KhsPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [tab, setTab] = useState('khs');
+  const [periodId, setPeriodId] = useState('');
 
   useEffect(() => {
-    api('/grades/mine').then((res) => setData(res.data)).catch((err) => setError(err.message));
+    api('/grades/mine').then((res) => {
+      setData(res.data);
+      const last = res.data.semesters[res.data.semesters.length - 1];
+      setPeriodId(last?.periodId || '');
+    }).catch((err) => setError(err.message));
   }, []);
 
-  const columns = [
+  const semester = useMemo(() => data?.semesters.find((s) => s.periodId === periodId), [data, periodId]);
+  const ipk = data?.gpa === null || data?.gpa === undefined ? '-' : fmtScore(data.gpa);
+
+  const courseCols = [
     { key: 'courseCode', header: 'Kode', mono: true },
     { key: 'courseName', header: 'Mata kuliah' },
     { key: 'credits', header: 'SKS', num: true },
@@ -20,22 +32,69 @@ export default function KhsPage() {
     { key: 'letter', header: 'Huruf' },
     { key: 'points', header: 'Bobot', num: true, render: (r) => fmtScore(r.points) },
   ];
+  const transcriptCols = [
+    { key: 'period', header: 'Periode' },
+    ...courseCols.slice(0, 3),
+    { key: 'letter', header: 'Huruf' },
+    { key: 'points', header: 'Bobot', num: true, render: (r) => fmtScore(r.points) },
+    { key: 'status', header: 'Keterangan', render: (r) => (
+      <>
+        {r.passed ? <Badge tone="success">Lulus</Badge> : <Badge tone="danger">Belum lulus</Badge>}
+        {r.attempts > 1 && <span className="t-caption muted"> diulang {r.attempts - 1}x, nilai terbaik</span>}
+      </>
+    ) },
+  ];
 
   return (
     <>
       <PageHeader
-        title="Nilai dan KHS"
-        subtitle={data ? `IPK ${data.gpa === null ? '-' : fmtScore(data.gpa)} · ${data.passedCredits} SKS lulus` : 'Nilai tampil setelah dosen mengunci nilai kelas.'}
+        title="Nilai, KHS, dan transkrip"
+        subtitle={data ? `IPK ${ipk} · ${data.passedCredits} SKS lulus dari ${data.totalCredits} SKS ditempuh` : 'Nilai tampil setelah dosen mengunci nilai kelas.'}
       />
       {error && <Alert>{error}</Alert>}
+      <div className="toolbar" role="tablist">
+        <Button role="tab" aria-selected={tab === 'khs'} variant={tab === 'khs' ? 'primary' : 'secondary'} onClick={() => setTab('khs')}>KHS per semester</Button>
+        <Button role="tab" aria-selected={tab === 'transkrip'} variant={tab === 'transkrip' ? 'primary' : 'secondary'} onClick={() => setTab('transkrip')}>Transkrip lengkap</Button>
+        {tab === 'transkrip' && <Button variant="secondary" onClick={() => window.print()}>Cetak</Button>}
+      </div>
       {data && data.semesters.length === 0 && <Alert tone="info">Belum ada nilai yang dikunci.</Alert>}
-      {data?.semesters.map((s) => (
-        <section key={s.periodId} style={{ marginBottom: 'var(--space-24)' }}>
-          <h2 className="t-h20">{s.label}</h2>
-          <p className="t-body muted">{s.credits} SKS · IPS {s.gpa === null ? '-' : fmtScore(s.gpa)}</p>
-          <DataTable columns={columns.map((c) => ({ ...c, key: c.key }))} rows={s.courses.map((c) => ({ ...c, id: c.classId }))} />
-        </section>
-      ))}
+
+      {tab === 'khs' && data && data.semesters.length > 0 && (
+        <>
+          <Select
+            label="Semester" value={periodId} onChange={(e) => setPeriodId(e.target.value)}
+            options={data.semesters.map((s) => ({ value: s.periodId, label: s.label }))}
+          />
+          {semester && (
+            <>
+              <p className="t-body-m" style={{ margin: 'var(--space-16) 0' }}>
+                IPS {fmtScore(semester.gpa)} · {semester.credits} SKS semester ini · IPK sampai semester ini {fmtScore(semester.cumulativeGpa)} · {semester.cumulativeCredits} SKS lulus kumulatif
+              </p>
+              <DataTable columns={courseCols} rows={semester.courses.map((c) => ({ ...c, id: c.classId }))} />
+            </>
+          )}
+        </>
+      )}
+
+      {tab === 'transkrip' && data && data.transcript.length > 0 && (
+        <>
+          <p className="t-body-m" style={{ margin: 'var(--space-16) 0' }}>
+            IPK {ipk} · {data.passedCredits} SKS lulus · {data.transcript.length} mata kuliah. Setiap mata kuliah memakai nilai terbaik.
+          </p>
+          <DataTable columns={transcriptCols} rows={data.transcript.map((t) => ({ ...t, id: `${t.courseCode}-${t.period}` }))} />
+          <h2 className="t-h20" style={{ margin: 'var(--space-24) 0 var(--space-12)' }}>Ringkasan per semester</h2>
+          <DataTable
+            columns={[
+              { key: 'label', header: 'Periode' },
+              { key: 'credits', header: 'SKS', num: true },
+              { key: 'gpa', header: 'IPS', num: true, render: (s) => fmtScore(s.gpa) },
+              { key: 'cumulativeCredits', header: 'SKS lulus kumulatif', num: true },
+              { key: 'cumulativeGpa', header: 'IPK kumulatif', num: true, render: (s) => fmtScore(s.cumulativeGpa) },
+            ]}
+            rows={data.semesters.map((s) => ({ ...s, id: s.periodId }))}
+          />
+        </>
+      )}
     </>
   );
 }
