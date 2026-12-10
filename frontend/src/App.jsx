@@ -4,6 +4,8 @@ import AppShell from './layout/AppShell';
 import { NAV } from './layout/nav';
 import AdvisorPage from './pages/AdvisorPage';
 import CurriculumPage from './pages/CurriculumPage';
+import KrsPage from './pages/KrsPage';
+import KrsReviewPage from './pages/KrsReviewPage';
 import ForgotPassword from './pages/ForgotPassword';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -12,6 +14,7 @@ import ResetPassword from './pages/ResetPassword';
 import Soon from './pages/Soon';
 
 const ADVISOR_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
+const KRS_REVIEW_ROLES = ['dosen', 'staf_akademik', 'staf_prodi', 'admin'];
 const CURRICULUM_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
 
 function RequireAuth({ children }) {
@@ -47,6 +50,11 @@ export default function App() {
         <Route
           path="akademik/kurikulum"
           element={CURRICULUM_ROLES.includes(user?.role) ? <CurriculumPage /> : <Navigate to="/" replace />}
+        />
+        <Route path="krs" element={user?.role === 'mahasiswa' ? <KrsPage /> : <Navigate to="/" replace />} />
+        <Route
+          path="akademik/persetujuan-krs"
+          element={KRS_REVIEW_ROLES.includes(user?.role) ? <KrsReviewPage /> : <Navigate to="/" replace />}
         />
         {soonPaths.map((p) => <Route key={p} path={p} element={<Soon />} />)}
       </Route>

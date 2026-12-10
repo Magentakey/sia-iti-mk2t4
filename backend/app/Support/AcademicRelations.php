@@ -39,6 +39,26 @@ class AcademicRelations
         ];
     }
 
+    /** Id Dosen PA aktif seorang mahasiswa, atau null bila belum punya. */
+    public static function advisorIdOf(string $studentId): ?string
+    {
+        return AdvisorAssignment::where('student_id', $studentId)->whereNull('ended_at')->value('lecturer_id');
+    }
+
+    public static function isAdvisorOf(User $lecturer, string $studentId): bool
+    {
+        return $lecturer->role === Role::Dosen
+            && AdvisorAssignment::where('student_id', $studentId)->where('lecturer_id', $lecturer->id)->whereNull('ended_at')->exists();
+    }
+
+    /** Apakah $lecturer Kaprodi dari program studi $programId. */
+    public static function isHeadOf(User $lecturer, ?string $programId): bool
+    {
+        return $programId !== null
+            && $lecturer->role === Role::Dosen
+            && StudyProgram::whereKey($programId)->where('head_id', $lecturer->id)->exists();
+    }
+
     /** Kunci baris akun dosen supaya dua penetapan bersamaan (Kaprodi dan PA) tidak lolos BR-16. */
     public static function lock(User $lecturer): void
     {

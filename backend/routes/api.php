@@ -7,6 +7,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClassOfferingController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CurriculumController;
+use App\Http\Controllers\KrsController;
 use App\Http\Controllers\LecturerController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\RoomController;
@@ -97,6 +98,19 @@ Route::prefix('v1')->group(function () {
             Route::patch('/curricula/{id}', [CurriculumController::class, 'update']);
             Route::put('/curricula/{id}/courses', [CurriculumController::class, 'syncCourses']);
         });
+        // KRS (v1.15.0). /krs/mine didaftarkan sebelum /krs/{id} supaya "mine" tidak dibaca sebagai id.
+        Route::middleware('permission:krs.own')->group(function () {
+            Route::get('/krs/mine', [KrsController::class, 'mine']);
+            Route::put('/krs/mine/classes', [KrsController::class, 'saveClasses']);
+            Route::post('/krs/mine/submit', [KrsController::class, 'submit']);
+            Route::post('/krs/mine/withdraw', [KrsController::class, 'withdraw']);
+        });
+        Route::middleware('permission:krs.read')->group(function () {
+            Route::get('/krs', [KrsController::class, 'index']);
+            Route::get('/krs/{id}', [KrsController::class, 'show']);
+        });
+        Route::post('/krs/{id}/decision', [KrsController::class, 'decision'])->middleware('permission:krs.decide');
+
         Route::middleware('permission:class.write')->group(function () {
             Route::post('/class-offerings', [ClassOfferingController::class, 'store']);
             Route::patch('/class-offerings/{id}', [ClassOfferingController::class, 'update']);

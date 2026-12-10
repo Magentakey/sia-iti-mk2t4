@@ -13,6 +13,7 @@ use App\Support\Listing;
 use App\Support\ProgramScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -25,7 +26,13 @@ class ClassOfferingController extends Controller
             'studyProgramId' => ['sometimes', 'string', 'ulid'],
         ]);
 
-        $page = ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram'])
+        // Mahasiswa hanya melihat kelas program studinya sendiri (I-02); role lain terbuka sebagai referensi.
+        $query = ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram']);
+        if ($request->user()->role === Role::Mahasiswa) {
+            ProgramScope::limitToOwn($request->user(), $query);
+        }
+
+        $page = $query
             ->when($request->query('periodId'), fn ($q, $v) => $q->where('period_id', $v))
             ->when($request->query('studyProgramId'), fn ($q, $v) => $q->where('study_program_id', $v))
             ->orderBy('course_id')
@@ -35,9 +42,14 @@ class ClassOfferingController extends Controller
         return Listing::respond($page, fn (ClassOffering $c) => $this->item($c));
     }
 
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
-        return ApiResponse::success($this->item(ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram'])->findOrFail($id)));
+        $class = ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram'])->findOrFail($id);
+        if ($request->user()->role === Role::Mahasiswa) {
+            ProgramScope::hideUnlessReadable($request->user(), $class->study_program_id);
+        }
+
+        return ApiResponse::success($this->item($class));
     }
 
     public function store(Request $request): JsonResponse
@@ -67,6 +79,12 @@ class ClassOfferingController extends Controller
         }
 
         $data = $this->validated($request, $class);
+
+        // Kelas yang sudah dipilih di KRS: periode dan mata kuliahnya tidak boleh berpindah (T-01).
+        if ((isset($data['period_id']) && $data['period_id'] !== $class->period_id || isset($data['course_id']) && $data['course_id'] !== $class->course_id)
+            && DB::table('krs_items')->where('class_id', $class->id)->exists()) {
+            return ApiResponse::error('Kelas sudah dipilih dalam KRS, periode dan mata kuliahnya tidak dapat diubah.', 409, 'class_in_use');
+        }
 
         if (isset($data['period_id'])) {
             $this->checkPeriodOpen($data['period_id']);
@@ -178,6 +196,7 @@ class ClassOfferingController extends Controller
             'lecturerId' => $c->lecturer_id,
             'courseCode' => $c->course?->code,
             'courseName' => $c->course?->name,
+            'courseCredits' => $c->course?->credits,
             'periodLabel' => $c->period ? "{$c->period->academic_year} {$c->period->semester}" : null,
             'lecturerName' => $c->lecturer?->name,
             'studyProgramId' => $c->study_program_id,
