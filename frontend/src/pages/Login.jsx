@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Alert, Button, Input } from '../components/ui';
-import { TwoFactorStep } from './TwoFactorSteps';
+import EmailCodeStep from './EmailCodeStep';
 
 export default function Login() {
   const { user, loading, login } = useAuth();
@@ -13,11 +13,10 @@ export default function Login() {
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [challenge, setChallenge] = useState(null); // { twoFactor, challenge } setelah password benar
-  const [done, setDone] = useState(false); // sesi sudah dimulai dari layar verifikasi: jangan dialihkan sebelum layar kode pemulihan selesai
+  const [challenge, setChallenge] = useState(null); // { challenge, emailHint, resendIn } setelah password benar
 
   if (loading) return null;
-  if (user && !challenge && !done) return <Navigate to="/" replace />;
+  if (user) return <Navigate to="/" replace />;
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -26,7 +25,7 @@ export default function Login() {
     setBusy(true);
     try {
       const res = await login(username.trim(), password);
-      if (res.twoFactor) setChallenge(res);
+      if (res.emailVerification) setChallenge(res);
       else navigate('/', { replace: true });
     } catch (err) {
       const details = err.payload?.error?.details;
@@ -46,10 +45,10 @@ export default function Login() {
   if (challenge) {
     return (
       <div className="login-page">
-        <TwoFactorStep scope={challenge.twoFactor} challenge={challenge.challenge}
+        <EmailCodeStep challenge={challenge.challenge} emailHint={challenge.emailHint} resendIn={challenge.resendIn}
           onExpired={() => backToPassword('Sesi verifikasi berakhir. Masuk ulang dengan password.')}
           onBack={() => backToPassword('')}
-          onFinished={() => { setDone(true); navigate('/', { replace: true }); }} />
+          onFinished={() => navigate('/', { replace: true })} />
       </div>
     );
   }

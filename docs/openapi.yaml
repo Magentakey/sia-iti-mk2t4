@@ -41,10 +41,10 @@ paths:
       operationId: login
       summary: Login dengan username dan password
       description: >
-        Verifikasi dua langkah (TOTP, Google Authenticator) wajib untuk semua role. Bila password benar dan akun wajib
-        verifikasi, respons 200 hanya berisi `twoFactor` (`required` bila akun sudah punya authenticator, `setup` bila belum)
-        dan `challenge` berumur pendek; sesi belum dibuat. Lanjutkan ke `/auth/2fa/verify` atau `/auth/2fa/setup` lalu
-        `/auth/2fa/enable`. Refresh token dikirim sebagai cookie httpOnly (Set-Cookie) setelah langkah kedua lolos.
+        Verifikasi email wajib untuk semua role. Bila password benar, kode 6 digit dikirim ke email akun dan respons 200 hanya
+        berisi `emailVerification: true`, `challenge` (token acak), `emailHint`, `expiresIn`, dan `resendIn`; sesi belum dibuat.
+        Lanjutkan ke `/auth/verify-email`. Akun tanpa email ditolak 403 `no_email`; gagal kirim email 503 `mail_failed`.
+        Refresh token dikirim sebagai cookie httpOnly (Set-Cookie) setelah kode benar.
       security: []
       requestBody:
         required: true
@@ -53,7 +53,7 @@ paths:
             schema: { $ref: '#/components/schemas/LoginRequest' }
       responses:
         '200':
-          description: Sesi penuh (LoginData) atau tantangan verifikasi dua langkah (TwoFactorChallenge)
+          description: Sesi penuh (LoginData) atau tantangan verifikasi dua langkah (EmailChallenge)
           headers:
             Set-Cookie: { description: Refresh token, hanya pada sesi penuh, schema: { type: string } }
           content:
@@ -66,93 +66,50 @@ paths:
                       data:
                         oneOf:
                           - { $ref: '#/components/schemas/LoginData' }
-                          - { $ref: '#/components/schemas/TwoFactorChallenge' }
+                          - { $ref: '#/components/schemas/EmailChallenge' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
-  /auth/2fa/verify:
+  /auth/verify-email:
     post:
       tags: [Auth]
-      operationId: verifyTwoFactor
-      summary: Langkah kedua login, kode authenticator atau kode pemulihan
+      operationId: verifyLoginEmail
+      summary: Langkah kedua login, kode 6 digit dari email
       description: >
-        Tantangan `required` dari login. Kode 6 digit (jendela plus minus satu langkah 30 detik, satu kode hanya sekali pakai)
-        atau salah satu `recoveryCode` sekali pakai. Salah 5 kali menghanguskan tantangan; 10 kegagalan per akun dalam 5 menit
-        dikunci 429. Berhasil: sesi penuh (LoginData) dan cookie refresh.
+        Kode berlaku 10 menit, sekali pakai, disimpan sebagai hash. Salah 5 kali menghanguskan tantangan; 10 kegagalan per akun
+        dalam 5 menit dikunci 429. Berhasil: sesi penuh (LoginData) dan cookie refresh.
       security: []
       requestBody:
         required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [challenge]
-              properties:
-                challenge: { type: string }
-                code: { type: string, example: '123456' }
-                recoveryCode: { type: string, example: 'a1b2c-3d4e5' }
+        content: { application/json: { schema: { type: object, required: [challenge, code], properties: { challenge: { type: string }, code: { type: string, example: '123456' } } } } }
       responses:
         '200': { $ref: '#/components/responses/Login' }
-        '401': { description: Tantangan tidak valid, kedaluwarsa, atau bukan untuk langkah ini (`challenge_expired`), content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
-        '422': { description: Kode salah atau sudah dipakai (`invalid_code`), content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+        '401': { description: Tantangan tidak valid atau kedaluwarsa (`challenge_expired`), content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+        '422': { description: Kode salah (`invalid_code`), content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
         '429': { description: Terlalu banyak percobaan, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
 
-  /auth/2fa/setup:
+  /auth/resend-code:
     post:
       tags: [Auth]
-      operationId: setupTwoFactor
-      summary: Mulai pemasangan authenticator (tantangan `setup`)
-      description: Membuat rahasia baru (belum aktif) dan alamat `otpauth://` untuk QR. Boleh diulang sebelum dikonfirmasi; rahasia tidak pernah muncul lagi setelah aktif.
+      operationId: resendLoginCode
+      summary: Kirim ulang kode verifikasi login
+      description: Kode baru mematikan yang lama. Jeda 60 detik dan maksimal 3 kali per tantangan (429 `resend_limited`). Gagal kirim 503 `mail_failed`.
       security: []
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, required: [challenge], properties: { challenge: { type: string } } } } }
       responses:
         '200':
-          description: Rahasia dan alamat otpauth
+          description: Kode baru dikirim
           content:
             application/json:
               schema:
                 allOf:
                   - { $ref: '#/components/schemas/SuccessEnvelope' }
                   - type: object
-                    properties:
-                      data:
-                        type: object
-                        properties:
-                          secret: { type: string, example: JBSWY3DPEHPK3PXP }
-                          otpauthUri: { type: string }
+                    properties: { data: { $ref: '#/components/schemas/EmailChallenge' } }
         '401': { description: Tantangan tidak valid atau kedaluwarsa, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
-
-  /auth/2fa/enable:
-    post:
-      tags: [Auth]
-      operationId: enableTwoFactor
-      summary: Konfirmasi kode pertama, aktifkan, dan masuk
-      description: 'Berhasil: authenticator aktif, 8 kode pemulihan sekali pakai (`recoveryCodes`, tampil sekali), dan sesi penuh. Audit `auth.2fa_enabled`.'
-      security: []
-      requestBody:
-        required: true
-        content: { application/json: { schema: { type: object, required: [challenge, code], properties: { challenge: { type: string }, code: { type: string } } } } }
-      responses:
-        '200':
-          description: Sesi penuh disertai kode pemulihan
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - { $ref: '#/components/schemas/SuccessEnvelope' }
-                  - type: object
-                    properties:
-                      data:
-                        allOf:
-                          - { $ref: '#/components/schemas/LoginData' }
-                          - type: object
-                            properties:
-                              recoveryCodes: { type: array, items: { type: string } }
-        '401': { description: Tantangan tidak valid atau kedaluwarsa, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
-        '409': { description: Pemasangan belum dimulai (`setup_not_started`), content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
-        '422': { description: Kode salah, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+        '429': { description: Belum boleh kirim ulang, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
 
   /auth/refresh:
     post:
@@ -260,53 +217,6 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Me' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-
-  /me/2fa:
-    get:
-      tags: [Profil]
-      operationId: getMyTwoFactor
-      summary: Status verifikasi dua langkah sendiri
-      responses:
-        '200':
-          description: Status
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - { $ref: '#/components/schemas/SuccessEnvelope' }
-                  - type: object
-                    properties:
-                      data:
-                        type: object
-                        properties:
-                          enabled: { type: boolean }
-                          confirmedAt: { type: string, format: date-time, nullable: true }
-                          recoveryRemaining: { type: integer }
-                          enforced: { type: boolean }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
-  /me/2fa/recovery-codes:
-    post:
-      tags: [Profil]
-      operationId: regenerateRecoveryCodes
-      summary: Buat kode pemulihan baru (yang lama hangus)
-      description: Butuh password saat ini dan kode authenticator saat ini. Salah dihitung ke batas percobaan akun (422 `invalid_credentials`, 429).
-      requestBody:
-        required: true
-        content: { application/json: { schema: { type: object, required: [password, code], properties: { password: { type: string, format: password }, code: { type: string } } } } }
-      responses:
-        '200':
-          description: Kode baru, tampil sekali
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - { $ref: '#/components/schemas/SuccessEnvelope' }
-                  - type: object
-                    properties:
-                      data: { type: object, properties: { recoveryCodes: { type: array, items: { type: string } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '422': { $ref: '#/components/responses/ValidationError' }
 
   /notifications:
     get:
@@ -1272,6 +1182,7 @@ paths:
                             courseName: { type: string }
                             className: { type: string }
                             roomCode: { type: string, nullable: true }
+                            commentCount: { type: integer, description: Jumlah seluruh komentar pertemuan (semua penulis) }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -2453,24 +2364,6 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
-  /users/{id}/2fa:
-    parameters:
-      - { $ref: '#/components/parameters/Id' }
-    delete:
-      tags: [Akun]
-      operationId: resetUserTwoFactor
-      summary: Atur ulang verifikasi dua langkah akun lain (hanya Admin)
-      description: Untuk ponsel hilang. Alasan wajib (5 sampai 500 karakter). Rahasia dan kode pemulihan dihapus, semua sesi akun dicabut, akun wajib memasang ulang saat login berikutnya. Tidak bisa untuk akun sendiri (422). Audit `user.2fa.reset`.
-      requestBody:
-        required: true
-        content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 500 } } } } }
-      responses:
-        '200': { description: Diatur ulang, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/SuccessEnvelope' }, { type: object, properties: { data: { type: object, properties: { id: { $ref: '#/components/schemas/Ulid' }, twoFactorEnabled: { type: boolean } } } } } ] } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/ValidationError' }
-
   /audit-logs:
     get:
       tags: [Audit]
@@ -2520,13 +2413,14 @@ components:
       schema: { type: string }
 
   schemas:
-    TwoFactorChallenge:
+    EmailChallenge:
       type: object
       properties:
-        twoFactor: { type: string, enum: [required, setup] }
+        emailVerification: { type: boolean }
         challenge: { type: string }
-        scope: { type: string, enum: [required, setup] }
-        expiresIn: { type: integer, example: 300 }
+        emailHint: { type: string, example: ma********@contoh.ac.id }
+        expiresIn: { type: integer, example: 600 }
+        resendIn: { type: integer, example: 60 }
     NotificationItem:
       type: object
       properties:
@@ -2647,7 +2541,6 @@ components:
         email: { type: string, nullable: true, example: user@contoh.ac.id }
         googleEmail: { type: string, nullable: true, example: null }
         photoUrl: { type: string, nullable: true, description: '/api/v1/me/photo bila punya foto' }
-        twoFactorEnabled: { type: boolean, description: Hanya pada daftar akun Admin }
         phone: { type: string, nullable: true, example: null }
         photoUrl: { type: string, nullable: true, example: null }
         studyProgramId: { type: string, nullable: true, example: 01JF8Z3Q7K5M2N9X4V6B1C8D0E }

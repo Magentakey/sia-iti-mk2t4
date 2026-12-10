@@ -64,18 +64,18 @@ export function AuthProvider({ children }) {
   }, [schedule]);
 
   /**
-   * Langkah password. Bila server meminta verifikasi dua langkah, hasilnya { twoFactor: 'required'|'setup', challenge }
-   * dan sesi belum ada; selain itu sesi langsung dimulai.
+   * Langkah password. Bila server meminta verifikasi email, hasilnya { emailVerification: true, challenge, emailHint, resendIn }
+   * dan sesi belum ada (kode sudah dikirim ke email); selain itu sesi langsung dimulai.
    */
   async function login(username, password) {
     const res = await api('/auth/login', { method: 'POST', body: { username, password } });
-    if (res.data.twoFactor) return { twoFactor: res.data.twoFactor, challenge: res.data.challenge };
+    if (res.data.emailVerification) return res.data;
     return { user: commitSession(res.data) };
   }
 
-  /** Langkah verifikasi dua langkah (verify atau enable). Mengembalikan data sesi; panggil commitSession setelah layar tambahan selesai. */
-  async function twoFactorStep(path, body) {
-    const res = await api(`/auth/2fa/${path}`, { method: 'POST', body });
+  /** Langkah kode email: 'verify-email' (mengembalikan data sesi) atau 'resend-code'. */
+  async function verifyStep(path, body) {
+    const res = await api(`/auth/${path}`, { method: 'POST', body });
     return res.data;
   }
 
@@ -96,7 +96,7 @@ export function AuthProvider({ children }) {
     endSession();
   }
 
-  return <AuthContext.Provider value={{ user, loading, login, logout, reloadUser, photoVersion, twoFactorStep, commitSession }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, logout, reloadUser, photoVersion, verifyStep, commitSession }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

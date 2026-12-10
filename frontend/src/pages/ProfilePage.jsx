@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import Avatar from '../components/Avatar';
-import { TwoFactorSettings } from './TwoFactorSteps';
 import { Alert, Button, Input, PageHeader } from '../components/ui';
 import { ROLE_LABEL } from '../layout/nav';
 import { firstErrors } from './gradeShared';
@@ -112,7 +111,7 @@ export default function ProfilePage() {
         </form>
       </section>
 
-      <section style={{ marginBottom: 'var(--space-24)', maxWidth: 640 }}>
+      <section style={{ maxWidth: 640 }}>
         <h2 className="t-h20">Ganti password</h2>
         <form className="form-grid" onSubmit={savePassword} noValidate>
           <Input label="Password saat ini" type="password" autoComplete="current-password" value={pw.currentPassword} error={pwErr.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />
@@ -121,8 +120,6 @@ export default function ProfilePage() {
           <div><Button type="submit">Ganti password</Button></div>
         </form>
       </section>
-
-      <TwoFactorSettings />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CaretLeft, CaretRight } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight, ChatCircle } from '@phosphor-icons/react';
 
 const DOW = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -37,7 +37,16 @@ export default function CalendarView({ year, month, onChange, itemsByDate, today
             <span className="cal-num t-caption">{c.day}</span>
             {(itemsByDate[c.iso] || []).map((it) => (
               it.onClick
-                ? <button key={it.key} type="button" className="cal-chip" title={it.title || it.label} onClick={it.onClick} style={{ background: it.bg, color: it.fg, cursor: 'pointer' }}>{it.label}</button>
+                ? (
+                  <button key={it.key} type="button" className="cal-chip" title={it.title || it.label} onClick={it.onClick} style={{ background: it.bg, color: it.fg, cursor: 'pointer' }}>
+                    {it.label}
+                    {it.count > 0 && (
+                      <span style={{ float: 'right', display: 'inline-flex', alignItems: 'center', gap: 2 }} aria-label={`${it.count} komentar`}>
+                        <ChatCircle size={12} weight="fill" aria-hidden="true" />{it.count}
+                      </span>
+                    )}
+                  </button>
+                )
                 : <span key={it.key} className="cal-chip" title={it.title || it.label} style={{ background: it.bg, color: it.fg }}>{it.label}</span>
             ))}
           </div>

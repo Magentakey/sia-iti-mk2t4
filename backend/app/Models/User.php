@@ -18,18 +18,13 @@ class User extends Authenticatable
         'password', 'role', 'status', 'identity_number', 'phone', 'photo_path', 'entry_year',
     ];
 
-    // Kolom verifikasi dua langkah tidak pernah mass-assignable; hanya App\Support\TwoFactor yang mengisinya.
-
-    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery'];
+    protected $hidden = ['password', 'remember_token'];
 
     protected function casts(): array
     {
         return [
             'password' => 'hashed',
             'role' => Role::class,
-            'two_factor_secret' => 'encrypted',
-            'two_factor_recovery' => 'encrypted:array',
-            'two_factor_confirmed_at' => 'datetime',
         ];
     }
 }
