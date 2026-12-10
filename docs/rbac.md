@@ -54,6 +54,7 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - Kaprodi dan Dosen PA bukan role; keduanya relasi pada akun Dosen yang dihitung server (`relations.isKaprodi`, `relations.isDosenPa` di `GET /me`, login, dan refresh).
 - Kaprodi: `PUT /study-programs/{id}/head` (Staf Akademik, Admin). Satu dosen aktif dari prodi itu, satu dosen hanya satu prodi. Kolom `head_id` tidak bisa diisi lewat `POST` atau `PATCH` program studi (E-02).
 - Dosen PA: `POST /advisor-assignments`, `POST /advisor-assignments/{id}/end` (Staf Akademik, Staf Prodi); `GET /advisor-assignments` (ditambah Admin). Satu mahasiswa hanya satu Dosen PA aktif (dijaga juga oleh indeks unik di database); mengganti dosen mengakhiri penugasan lama dan menyimpan riwayatnya.
+- Daftar pilihan untuk halaman Dosen PA: `GET /students` (izin `advisor.read`; Staf Prodi dibatasi ke prodinya, mahasiswa aktif saja, field minimal tanpa kontak) dan `GET /lecturers?studyProgramId=` (izin `lecturer.read`).
 - BR-16 dijaga dua arah dengan kunci baris dosen di dalam transaksi: Dosen PA tidak bisa jadi Kaprodi, Kaprodi tidak bisa jadi Dosen PA.
 - Scope (I-02): Staf Prodi hanya melihat dan mengubah penugasan mahasiswa prodinya sendiri; mahasiswa prodi lain dijawab sama seperti tidak ada (422 pada penugasan, 404 pada mengakhiri). Staf Akademik dan Admin lintas prodi (Admin hanya baca).
 - Ruang: `GET /rooms` semua role; `POST/PATCH /rooms` Staf Akademik dan Admin; tidak ada hapus (pakai `status: nonaktif`).

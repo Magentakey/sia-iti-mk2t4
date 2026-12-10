@@ -326,6 +326,29 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /students:
+    get:
+      tags: [Akademik]
+      operationId: listStudents
+      summary: Daftar mahasiswa aktif beserta Dosen PA-nya (Staf Akademik, Staf Prodi, Admin)
+      description: Untuk halaman penugasan Dosen PA. Staf Prodi hanya melihat mahasiswa prodinya sendiri; Staf Prodi tanpa prodi tidak melihat siapa pun.
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - { $ref: '#/components/parameters/Search' }
+        - name: studyProgramId
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+        - name: advisor
+          in: query
+          description: "`ada` hanya yang sudah punya Dosen PA aktif, `tanpa` yang belum"
+          schema: { type: string, enum: [ada, tanpa] }
+      responses:
+        '200': { $ref: '#/components/responses/StudentList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /advisor-assignments/{id}/end:
     parameters:
       - { $ref: '#/components/parameters/Id' }
@@ -520,6 +543,10 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/PerPage' }
         - { $ref: '#/components/parameters/Search' }
+        - name: studyProgramId
+          in: query
+          description: Hanya dosen dari program studi ini
+          schema: { $ref: '#/components/schemas/Ulid' }
       responses:
         '200': { $ref: '#/components/responses/LecturerList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -847,6 +874,18 @@ components:
         startedAt: { type: string, format: date-time }
         endedAt: { type: string, format: date-time, nullable: true }
 
+    Student:
+      type: object
+      description: Hanya field ini yang dikeluarkan (tanpa email, telepon, atau password)
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string }
+        identityNumber: { type: string, nullable: true }
+        studyProgramId: { type: string, nullable: true }
+        advisorAssignmentId: { type: string, nullable: true }
+        advisorId: { type: string, nullable: true }
+        advisorName: { type: string, nullable: true }
+
     StudyProgram:
       type: object
       required: [id, code, name]
@@ -1071,6 +1110,19 @@ components:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/AdvisorAssignment' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
+    StudentList:
+      description: Daftar mahasiswa aktif dan Dosen PA-nya
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Student' }
                   meta: { $ref: '#/components/schemas/Pagination' }
     StudyProgramOne:
       description: Satu program studi

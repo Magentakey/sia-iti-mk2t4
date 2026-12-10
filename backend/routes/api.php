@@ -10,6 +10,7 @@ use App\Http\Controllers\LecturerController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\SessionController;
+use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudyProgramController;
 use App\Http\Controllers\StudyProgramHeadController;
 use App\Http\Controllers\UserController;
@@ -75,6 +76,7 @@ Route::prefix('v1')->group(function () {
             Route::patch('/rooms/{id}', [RoomController::class, 'update']);
         });
         Route::get('/advisor-assignments', [AdvisorAssignmentController::class, 'index'])->middleware('permission:advisor.read');
+        Route::get('/students', [StudentController::class, 'index'])->middleware('permission:advisor.read');
         Route::middleware('permission:advisor.manage')->group(function () {
             Route::post('/advisor-assignments', [AdvisorAssignmentController::class, 'store']);
             Route::post('/advisor-assignments/{id}/end', [AdvisorAssignmentController::class, 'end']);

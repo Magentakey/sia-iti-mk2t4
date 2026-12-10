@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Key, MagnifyingGlass, PencilSimple, Plus } from '@phosphor-icons/react';
+import { Key, MagnifyingGlass, PencilSimple, Plus, UserCircleGear } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import HeadModal from '../components/HeadModal';
 import RefSelect from '../components/RefSelect';
 import { ROLE_LABEL } from '../layout/nav';
 import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
@@ -22,9 +23,11 @@ const STATUS_TONE = { draft: 'neutral', aktif: 'success', selesai: 'info' };
 export const MASTER = {
   'program-studi': {
     title: 'Program studi', endpoint: '/study-programs', writeRoles: ['staf_akademik', 'admin'], search: true,
+    headRoles: ['staf_akademik', 'admin'], // boleh menetapkan Kaprodi (PUT /study-programs/{id}/head)
     columns: [
       { key: 'code', header: 'Kode', mono: true },
       { key: 'name', header: 'Nama program studi' },
+      { key: 'headName', header: 'Kaprodi', render: (r) => r.headName || '-' },
     ],
     fields: [
       { key: 'code', label: 'Kode', type: 'text' },
@@ -159,6 +162,8 @@ export default function MasterPage({ config }) {
   const [periodId, setPeriodId] = useState('');
   const [filters, setFilters] = useState({});
   const [resetting, setResetting] = useState(null); // null | { row, password, error, saving }
+  const [headFor, setHeadFor] = useState(null); // program studi yang Kaprodinya sedang diubah
+  const canSetHead = Boolean(config.headRoles?.includes(user.role));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // null | { id?, form }
@@ -247,6 +252,11 @@ export default function MasterPage({ config }) {
             <button className="icon-btn" onClick={() => openEdit(r)} aria-label={`Ubah ${r.name || r.code || ''}`}>
               <PencilSimple size={18} />
             </button>
+            {canSetHead && (
+              <button className="icon-btn" onClick={() => setHeadFor(r)} aria-label={`Atur Kaprodi ${r.name}`}>
+                <UserCircleGear size={18} />
+              </button>
+            )}
             {config.resetPassword && (
               <button className="icon-btn" onClick={() => setResetting({ row: r, password: '', error: '', saving: false })} aria-label={`Atur ulang password ${r.username}`}>
                 <Key size={18} />
@@ -339,6 +349,9 @@ export default function MasterPage({ config }) {
             })}
           </form>
         </Modal>
+      )}
+      {headFor && (
+        <HeadModal program={headFor} onClose={() => setHeadFor(null)} onSaved={() => { setHeadFor(null); load(); }} />
       )}
       {resetting && (
         <Modal
