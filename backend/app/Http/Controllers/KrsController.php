@@ -55,6 +55,7 @@ class KrsController extends Controller
         return ApiResponse::success([
             'period' => $period ? $this->periodInfo($period) : null,
             'krsOpen' => $period !== null && KrsRules::isOpen($period),
+            'krsChangeOpen' => $period !== null && KrsRules::isChangeOpen($period),
             'creditLimit' => CreditLimit::for($student),
             'hasAdvisor' => AcademicRelations::advisorIdOf($student->id) !== null,
             'krs' => $krs ? $this->detail($krs) : null,
@@ -156,6 +157,127 @@ class KrsController extends Controller
         });
 
         return ApiResponse::success($this->detail($krs->fresh()), 'KRS ditarik.');
+    }
+
+    /**
+     * Batalkan KRS yang sudah disetujui (Mahasiswa sendiri). Hanya pada jendela KRS atau jendela perubahan KRS, dengan
+     * alasan. Kursi dilepas, persetujuan dihapus, KRS kembali menjadi draf supaya bisa disusun dan diajukan ulang.
+     * Ditolak bila sudah ada presensi atau nilai pada salah satu kelasnya (kelas sudah berjalan).
+     */
+    public function cancel(Request $request): JsonResponse
+    {
+        $input = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+        $student = $request->user();
+        $period = $this->activePeriodOrFail();
+        if (! KrsRules::isOpen($period) && ! KrsRules::isChangeOpen($period)) {
+            return ApiResponse::error('Pembatalan KRS hanya pada jendela KRS atau jendela perubahan KRS.', 409, 'krs_closed');
+        }
+        $krs = Krs::where('student_id', $student->id)->where('period_id', $period->id)->firstOrFail();
+
+        DB::transaction(function () use ($request, $student, $krs, $input) {
+            $locked = $this->lock($krs);
+            $this->assertStatus($locked, [Krs::DISETUJUI_PA, Krs::DISETUJUI]);
+            $ids = $locked->classes()->pluck('class_offerings.id')->sort()->values()->all();
+            foreach ($ids as $classId) {
+                if (KrsRules::classInUse($student->id, $classId)) {
+                    throw new HttpResponseException(ApiResponse::error('Salah satu kelas sudah berjalan (ada presensi atau nilai), KRS tidak bisa dibatalkan. Hubungi Staf Akademik.', 409, 'krs_in_use'));
+                }
+            }
+
+            $this->releaseSeats($locked);
+            $old = ['status' => $locked->status, 'classIds' => $ids];
+            $locked->update([
+                'status' => Krs::DRAF, 'submitted_at' => null,
+                'pa_decided_by' => null, 'pa_decided_at' => null, 'pa_note' => null,
+                'head_decided_by' => null, 'head_decided_at' => null, 'head_note' => null,
+            ]);
+            Audit::record('krs.cancel', actor: $student, request: $request, objectType: 'krs', objectId: $locked->id, old: $old,
+                new: ['status' => Krs::DRAF], reason: $input['reason']);
+        });
+
+        return ApiResponse::success($this->detail($krs->fresh()), 'KRS dibatalkan. Susun dan ajukan lagi bila perlu.');
+    }
+
+    /**
+     * Override Staf Akademik pada KRS yang sudah disetujui: tambah atau lepas satu kelas, alasan wajib dan tercatat.
+     * Menambah boleh melewati jendela KRS, prasyarat, dan kuota penuh (kuota kelas naik satu), tetapi tidak pernah melewati 24 SKS, bentrok
+     * jadwal, duplikasi mata kuliah, atau prodi mahasiswa. Melepas ditolak bila sudah ada presensi atau nilai.
+     */
+    public function override(Request $request, string $id): JsonResponse
+    {
+        $input = $request->validate([
+            'action' => ['required', Rule::in(['add', 'remove'])],
+            'classId' => ['required', 'string', 'ulid'],
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+        ]);
+
+        return DB::transaction(function () use ($request, $id, $input) {
+            $krs = Krs::with('student')->whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($krs->status !== Krs::DISETUJUI) {
+                return ApiResponse::error('Override hanya untuk KRS yang sudah disetujui.', 409, 'invalid_status');
+            }
+            $period = AcademicPeriod::findOrFail($krs->period_id);
+            if ($period->status !== 'aktif') {
+                return ApiResponse::error('Periode tidak aktif, KRS tidak bisa diubah.', 409, 'period_closed');
+            }
+            $student = $krs->student;
+            $current = $krs->classes()->with(['course', 'schedules'])->get();
+            $oldIds = $current->pluck('id')->sort()->values()->all();
+            $new = ['action' => $input['action'], 'classId' => $input['classId']];
+
+            if ($input['action'] === 'add') {
+                if ($current->contains('id', $input['classId'])) {
+                    throw ValidationException::withMessages(['classId' => 'Kelas sudah ada di KRS ini.']);
+                }
+                $added = KrsRules::classesFor($student, $period, [$input['classId']])->first();
+                $all = $current->push($added);
+                $dup = $all->pluck('course_id')->duplicates();
+                if ($dup->isNotEmpty()) {
+                    throw ValidationException::withMessages(['classId' => 'Mata kuliah ini sudah dipilih pada kelas lain.']);
+                }
+                KrsRules::assertNoConflicts($all);
+                $total = KrsRules::totalCredits($all);
+                if ($total > CreditLimit::CEILING) {
+                    throw ValidationException::withMessages(['classId' => "Total SKS {$total} melebihi batas mutlak ".CreditLimit::CEILING.' SKS.']);
+                }
+                $before = ClassOffering::whereKey($added->id)->lockForUpdate()->first();
+                // Database menjaga filled <= quota: kelas penuh dinaikkan kuotanya satu dan itu dicatat di audit.
+                $new['overQuota'] = $before->filled >= $before->quota;
+                if ($new['overQuota']) {
+                    $new['quotaBefore'] = $before->quota;
+                    ClassOffering::whereKey($added->id)->increment('quota');
+                }
+                $new['creditLimit'] = CreditLimit::for($student);
+                $new['totalCredits'] = $total;
+                $new['prerequisitesMet'] = true;
+                try {
+                    KrsRules::assertPrerequisites($student, collect([$added]));
+                } catch (ValidationException) {
+                    $new['prerequisitesMet'] = false;
+                }
+                $krs->classes()->attach($added->id);
+                ClassOffering::whereKey($added->id)->increment('filled');
+            } else {
+                $class = $current->firstWhere('id', $input['classId']);
+                if ($class === null) {
+                    throw ValidationException::withMessages(['classId' => 'Kelas tidak ada di KRS ini.']);
+                }
+                if ($current->count() === 1) {
+                    throw ValidationException::withMessages(['classId' => 'KRS harus tetap memuat minimal satu kelas.']);
+                }
+                if (KrsRules::classInUse($student->id, $class->id)) {
+                    return ApiResponse::error('Kelas sudah berjalan untuk mahasiswa ini (ada presensi atau nilai), tidak bisa dilepas.', 409, 'krs_in_use');
+                }
+                $krs->classes()->detach($class->id);
+                ClassOffering::whereKey($class->id)->where('filled', '>', 0)->decrement('filled');
+            }
+
+            $newIds = $krs->classes()->pluck('class_offerings.id')->sort()->values()->all();
+            Audit::record('krs.override', actor: $request->user(), request: $request, objectType: 'krs', objectId: $krs->id,
+                old: ['classIds' => $oldIds, 'studentId' => $student->id], new: $new + ['classIds' => $newIds], reason: $input['reason']);
+
+            return ApiResponse::success($this->detail($krs->fresh()), $input['action'] === 'add' ? 'Kelas ditambahkan ke KRS.' : 'Kelas dilepas dari KRS.');
+        });
     }
 
     // ---- Dosen, Staf, Admin ----

@@ -26,6 +26,8 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `krs.own` | ya | | | | | |
 | `krs.read` | | ya | ya | ya | ya | |
 | `krs.decide` | | ya | | | | |
+| `krs.cancel` | ya | | | | | |
+| `krs.override` | | | ya | | | |
 | `schedule.mine` | ya | ya | | | | |
 | `grade.manage` | | ya | | | | |
 | `grade.class.read` | | ya | ya | ya | ya | |
@@ -90,6 +92,9 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - `krs.decide`: izin hanya membuka pintu. Hak memutuskan ditentukan relasi per request: Dosen PA mahasiswa memutuskan tahap `diajukan`, Kaprodi prodi mahasiswa memutuskan tahap `disetujui_pa`. Dosen lain 404, status tidak sesuai tahap 409 `invalid_status`. Staf dan Admin tidak memutuskan (override Staf Akademik menyusul).
 - Mahasiswa hanya melihat kelas prodinya (`GET /class-offerings`, detail prodi lain 404); role lain tetap lintas prodi.
 - Asumsi yang perlu disetujui tim: Kaprodi memutuskan setelah Dosen PA (dua tahap penuh); penolakan di tahap mana pun mengembalikan KRS ke Mahasiswa dan melepas kursi.
+
+- `krs.cancel`: Mahasiswa membatalkan KRS miliknya yang sudah disetujui, hanya pada jendela KRS atau jendela perubahan KRS, dengan alasan; ditolak bila kelasnya sudah berjalan (ada presensi atau nilai).
+- `krs.override` (hanya Staf Akademik, E-03): tambah atau lepas satu kelas pada KRS `disetujui` dengan alasan wajib dan audit `krs.override`. Boleh melewati jendela, prasyarat, dan kuota penuh; tidak pernah melewati 24 SKS, bentrok, duplikasi, atau prodi mahasiswa. Asumsi yang perlu disetujui tim: kelas penuh dinaikkan kuotanya satu (database menjaga filled <= quota); override hanya pada KRS yang sudah disetujui penuh.
 
 ## Jadwal kelas (T-01, I-02, R-01)
 - Menyusun jadwal memakai izin `class.write` (`PUT /class-offerings/{id}/schedules`): Staf Akademik semua prodi, Staf Prodi hanya kelas prodinya (prodi lain 404). Membaca jadwal satu kelas ikut `master.read` (Mahasiswa hanya kelas prodinya). Admin hanya melihat.

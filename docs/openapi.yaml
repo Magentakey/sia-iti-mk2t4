@@ -735,7 +735,7 @@ paths:
       tags: [Akademik]
       operationId: withdrawMyKrs
       summary: Tarik pengajuan, kembali ke draf dan kursi dilepas (Mahasiswa)
-      description: Hanya saat status diajukan. Setelah Dosen PA menyetujui tidak bisa ditarik (pembatalan menyusul).
+      description: Hanya saat status diajukan. Setelah Dosen PA menyetujui gunakan pembatalan (`/krs/mine/cancel`).
       responses:
         '200': { $ref: '#/components/responses/KrsOne' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -746,6 +746,37 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /krs/mine/cancel:
+    post:
+      tags: [Akademik]
+      operationId: cancelMyKrs
+      summary: Batalkan KRS yang sudah disetujui (Mahasiswa)
+      description: >
+        Untuk status `disetujui_pa` atau `disetujui`, hanya pada jendela KRS atau jendela perubahan KRS menurut jam
+        server (409 `krs_closed`). `reason` wajib 5-500 karakter. Kursi dilepas, persetujuan dihapus, KRS kembali
+        `draf` (pilihan kelas tetap). Ditolak bila sudah ada presensi atau nilai pada salah satu kelasnya (409
+        `krs_in_use`). Audit `krs.cancel`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200': { $ref: '#/components/responses/KrsOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Status tidak sesuai (`invalid_status`), jendela tertutup (`krs_closed`), atau kelas sudah berjalan (`krs_in_use`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /krs:
     get:
@@ -794,6 +825,43 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /krs/{id}/override:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Akademik]
+      operationId: overrideKrs
+      summary: Override Staf Akademik, tambah atau lepas satu kelas pada KRS yang disetujui
+      description: >
+        Hanya KRS berstatus `disetujui` pada periode aktif (409 `invalid_status`, `period_closed`). `reason` wajib
+        5-500 karakter. Tambah (`add`) boleh melewati jendela KRS, prasyarat, dan kuota penuh (kuota kelas naik satu);
+        tidak pernah melewati 24 SKS, bentrok jadwal, duplikasi mata kuliah, atau prodi mahasiswa (422 `classId`).
+        Lepas (`remove`) menyisakan minimal satu kelas (422) dan ditolak bila sudah ada presensi atau nilai (409
+        `krs_in_use`). Audit `krs.override` memuat kelas lama dan baru, alasan, dan penanda `overQuota`,
+        `prerequisitesMet`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, classId, reason]
+              properties:
+                action: { type: string, enum: [add, remove] }
+                classId: { $ref: '#/components/schemas/Ulid' }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200': { $ref: '#/components/responses/KrsOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Status bukan disetujui (`invalid_status`), periode tidak aktif (`period_closed`), atau kelas sudah berjalan (`krs_in_use`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /krs/{id}/decision:
     parameters:
@@ -1940,6 +2008,7 @@ components:
             krsOpenAt: { type: string, format: date-time, nullable: true }
             krsCloseAt: { type: string, format: date-time, nullable: true }
         krsOpen: { type: boolean }
+        krsChangeOpen: { type: boolean, description: Jendela perubahan KRS terbuka (krsChangeOpenAt sampai krsChangeCloseAt menurut jam server) }
         creditLimit: { type: integer, example: 19, description: 24 bila IPK 3,00 atau lebih, selain itu 19 (tanpa nilai 19) }
         hasAdvisor: { type: boolean }
         krs:

@@ -31,6 +31,26 @@ class KrsRules
             && $now->lessThanOrEqualTo($period->krs_close_at);
     }
 
+    /** Jendela perubahan KRS (krs_change_open_at sampai krs_change_close_at) terbuka menurut jam server. */
+    public static function isChangeOpen(AcademicPeriod $period): bool
+    {
+        $now = now();
+
+        return $period->status === 'aktif'
+            && $period->krs_change_open_at !== null
+            && $period->krs_change_close_at !== null
+            && $now->greaterThanOrEqualTo($period->krs_change_open_at)
+            && $now->lessThanOrEqualTo($period->krs_change_close_at);
+    }
+
+    /** Apakah mahasiswa sudah punya presensi atau nilai pada kelas ini (kelas sudah berjalan untuknya). */
+    public static function classInUse(string $studentId, string $classId): bool
+    {
+        return DB::table('class_grades')->where('class_id', $classId)->where('student_id', $studentId)->exists()
+            || DB::table('attendances')->join('class_meetings', 'class_meetings.id', '=', 'attendances.meeting_id')
+                ->where('class_meetings.class_id', $classId)->where('attendances.student_id', $studentId)->exists();
+    }
+
     public static function assertOpen(AcademicPeriod $period): void
     {
         if (! self::isOpen($period)) {

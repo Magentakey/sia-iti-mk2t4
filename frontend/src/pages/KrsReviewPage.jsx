@@ -60,6 +60,29 @@ export default function KrsReviewPage() {
     }
   }
 
+  async function override(action, classId) {
+    const reason = window.prompt('Alasan override (min. 5 karakter). Tercatat di audit log:');
+    if (!reason) return;
+    setDetail((x) => ({ ...x, saving: true, error: '' }));
+    try {
+      const res = await api(`/krs/${detail.krs.id}/override`, { method: 'POST', body: { action, classId, reason } });
+      setDetail((x) => ({ ...x, krs: res.data, saving: false, addId: '' }));
+      setNotice(action === 'add' ? 'Kelas ditambahkan ke KRS.' : 'Kelas dilepas dari KRS.');
+      load();
+    } catch (err) {
+      const d = err.payload?.error?.details;
+      setDetail((x) => ({ ...x, saving: false, error: d?.classId?.[0] || d?.reason?.[0] || err.message }));
+    }
+  }
+
+  useEffect(() => {
+    const k0 = detail?.krs;
+    if (!k0 || user.role !== 'staf_akademik' || k0.status !== 'disetujui') return;
+    api(`/class-offerings?periodId=${k0.periodId}&studyProgramId=${k0.studyProgramId}&perPage=100`)
+      .then((res) => setDetail((x) => (x ? { ...x, options: res.data } : x)))
+      .catch(() => {});
+  }, [detail?.krs?.id, detail?.krs?.status, user.role]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function decide(decision) {
     setDetail((d) => ({ ...d, saving: true, error: '' }));
     try {
@@ -159,6 +182,25 @@ export default function KrsReviewPage() {
             )}
             {k.head?.decidedByName && (
               <p className="t-body muted">Kaprodi {k.head.decidedByName} ({fmtDate(k.head.decidedAt)}){k.head.note ? `: ${k.head.note}` : ''}</p>
+            )}
+            {user.role === 'staf_akademik' && k.status === 'disetujui' && (
+              <div className="form-grid">
+                <h3 className="t-h16">Override Staf Akademik</h3>
+                <p className="t-caption muted">Boleh melewati jendela KRS, prasyarat, dan kuota penuh. Tidak melewati 24 SKS, bentrok jadwal, atau prodi mahasiswa. Alasan wajib dan tercatat.</p>
+                <div className="toolbar toolbar-wide">
+                  <Select
+                    label="Tambah kelas" value={detail.addId || ''}
+                    onChange={(e) => setDetail({ ...detail, addId: e.target.value })}
+                    options={[{ value: '', label: 'Pilih kelas' }, ...(detail.options || []).filter((c) => !k.classes.some((x) => x.id === c.id)).map((c) => ({ value: c.id, label: `${c.courseCode} ${c.courseName} kelas ${c.name} (${c.filled}/${c.quota})` }))]}
+                  />
+                  <Button type="button" disabled={detail.saving || !detail.addId} onClick={() => override('add', detail.addId)}>Tambah</Button>
+                </div>
+                <div className="toolbar toolbar-wide">
+                  {k.classes.length > 1 && k.classes.map((c) => (
+                    <Button key={c.id} type="button" variant="secondary" disabled={detail.saving} onClick={() => override('remove', c.id)}>Lepas {c.courseCode}</Button>
+                  ))}
+                </div>
+              </div>
             )}
             {k.myStage && (
               <div>

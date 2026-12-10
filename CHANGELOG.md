@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 23:55 10/12/2026 · v1.20.0 · Pembatalan KRS dan override Staf Akademik (STRIDE T-01, E-01, E-03, R-01)
+- `POST /krs/mine/cancel` (izin `krs.cancel`, Mahasiswa): membatalkan KRS berstatus `disetujui_pa` atau `disetujui`, hanya pada jendela KRS atau jendela perubahan KRS (409 `krs_closed`), alasan wajib 5-500 karakter. Kursi dilepas, persetujuan dihapus, KRS kembali `draf` dengan pilihan kelas tetap. Ditolak bila sudah ada presensi atau nilai pada salah satu kelasnya (409 `krs_in_use`). Audit `krs.cancel`.
+- `POST /krs/{id}/override` (izin `krs.override`, hanya Staf Akademik): `add` atau `remove` satu kelas pada KRS `disetujui` di periode aktif, alasan wajib. Tambah boleh melewati jendela KRS, prasyarat, dan kuota penuh (kuota kelas naik satu, sebab database menjaga filled <= quota); tidak pernah melewati 24 SKS, bentrok jadwal, duplikasi mata kuliah, atau prodi mahasiswa (422). Lepas menyisakan minimal satu kelas dan ditolak bila kelas sudah berjalan. Audit `krs.override` memuat kelas lama dan baru, alasan, `overQuota`, `quotaBefore`, `prerequisitesMet`.
+- `GET /krs/mine` menambah `krsChangeOpen`.
+- Frontend: tombol Batalkan KRS di halaman KRS Mahasiswa; bagian Override Staf Akademik di detail KRS (tambah kelas dari kelas prodi mahasiswa, lepas kelas).
+- Asumsi (perlu disetujui tim): jendela perubahan KRS (`krs_change_open_at` sampai `krs_change_close_at`) dipakai untuk pembatalan; override hanya pada KRS yang sudah disetujui penuh; kuota dinaikkan satu saat override ke kelas penuh.
+- Tidak ada migrasi baru. Sandbox: 453 tes lulus (3247 assertion), grup stride 422 lulus, Pint bersih, build frontend berhasil. Status: belum diuji tim di lokal atau CI.
+
 ### 23:40 10/12/2026 · v1.19.0 · Laporan agregat per prodi (STRIDE I-02, R-01)
 - `GET /reports/overview?periodId=&prodiId=` (izin `report.view`): per prodi jumlah mahasiswa, KRS per status, kelas dan keterisian kuota, rata-rata dan kelulusan serta sebaran huruf dari kelas yang nilainya terkunci, dan jumlah mahasiswa layak ujian (kehadiran minimal 75%). Hanya angka agregat, tanpa id, nama, atau username orang. Tanpa `periodId` dipakai periode aktif.
 - Cakupan: Pimpinan, Staf Akademik, dan Admin lintas prodi; Staf Prodi hanya prodinya (prodi lain 404); Mahasiswa dan Dosen 403. Untuk Pimpinan, kelompok kurang dari 5 orang disamarkan (`suppressed`, angka null). Setiap pembukaan laporan dicatat di audit `report.view`.
