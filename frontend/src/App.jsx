@@ -21,6 +21,7 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import MasterPage, { MASTER } from './pages/MasterPage';
 import ResetPassword from './pages/ResetPassword';
+import ReportPage from './pages/ReportPage';
 import Soon from './pages/Soon';
 
 const ADVISOR_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
@@ -29,6 +30,7 @@ const KRS_REVIEW_ROLES = ['dosen', 'staf_akademik', 'staf_prodi', 'admin'];
 const CORRECTION_ROLES = ['staf_akademik', 'admin', 'dosen'];
 const ATTENDANCE_STAFF_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
 const ATTENDANCE_READ_ROLES = ['dosen', ...ATTENDANCE_STAFF_ROLES];
+const REPORT_ROLES = ['staf_akademik', 'staf_prodi', 'admin', 'pimpinan'];
 const CURRICULUM_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
 
 function RequireAuth({ children }) {
@@ -88,6 +90,7 @@ export default function App() {
         />
         <Route path="presensi/kelas/:classId" element={ATTENDANCE_READ_ROLES.includes(user?.role) ? <AttendanceClassPage /> : <Navigate to="/" replace />} />
         <Route path="presensi/pertemuan/:meetingId" element={ATTENDANCE_READ_ROLES.includes(user?.role) ? <AttendanceMeetingPage /> : <Navigate to="/" replace />} />
+        <Route path="laporan" element={REPORT_ROLES.includes(user?.role) ? <ReportPage /> : <Navigate to="/" replace />} />
         {soonPaths.map((p) => <Route key={p} path={p} element={<Soon />} />)}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -30,6 +30,9 @@ return [
     'krs.own' => [Role::Mahasiswa->value],
     'krs.read' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Dosen->value],
     'krs.decide' => [Role::Dosen->value],
+    // Batalkan KRS yang sudah disetujui (Mahasiswa sendiri) dan override Staf Akademik pada KRS yang disetujui.
+    'krs.cancel' => [Role::Mahasiswa->value],
+    'krs.override' => [Role::StafAkademik->value],
     // Jadwal: tulis lewat class.write; jadwal pribadi untuk Mahasiswa (dari KRS) dan Dosen (kelas yang diampu).
     'schedule.mine' => [Role::Mahasiswa->value, Role::Dosen->value],
     // Nilai: dosen pengampu mengelola nilai kelasnya (relasi dicek di controller); koreksi pasca-kunci diajukan

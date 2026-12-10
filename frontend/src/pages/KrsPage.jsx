@@ -113,6 +113,21 @@ export default function KrsPage() {
     }
   }, 'Pengajuan ditarik. KRS kembali menjadi draf.');
 
+  const onCancel = () => {
+    const reason = window.prompt('Batalkan KRS yang sudah disetujui? Tulis alasan pembatalan (min. 5 karakter). KRS kembali menjadi draf dan kursi dilepas.');
+    if (!reason) return undefined;
+    return run(async () => {
+      setError('');
+      try {
+        await api('/krs/mine/cancel', { method: 'POST', body: { reason } });
+        return true;
+      } catch (err) {
+        showError(err);
+        return false;
+      }
+    }, 'KRS dibatalkan. KRS kembali menjadi draf.');
+  };
+
   const columns = [
     ...(editable ? [{
       key: '_pick', header: '',
@@ -206,6 +221,9 @@ export default function KrsPage() {
           </>
         )}
         {status === 'diajukan' && <Button variant="secondary" onClick={onWithdraw} disabled={busy}>Tarik pengajuan</Button>}
+        {(status === 'disetujui_pa' || status === 'disetujui') && (state?.krsOpen || state?.krsChangeOpen) && (
+          <Button variant="secondary" onClick={onCancel} disabled={busy}>Batalkan KRS</Button>
+        )}
       </div>
     </>
   );

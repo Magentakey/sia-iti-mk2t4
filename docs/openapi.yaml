@@ -20,6 +20,7 @@ tags:
   - name: Akademik
   - name: Nilai
   - name: Presensi
+  - name: Laporan
   - name: Audit
 
 paths:
@@ -734,7 +735,7 @@ paths:
       tags: [Akademik]
       operationId: withdrawMyKrs
       summary: Tarik pengajuan, kembali ke draf dan kursi dilepas (Mahasiswa)
-      description: Hanya saat status diajukan. Setelah Dosen PA menyetujui tidak bisa ditarik (pembatalan menyusul).
+      description: Hanya saat status diajukan. Setelah Dosen PA menyetujui gunakan pembatalan (`/krs/mine/cancel`).
       responses:
         '200': { $ref: '#/components/responses/KrsOne' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -745,6 +746,37 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /krs/mine/cancel:
+    post:
+      tags: [Akademik]
+      operationId: cancelMyKrs
+      summary: Batalkan KRS yang sudah disetujui (Mahasiswa)
+      description: >
+        Untuk status `disetujui_pa` atau `disetujui`, hanya pada jendela KRS atau jendela perubahan KRS menurut jam
+        server (409 `krs_closed`). `reason` wajib 5-500 karakter. Kursi dilepas, persetujuan dihapus, KRS kembali
+        `draf` (pilihan kelas tetap). Ditolak bila sudah ada presensi atau nilai pada salah satu kelasnya (409
+        `krs_in_use`). Audit `krs.cancel`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200': { $ref: '#/components/responses/KrsOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Status tidak sesuai (`invalid_status`), jendela tertutup (`krs_closed`), atau kelas sudah berjalan (`krs_in_use`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /krs:
     get:
@@ -793,6 +825,43 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /krs/{id}/override:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Akademik]
+      operationId: overrideKrs
+      summary: Override Staf Akademik, tambah atau lepas satu kelas pada KRS yang disetujui
+      description: >
+        Hanya KRS berstatus `disetujui` pada periode aktif (409 `invalid_status`, `period_closed`). `reason` wajib
+        5-500 karakter. Tambah (`add`) boleh melewati jendela KRS, prasyarat, dan kuota penuh (kuota kelas naik satu);
+        tidak pernah melewati 24 SKS, bentrok jadwal, duplikasi mata kuliah, atau prodi mahasiswa (422 `classId`).
+        Lepas (`remove`) menyisakan minimal satu kelas (422) dan ditolak bila sudah ada presensi atau nilai (409
+        `krs_in_use`). Audit `krs.override` memuat kelas lama dan baru, alasan, dan penanda `overQuota`,
+        `prerequisitesMet`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, classId, reason]
+              properties:
+                action: { type: string, enum: [add, remove] }
+                classId: { $ref: '#/components/schemas/Ulid' }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200': { $ref: '#/components/responses/KrsOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Status bukan disetujui (`invalid_status`), periode tidak aktif (`period_closed`), atau kelas sudah berjalan (`krs_in_use`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /krs/{id}/decision:
     parameters:
@@ -1361,6 +1430,37 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /reports/overview:
+    get:
+      tags: [Laporan]
+      operationId: getReportOverview
+      summary: Laporan agregat per prodi untuk satu periode
+      description: >
+        Hanya angka ringkasan per prodi, tanpa data per orang. `periodId` kosong = periode berstatus aktif (tidak ada:
+        `period` null dan angka periode kosong); id periode tidak dikenal 404. Staf Prodi hanya prodinya (`prodiId`
+        prodi lain 404); Staf Akademik dan Admin lintas prodi dengan filter `prodiId` opsional. Untuk Pimpinan kelompok
+        kurang dari `minGroup` (5) orang disamarkan (`suppressed: true`, angka null) supaya tidak mengenali individu.
+        Nilai dihitung dari kelas yang nilainya terkunci. Kehadiran: `eligible` = peserta dengan kehadiran minimal
+        `minPercent`. Setiap pembukaan laporan dicatat di audit (`report.view`).
+      parameters:
+        - { name: periodId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+        - { name: prodiId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+      responses:
+        '200':
+          description: Laporan agregat
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ReportOverview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /attendance/mine:
     get:
       tags: [Presensi]
@@ -1908,6 +2008,7 @@ components:
             krsOpenAt: { type: string, format: date-time, nullable: true }
             krsCloseAt: { type: string, format: date-time, nullable: true }
         krsOpen: { type: boolean }
+        krsChangeOpen: { type: boolean, description: Jendela perubahan KRS terbuka (krsChangeOpenAt sampai krsChangeCloseAt menurut jam server) }
         creditLimit: { type: integer, example: 19, description: 24 bila IPK 3,00 atau lebih, selain itu 19 (tanpa nilai 19) }
         hasAdvisor: { type: boolean }
         krs:
@@ -2088,6 +2189,69 @@ components:
             percent: { type: number, nullable: true }
             eligible: { type: boolean, nullable: true, description: Kehadiran minimal 75% }
 
+    ReportOverview:
+      type: object
+      properties:
+        period:
+          nullable: true
+          type: object
+          properties:
+            id: { $ref: '#/components/schemas/Ulid' }
+            academicYear: { type: string }
+            semester: { type: string }
+            status: { type: string }
+        minGroup: { type: integer, nullable: true, description: Ukuran kelompok minimal untuk Pimpinan; null untuk role lain }
+        programs:
+          type: array
+          items:
+            type: object
+            properties:
+              prodiId: { $ref: '#/components/schemas/Ulid' }
+              code: { type: string }
+              name: { type: string }
+              students: { type: integer }
+              krs:
+                nullable: true
+                type: object
+                description: Jumlah KRS per status; `total` dan status null dengan `suppressed` benar bila disamarkan
+                additionalProperties: true
+              classes:
+                nullable: true
+                type: object
+                properties:
+                  total: { type: integer }
+                  quota: { type: integer }
+                  filled: { type: integer }
+                  fillRate: { type: number, nullable: true }
+              grades:
+                nullable: true
+                type: object
+                properties:
+                  classes: { type: integer }
+                  lockedClasses: { type: integer }
+                  students: { type: integer }
+                  suppressed: { type: boolean }
+                  average: { type: number, nullable: true }
+                  passRate: { type: number, nullable: true }
+                  distribution: { type: object, nullable: true, additionalProperties: { type: integer } }
+              attendance:
+                nullable: true
+                type: object
+                properties:
+                  participants: { type: integer }
+                  measured: { type: integer }
+                  suppressed: { type: boolean }
+                  eligible: { type: integer, nullable: true }
+                  notEligible: { type: integer, nullable: true }
+                  eligibleRate: { type: number, nullable: true }
+                  minPercent: { type: integer }
+        totals:
+          type: object
+          properties:
+            students: { type: integer }
+            classes: { type: integer }
+            quota: { type: integer }
+            filled: { type: integer }
     ClassAttendance:
       type: object
       properties:
