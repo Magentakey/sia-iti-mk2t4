@@ -2,15 +2,19 @@
 
 use App\Http\Controllers\AcademicPeriodController;
 use App\Http\Controllers\AdvisorAssignmentController;
+use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClassOfferingController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CurriculumController;
+use App\Http\Controllers\GradeController;
+use App\Http\Controllers\GradeCorrectionController;
 use App\Http\Controllers\KrsController;
 use App\Http\Controllers\LecturerController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\RoomController;
+use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudyProgramController;
@@ -62,6 +66,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/courses/{id}', [CourseController::class, 'show']);
             Route::get('/class-offerings', [ClassOfferingController::class, 'index']);
             Route::get('/class-offerings/{id}', [ClassOfferingController::class, 'show']);
+            Route::get('/class-offerings/{id}/schedules', [ScheduleController::class, 'show']);
             Route::get('/curricula', [CurriculumController::class, 'index']);
             Route::get('/curricula/{id}', [CurriculumController::class, 'show']);
             Route::get('/rooms', [RoomController::class, 'index']);
@@ -98,6 +103,32 @@ Route::prefix('v1')->group(function () {
             Route::patch('/curricula/{id}', [CurriculumController::class, 'update']);
             Route::put('/curricula/{id}/courses', [CurriculumController::class, 'syncCourses']);
         });
+        // Nilai (v1.17.0). Dosen pengampu mengelola nilai kelasnya; relasi dicek di controller.
+        Route::get('/class-offerings/{id}/grades', [GradeController::class, 'show'])->middleware('permission:grade.class.read');
+        Route::middleware('permission:grade.manage')->group(function () {
+            Route::put('/class-offerings/{id}/grade-components', [GradeController::class, 'saveComponents']);
+            Route::put('/class-offerings/{id}/grades', [GradeController::class, 'saveScores']);
+            Route::post('/class-offerings/{id}/grades/lock', [GradeController::class, 'lock']);
+        });
+        Route::get('/grades/mine', [GradeController::class, 'mine'])->middleware('permission:grade.own');
+        Route::get('/students/{id}/transcript', [GradeController::class, 'transcript'])->middleware('permission:grade.student.read');
+        Route::get('/grade-corrections', [GradeCorrectionController::class, 'index'])->middleware('permission:grade.correction.read');
+        Route::post('/grade-corrections', [GradeCorrectionController::class, 'store'])->middleware('permission:grade.correct');
+        Route::post('/grade-corrections/{id}/decision', [GradeCorrectionController::class, 'decision'])->middleware('permission:grade.correction.decide');
+        Route::get('/class-offerings/{id}/meetings', [AttendanceController::class, 'meetings'])->middleware('permission:attendance.class.read');
+        Route::get('/class-offerings/{id}/attendance', [AttendanceController::class, 'summary'])->middleware('permission:attendance.class.read');
+        Route::get('/class-meetings/{id}', [AttendanceController::class, 'show'])->middleware('permission:attendance.class.read');
+        Route::middleware('permission:attendance.manage')->group(function () {
+            Route::post('/class-offerings/{id}/meetings', [AttendanceController::class, 'open']);
+            Route::put('/class-meetings/{id}/attendance', [AttendanceController::class, 'save']);
+            Route::patch('/class-meetings/{id}', [AttendanceController::class, 'reschedule']);
+            Route::delete('/class-meetings/{id}', [AttendanceController::class, 'cancel']);
+            Route::post('/class-meetings/{id}/close', [AttendanceController::class, 'close']);
+            Route::post('/class-meetings/{id}/reopen', [AttendanceController::class, 'reopen']);
+        });
+        Route::post('/class-meetings/{id}/attendance/correction', [AttendanceController::class, 'correct'])->middleware('permission:attendance.correct');
+        Route::get('/attendance/mine', [AttendanceController::class, 'mine'])->middleware('permission:attendance.own');
+        Route::get('/schedule/mine', [ScheduleController::class, 'mine'])->middleware('permission:schedule.mine');
         // KRS (v1.15.0). /krs/mine didaftarkan sebelum /krs/{id} supaya "mine" tidak dibaca sebagai id.
         Route::middleware('permission:krs.own')->group(function () {
             Route::get('/krs/mine', [KrsController::class, 'mine']);
@@ -114,6 +145,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:class.write')->group(function () {
             Route::post('/class-offerings', [ClassOfferingController::class, 'store']);
             Route::patch('/class-offerings/{id}', [ClassOfferingController::class, 'update']);
+            Route::put('/class-offerings/{id}/schedules', [ScheduleController::class, 'replace']);
         });
     });
 });

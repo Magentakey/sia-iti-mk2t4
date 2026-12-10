@@ -11,6 +11,7 @@ use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\Listing;
 use App\Support\ProgramScope;
+use App\Support\ScheduleRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,10 +25,11 @@ class ClassOfferingController extends Controller
         $request->validate(Listing::rules() + [
             'periodId' => ['sometimes', 'string', 'ulid'],
             'studyProgramId' => ['sometimes', 'string', 'ulid'],
+            'lecturerId' => ['sometimes', 'string', 'ulid'],
         ]);
 
         // Mahasiswa hanya melihat kelas program studinya sendiri (I-02); role lain terbuka sebagai referensi.
-        $query = ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram']);
+        $query = ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram', 'schedules.room']);
         if ($request->user()->role === Role::Mahasiswa) {
             ProgramScope::limitToOwn($request->user(), $query);
         }
@@ -35,6 +37,7 @@ class ClassOfferingController extends Controller
         $page = $query
             ->when($request->query('periodId'), fn ($q, $v) => $q->where('period_id', $v))
             ->when($request->query('studyProgramId'), fn ($q, $v) => $q->where('study_program_id', $v))
+            ->when($request->query('lecturerId'), fn ($q, $v) => $q->where('lecturer_id', $v))
             ->orderBy('course_id')
             ->orderBy('name')
             ->paginate(Listing::perPage($request));
@@ -44,7 +47,7 @@ class ClassOfferingController extends Controller
 
     public function show(Request $request, string $id): JsonResponse
     {
-        $class = ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram'])->findOrFail($id);
+        $class = ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram', 'schedules.room'])->findOrFail($id);
         if ($request->user()->role === Role::Mahasiswa) {
             ProgramScope::hideUnlessReadable($request->user(), $class->study_program_id);
         }
@@ -64,7 +67,7 @@ class ClassOfferingController extends Controller
 
         Audit::record('class_offering.create', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, new: $data);
 
-        return ApiResponse::success($this->item($class->refresh()->load(['course', 'period', 'lecturer', 'studyProgram'])), 'Kelas ditambahkan.', 201);
+        return ApiResponse::success($this->item($class->refresh()->load(['course', 'period', 'lecturer', 'studyProgram', 'schedules.room'])), 'Kelas ditambahkan.', 201);
     }
 
     public function update(Request $request, string $id): JsonResponse
@@ -79,6 +82,14 @@ class ClassOfferingController extends Controller
         }
 
         $data = $this->validated($request, $class);
+
+        // Nilai sudah dikunci: mata kuliah, periode, dan dosen pengampu tidak boleh berpindah (R-02).
+        if ($class->grades_locked_at !== null
+            && (isset($data['course_id']) && $data['course_id'] !== $class->course_id
+                || isset($data['period_id']) && $data['period_id'] !== $class->period_id
+                || isset($data['lecturer_id']) && $data['lecturer_id'] !== $class->lecturer_id)) {
+            return ApiResponse::error('Nilai kelas sudah dikunci, mata kuliah, periode, dan dosen pengampunya tidak dapat diubah.', 409, 'grades_locked');
+        }
 
         // Kelas yang sudah dipilih di KRS: periode dan mata kuliahnya tidak boleh berpindah (T-01).
         if ((isset($data['period_id']) && $data['period_id'] !== $class->period_id || isset($data['course_id']) && $data['course_id'] !== $class->course_id)
@@ -100,12 +111,23 @@ class ClassOfferingController extends Controller
             throw ValidationException::withMessages(['quota' => "Kuota tidak boleh kurang dari jumlah terisi ({$class->filled})."]);
         }
 
+        // Jadwal sudah ada: kuota harus muat di ruangnya dan dosen pengganti tidak boleh bentrok (diperiksa dalam kunci periode).
+        if (isset($data['quota']) || isset($data['lecturer_id'])) {
+            ScheduleRules::lockPeriod($class->period_id);
+            if (isset($data['quota'])) {
+                ScheduleRules::assertQuotaFits($class, $data['quota']);
+            }
+            if (isset($data['lecturer_id']) && $data['lecturer_id'] !== $class->lecturer_id) {
+                ScheduleRules::assertLecturerFree($class, $data['lecturer_id']);
+            }
+        }
+
         $old = $class->only(array_keys($data));
         $class->update($data);
 
         Audit::record('class_offering.update', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, old: $old, new: $class->only(array_keys($data)));
 
-        return ApiResponse::success($this->item($class->load(['course', 'period', 'lecturer', 'studyProgram'])), 'Kelas diperbarui.');
+        return ApiResponse::success($this->item($class->load(['course', 'period', 'lecturer', 'studyProgram', 'schedules.room'])), 'Kelas diperbarui.');
     }
 
     private function validated(Request $request, ?ClassOffering $current = null): array
@@ -204,6 +226,10 @@ class ClassOfferingController extends Controller
             'name' => $c->name,
             'quota' => $c->quota,
             'filled' => $c->filled,
+            'gradesLocked' => $c->grades_locked_at !== null,
+            'schedule' => $c->relationLoaded('schedules')
+                ? $c->schedules->map(fn ($s) => ScheduleController::slot($s))->all()
+                : [],
         ];
     }
 }

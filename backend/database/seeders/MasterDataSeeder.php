@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\AcademicPeriod;
 use App\Models\AdvisorAssignment;
 use App\Models\ClassOffering;
+use App\Models\ClassSchedule;
 use App\Models\Course;
 use App\Models\Curriculum;
 use App\Models\Room;
@@ -65,15 +66,18 @@ class MasterDataSeeder extends Seeder
         }
 
         if ($dosen) {
-            foreach ([$algo, $struktur, $basisData] as $course) {
-                ClassOffering::create([
+            $rooms = Room::orderBy('code')->get()->values();
+            foreach ([$algo, $struktur, $basisData] as $i => $course) {
+                $class = ClassOffering::create([
                     'course_id' => $course->id,
                     'period_id' => $period->id,
                     'lecturer_id' => $dosen->id,
                     'study_program_id' => $ti?->id ?? $dosen->study_program_id,
                     'name' => 'A',
-                    'quota' => 40,
+                    'quota' => 30,
                 ]);
+                // Jadwal contoh: tiap kelas satu hari berbeda, jam 08.00-10.30, ruang bergantian (tidak bentrok).
+                ClassSchedule::create(['class_id' => $class->id, 'day' => $i + 1, 'start_minute' => 480, 'end_minute' => 630, 'room_id' => $rooms[$i % $rooms->count()]->id]);
             }
         }
     }

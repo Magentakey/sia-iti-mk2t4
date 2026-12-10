@@ -7,14 +7,14 @@ use App\Models\ClassOffering;
 use App\Models\User;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Aturan KRS yang diputuskan server (T-01). Urutan validasi saat mengajukan (docs/domain.md):
  * jendela periode dan status aktif, duplikasi, prasyarat, bentrok, batas SKS, kuota.
  *
- * Belum ada, menunggu modul lain (lihat CHANGELOG): prasyarat dan batas SKS dari IPK (modul nilai),
- * bentrok jadwal (modul jadwal), blokir tagihan (modul tagihan). Tempatnya di assertSelection.
+ * Belum ada, menunggu modul lain (lihat CHANGELOG): blokir tagihan (modul tagihan). Tempatnya di assertSelection.
  * Kuota tidak dicek di sini karena harus atomik: lihat KrsController::holdSeats.
  */
 class KrsRules
@@ -54,7 +54,7 @@ class KrsRules
             throw ValidationException::withMessages(['classIds' => 'Akun Anda belum memiliki program studi. Hubungi Staf Prodi.']);
         }
 
-        $found = ClassOffering::with('course')->whereIn('id', $ids)->get()->keyBy('id');
+        $found = ClassOffering::with(['course', 'schedules'])->whereIn('id', $ids)->get()->keyBy('id');
 
         $errors = [];
         $classes = collect();
@@ -75,7 +75,7 @@ class KrsRules
         return $classes;
     }
 
-    /** Duplikasi mata kuliah, lalu batas SKS. (Prasyarat dan bentrok: belum, lihat catatan di atas.) */
+    /** Duplikasi mata kuliah, prasyarat, bentrok jadwal, lalu batas SKS. */
     public static function assertSelection(User $student, Collection $classes): void
     {
         $seen = [];
@@ -90,10 +90,70 @@ class KrsRules
             throw ValidationException::withMessages($errors);
         }
 
+        self::assertPrerequisites($student, $classes);
+        self::assertNoConflicts($classes);
+
         $total = self::totalCredits($classes);
         $limit = CreditLimit::for($student);
         if ($total > $limit) {
             throw ValidationException::withMessages(['classIds' => "Total SKS {$total} melebihi batas {$limit} SKS."]);
+        }
+    }
+
+    /**
+     * Prasyarat: setiap prasyarat mata kuliah harus sudah lulus (nilai terkunci, minimal D) sebelumnya. Mata kuliah
+     * yang dipilih bersamaan di KRS yang sama tidak dihitung. Kesalahan dikunci pada kelas yang bersangkutan.
+     */
+    public static function assertPrerequisites(User $student, Collection $classes): void
+    {
+        $classes = $classes->values();
+        $courseIds = $classes->pluck('course_id')->all();
+        $edges = DB::table('course_prerequisites as e')
+            ->join('courses as k', 'k.id', '=', 'e.prerequisite_id')
+            ->whereIn('e.course_id', $courseIds)
+            ->get(['e.course_id', 'e.prerequisite_id', 'k.code', 'k.name']);
+        if ($edges->isEmpty()) {
+            return;
+        }
+
+        $passed = array_flip(Transcript::passedCourseIds($student->id));
+        $errors = [];
+        foreach ($classes as $i => $class) {
+            $missing = $edges->where('course_id', $class->course_id)->reject(fn ($e) => isset($passed[$e->prerequisite_id]));
+            if ($missing->isNotEmpty()) {
+                $errors["classIds.$i"] = 'Prasyarat belum lulus: '.$missing->map(fn ($e) => "{$e->code} {$e->name}")->implode(', ').'.';
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * Bentrok jadwal antar kelas pilihan (hari sama dan jam beririsan). Kesalahan dikunci pada kelas yang
+     * muncul belakangan. Kelas tanpa jadwal tidak bisa bentrok.
+     */
+    public static function assertNoConflicts(Collection $classes): void
+    {
+        $classes = $classes->values()->each->loadMissing(['schedules', 'course']);
+        $errors = [];
+        foreach ($classes as $j => $b) {
+            foreach ($classes as $i => $a) {
+                if ($i >= $j || isset($errors["classIds.$j"])) {
+                    continue;
+                }
+                foreach ($a->schedules as $x) {
+                    foreach ($b->schedules as $y) {
+                        if ($x->overlaps($y)) {
+                            $errors["classIds.$j"] = "Jadwal bentrok dengan {$a->course?->code} kelas {$a->name} ({$x->label()}).";
+                            break 2;
+                        }
+                    }
+                }
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
         }
     }
 

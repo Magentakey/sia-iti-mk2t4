@@ -30,6 +30,23 @@ return [
     'krs.own' => [Role::Mahasiswa->value],
     'krs.read' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Dosen->value],
     'krs.decide' => [Role::Dosen->value],
+    // Jadwal: tulis lewat class.write; jadwal pribadi untuk Mahasiswa (dari KRS) dan Dosen (kelas yang diampu).
+    'schedule.mine' => [Role::Mahasiswa->value, Role::Dosen->value],
+    // Nilai: dosen pengampu mengelola nilai kelasnya (relasi dicek di controller); koreksi pasca-kunci diajukan
+    // Staf Akademik dan diputuskan Kaprodi (relasi dicek di controller).
+    'grade.manage' => [Role::Dosen->value],
+    'grade.class.read' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
+    'grade.own' => [Role::Mahasiswa->value],
+    'grade.student.read' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
+    'grade.correct' => [Role::StafAkademik->value],
+    'grade.correction.read' => [Role::StafAkademik->value, Role::Admin->value, Role::Dosen->value],
+    'grade.correction.decide' => [Role::Dosen->value],
+    // Presensi: dosen pengampu membuka pertemuan dan mengisi (relasi dicek di controller, kunci menurut jam server);
+    // koreksi setelah terkunci hanya Staf Akademik; Mahasiswa melihat kehadirannya sendiri.
+    'attendance.manage' => [Role::Dosen->value],
+    'attendance.class.read' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
+    'attendance.own' => [Role::Mahasiswa->value],
+    'attendance.correct' => [Role::StafAkademik->value],
     'lecturer.read' => [Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
     'user.manage' => [Role::Admin->value],
     'audit.read' => [Role::Admin->value],

@@ -18,6 +18,8 @@ tags:
   - name: Akun
   - name: Master data
   - name: Akademik
+  - name: Nilai
+  - name: Presensi
   - name: Audit
 
 paths:
@@ -597,6 +599,10 @@ paths:
         - name: studyProgramId
           in: query
           schema: { $ref: '#/components/schemas/Ulid' }
+        - name: lecturerId
+          in: query
+          description: Hanya kelas yang diampu dosen ini
+          schema: { $ref: '#/components/schemas/Ulid' }
       responses:
         '200': { $ref: '#/components/responses/ClassList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -821,6 +827,554 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-offerings/{id}/schedules:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Akademik]
+      operationId: getClassSchedule
+      summary: Jadwal mingguan satu kelas
+      description: Mahasiswa hanya kelas prodinya (prodi lain 404).
+      responses:
+        '200': { $ref: '#/components/responses/ClassSchedule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Akademik]
+      operationId: replaceClassSchedule
+      summary: Ganti seluruh jadwal kelas secara atomik (Staf Akademik, Staf Prodi)
+      description: >
+        Maks 6 slot. Jam dalam HH:MM, hari 1 (Senin) sampai 7 (Minggu). Ditolak 422 per slot (`slots.N.field`) bila
+        format atau urutan jam salah, slot beririsan dalam kelas yang sama, ruang tidak aktif atau kapasitasnya di bawah
+        kuota, ruang atau dosen sudah dipakai kelas lain pada jam beririsan di periode yang sama. Staf Prodi hanya kelas
+        prodinya (lainnya 404). Hari, jam, dan ruang boleh diubah walau kelas sudah dipilih di KRS, asalkan jadwal baru tidak bentrok
+        dengan kelas lain di KRS mahasiswa pemilihnya (409 `class_in_use`). Periode selesai 409 `period_closed`. Audit `class_schedule.update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slots]
+              properties:
+                slots:
+                  type: array
+                  maxItems: 6
+                  items:
+                    type: object
+                    required: [day, startTime, endTime, roomId]
+                    properties:
+                      day: { type: integer, minimum: 1, maximum: 7 }
+                      startTime: { type: string, example: '08:00' }
+                      endTime: { type: string, example: '10:00' }
+                      roomId: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200': { $ref: '#/components/responses/ClassSchedule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "Periode selesai (`period_closed`) atau jadwal baru bentrok dengan kelas lain di KRS mahasiswa pemilih kelas (`class_in_use`)"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /schedule/mine:
+    get:
+      tags: [Akademik]
+      operationId: getMySchedule
+      summary: Jadwal saya (Mahasiswa dan Dosen)
+      description: >
+        Mahasiswa: kelas pada KRS yang menahan kursi (diajukan sampai disetujui) pada periode aktif atau periodId,
+        dengan krsStatus. Dosen: kelas yang ia ampu. Terurut hari lalu jam.
+      parameters:
+        - name: periodId
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200': { $ref: '#/components/responses/MySchedule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /class-offerings/{id}/grade-components:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [Nilai]
+      operationId: replaceGradeComponents
+      summary: Atur komponen penilaian kelas (Dosen pengampu)
+      description: >
+        Mengganti seluruh komponen secara atomik. 1 sampai 8 komponen, nama unik dalam kelas, bobot bilangan bulat
+        1 sampai 100 dan total harus 100. Komponen yang membawa `id` dipertahankan beserta nilainya (nama boleh bertukar);
+        komponen yang tidak disebut dihapus beserta nilai mentahnya. Hanya dosen pengampu kelas (lainnya 404).
+        Setelah nilai dikunci 409 `grades_locked`. Audit `grade.components`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [components]
+              properties:
+                components:
+                  type: array
+                  minItems: 1
+                  maxItems: 8
+                  items:
+                    type: object
+                    required: [name, weight]
+                    properties:
+                      id: { $ref: '#/components/schemas/Ulid' }
+                      name: { type: string, maxLength: 60, example: UTS }
+                      weight: { type: integer, minimum: 1, maximum: 100, example: 40 }
+      responses:
+        '200': { $ref: '#/components/responses/ClassGrades' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/GradesLocked' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-offerings/{id}/grades:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Nilai]
+      operationId: getClassGrades
+      summary: Komponen, peserta, dan nilai satu kelas
+      description: >
+        Peserta adalah mahasiswa dengan KRS `disetujui` pada kelas ini (setelah dikunci: yang memiliki nilai akhir).
+        Dosen hanya kelas yang ia ampu (lainnya 404); Staf Prodi hanya kelas prodinya (lainnya 404); Staf Akademik dan
+        Admin semua kelas. `canEdit` benar hanya untuk dosen pengampu sebelum kunci. Nilai akhir sebelum kunci hanyalah
+        pratinjau.
+      responses:
+        '200': { $ref: '#/components/responses/ClassGrades' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Nilai]
+      operationId: saveClassScores
+      summary: Simpan nilai mentah (Dosen pengampu)
+      description: >
+        Maks 2000 baris, atomik: satu baris salah menggagalkan semuanya. `score` 0 sampai 100 dengan maksimal dua
+        desimal; `null` menghapus nilai. Mahasiswa harus peserta dan komponen harus milik kelas ini (422 pada
+        `scores.N.studentId` atau `scores.N.componentId`). Setelah kunci 409 `grades_locked`. Audit `grade.save`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scores]
+              properties:
+                scores:
+                  type: array
+                  minItems: 1
+                  maxItems: 2000
+                  items:
+                    type: object
+                    required: [studentId, componentId, score]
+                    properties:
+                      studentId: { $ref: '#/components/schemas/Ulid' }
+                      componentId: { $ref: '#/components/schemas/Ulid' }
+                      score: { type: number, nullable: true, minimum: 0, maximum: 100, example: 85.5 }
+      responses:
+        '200': { $ref: '#/components/responses/ClassGrades' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/GradesLocked' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-offerings/{id}/grades/lock:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Nilai]
+      operationId: lockClassGrades
+      summary: Kunci nilai akhir kelas (Dosen pengampu)
+      description: >
+        Syarat: total bobot 100, ada peserta, dan semua peserta memiliki nilai di semua komponen (422 `students`
+        menyebut nama yang belum lengkap). Menghitung nilai akhir (jumlah nilai x bobot / 100, dua desimal), huruf, dan
+        bobot dalam satu transaksi. Tidak bisa dibuka lagi: perubahan sesudahnya hanya lewat koreksi nilai (BR-11).
+        Kunci kedua 409 `grades_locked`. Audit `grade.lock`.
+      responses:
+        '200': { $ref: '#/components/responses/ClassGrades' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/GradesLocked' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /grades/mine:
+    get:
+      tags: [Nilai]
+      operationId: getMyTranscript
+      summary: KHS dan IPK saya (Mahasiswa)
+      description: >
+        Hanya nilai yang sudah dikunci. IPK memakai nilai terbaik per mata kuliah (mengulang dihitung sekali), dibobot
+        SKS; IPS per periode dari nilai periode itu.
+      responses:
+        '200': { $ref: '#/components/responses/Transcript' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /students/{id}/transcript:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Nilai]
+      operationId: getStudentTranscript
+      summary: KHS satu mahasiswa untuk peninjau yang berhak
+      description: >
+        Staf Akademik dan Admin semua mahasiswa; Staf Prodi mahasiswa prodinya; Dosen hanya mahasiswa bimbingannya
+        (Dosen PA) atau prodi yang ia pimpin (Kaprodi). Di luar cakupan 404.
+      responses:
+        '200': { $ref: '#/components/responses/Transcript' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /grade-corrections:
+    get:
+      tags: [Nilai]
+      operationId: listGradeCorrections
+      summary: Daftar koreksi nilai
+      description: >
+        Staf Akademik dan Admin semua; Dosen hanya koreksi kelas prodi yang ia pimpin (Kaprodi). Filter `status`
+        (diajukan, disetujui, ditolak) dan `needsAction` (hanya yang bisa diputuskan akun ini).
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [diajukan, disetujui, ditolak] }
+        - name: needsAction
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/GradeCorrectionList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Nilai]
+      operationId: requestGradeCorrection
+      summary: Ajukan koreksi nilai akhir yang sudah dikunci (Staf Akademik)
+      description: >
+        Nilai akhir baru harus berbeda dari yang tersimpan; alasan wajib (minimal 5 karakter, maks 500). Satu koreksi
+        menunggu per nilai (409 `correction_pending`). Nilai belum berubah sampai Kaprodi menyetujui. Audit
+        `grade.correction.request`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [classId, studentId, newScore, reason]
+              properties:
+                classId: { $ref: '#/components/schemas/Ulid' }
+                studentId: { $ref: '#/components/schemas/Ulid' }
+                newScore: { type: number, minimum: 0, maximum: 100 }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '201': { $ref: '#/components/responses/GradeCorrectionOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Sudah ada koreksi yang menunggu (`correction_pending`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /grade-corrections/{id}/decision:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Nilai]
+      operationId: decideGradeCorrection
+      summary: Putuskan koreksi nilai (Kaprodi)
+      description: >
+        Hanya Kaprodi prodi kelas tersebut (dosen lain 404). Kaprodi yang juga pengampu kelas tidak boleh memutuskan
+        koreksi kelasnya sendiri (403 `forbidden`). Menolak wajib beralasan (`note`). Menyetujui memperbarui nilai
+        akhir, huruf, dan bobot; IPK ikut berubah. Koreksi yang sudah diputuskan 409 `invalid_status`. Audit
+        `grade.correction.decision`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [setuju, tolak] }
+                note: { type: string, maxLength: 500, description: Wajib bila tolak }
+      responses:
+        '200': { $ref: '#/components/responses/GradeCorrectionOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Koreksi sudah diputuskan (`invalid_status`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-offerings/{id}/meetings:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Presensi]
+      operationId: listClassMeetings
+      summary: Pertemuan dan slot jadwal satu kelas
+      description: >
+        Dosen hanya kelas yang ia ampu (lainnya 404); Staf Prodi hanya prodinya (lainnya 404); Staf Akademik dan Admin
+        semua. `slots[].openNow` benar bila hari dan jam server berada di dalam slot. `state`: dijadwalkan (belum
+        mulai), terbuka, ditutup, terkunci (jam selesai sudah lewat menurut jam server). `extra` benar untuk pertemuan
+        pengganti atau tambahan.
+      responses:
+        '200': { $ref: '#/components/responses/ClassMeetings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Presensi]
+      operationId: openClassMeeting
+      summary: Buka pertemuan dari slot jadwal atau jadwalkan kelas pengganti (Dosen pengampu)
+      description: >
+        Pilih salah satu cara (keduanya atau tidak satu pun: 422). (1) `slotId`: tanggal hari ini dan jam slot diambil
+        dari jam server pada zona kampus (`ACADEMIC_TIMEZONE`, bawaan Asia/Jakarta); hanya pada hari slot dan selama
+        jam slot (422 `slotId`). (2) `date`, `startTime`, `endTime` (H:i): kelas pengganti atau tambahan pada tanggal
+        dan jam pilihan dosen, hari ini atau nanti; tanggal atau jam yang sudah lewat ditolak (422), `endTime` harus
+        setelah `startTime`. Nomor pertemuan = urutan berikutnya (maks 16) dan harus mengikuti urutan waktu: mulai
+        tidak boleh lebih awal dari selesai pertemuan sebelumnya, selesai tidak boleh melewati mulai pertemuan
+        sesudahnya (422). Dosen tidak boleh bentrok dengan pertemuan atau kelas terjadwal lain miliknya (422). Satu
+        pertemuan per tanggal dan jam mulai (409 `meeting_exists`), periode selesai 409 `period_closed`. Audit
+        `attendance.meeting.open`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                slotId: { $ref: '#/components/schemas/Ulid' }
+                date: { type: string, format: date }
+                startTime: { type: string, example: '19:00' }
+                endTime: { type: string, example: '21:00' }
+                topic: { type: string, maxLength: 200, nullable: true }
+      responses:
+        '201': { $ref: '#/components/responses/ClassMeeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Pertemuan slot ini sudah dibuka (`meeting_exists`) atau periode selesai (`period_closed`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-offerings/{id}/attendance:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Presensi]
+      operationId: getClassAttendanceSummary
+      summary: Rekap kehadiran kelas
+      description: >
+        Persen = hadir / pertemuan selesai x 100 (izin dan sakit tidak dihitung hadir; pertemuan selesai tanpa catatan
+        dihitung alpa). Pertemuan selesai = ditutup dosen atau jam selesai lewat. `eligible` benar bila persen
+        minimal `minPercent` (75), null bila belum ada pertemuan selesai. Cakupan sama dengan daftar pertemuan.
+      responses:
+        '200': { $ref: '#/components/responses/ClassAttendance' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /class-meetings/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Presensi]
+      operationId: getClassMeeting
+      summary: Presensi satu pertemuan
+      description: Peserta adalah mahasiswa dengan KRS `disetujui`. `status` null berarti belum dicatat (dihitung alpa di rekap).
+      responses:
+        '200': { $ref: '#/components/responses/ClassMeeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Presensi]
+      operationId: rescheduleClassMeeting
+      summary: Pindahkan tanggal dan jam pertemuan (Dosen pengampu)
+      description: >
+        Untuk pertemuan yang belum mulai, atau pertemuan yang sudah mulai atau terlewat (mis. dosen sakit, kelas
+        Selasa dipindah ke Sabtu) dan seluruh catatan presensinya dihapus, status kembali menjadi
+        `dijadwalkan`. Bila ada catatan hadir, izin, sakit, atau koreksi, `reason` (5-500) wajib (422) dan ringkasan
+        yang terhapus (jumlah per status) disimpan di audit log. Tanggal dan jam baru harus belum lewat; aturan urutan nomor dan bentrok dosen
+        sama dengan pembukaan pertemuan (422). Audit `attendance.meeting.reschedule`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [date, startTime, endTime]
+              properties:
+                date: { type: string, format: date }
+                startTime: { type: string, example: '19:00' }
+                endTime: { type: string, example: '21:00' }
+                topic: { type: string, maxLength: 200, nullable: true }
+                reason: { type: string, minLength: 5, maxLength: 500, nullable: true }
+      responses:
+        '200': { $ref: '#/components/responses/ClassMeeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Bentrok tanggal dan jam (`meeting_exists`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Presensi]
+      operationId: cancelClassMeeting
+      summary: Batalkan pertemuan yang belum mulai (Dosen pengampu)
+      description: Hanya sebelum jam mulai (409 `meeting_started`). Nomor pertemuan sesudahnya turun satu. Audit `attendance.meeting.cancel`.
+      responses:
+        '200': { description: Dibatalkan }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Pertemuan sudah dimulai (`meeting_started`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /class-meetings/{id}/attendance:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [Presensi]
+      operationId: saveMeetingAttendance
+      summary: Isi atau ubah presensi (Dosen pengampu)
+      description: >
+        Hanya saat pertemuan terbuka dan jam selesai belum lewat (jam server). Jam lewat: 409 `meeting_locked`;
+        ditutup: 409 `meeting_closed`. Maks 500 baris, atomik. Mahasiswa harus peserta dan tidak boleh dobel
+        (422 `entries.N.studentId`). Audit `attendance.save`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entries]
+              properties:
+                entries:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [studentId, status]
+                    properties:
+                      studentId: { $ref: '#/components/schemas/Ulid' }
+                      status: { type: string, enum: [hadir, izin, sakit, alpa] }
+      responses:
+        '200': { $ref: '#/components/responses/ClassMeeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MeetingLocked' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-meetings/{id}/close:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Presensi]
+      operationId: closeClassMeeting
+      summary: Tutup pertemuan (Dosen pengampu)
+      description: Mahasiswa tanpa catatan dicatat alpa. Masih bisa dibuka lagi selama jam belum lewat. Audit `attendance.close`.
+      responses:
+        '200': { $ref: '#/components/responses/ClassMeeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MeetingLocked' }
+
+  /class-meetings/{id}/reopen:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Presensi]
+      operationId: reopenClassMeeting
+      summary: Buka lagi pertemuan yang ditutup (Dosen pengampu)
+      description: Hanya selama jam kuliah belum lewat (409 `meeting_locked` sesudahnya); pertemuan yang sudah terbuka 409 `meeting_open`. Audit `attendance.reopen`.
+      responses:
+        '200': { $ref: '#/components/responses/ClassMeeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MeetingLocked' }
+
+  /class-meetings/{id}/attendance/correction:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Presensi]
+      operationId: correctMeetingAttendance
+      summary: Koreksi presensi setelah terkunci (Staf Akademik)
+      description: >
+        Hanya setelah jam selesai lewat (sebelumnya 409 `meeting_open`). Alasan wajib (5 sampai 500 karakter), status
+        harus berbeda dari yang tercatat (tanpa catatan dianggap alpa). Alasan dan pelaku disimpan pada baris presensi;
+        status lama dan baru masuk audit `attendance.correction`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId, status, reason]
+              properties:
+                studentId: { $ref: '#/components/schemas/Ulid' }
+                status: { type: string, enum: [hadir, izin, sakit, alpa] }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200': { $ref: '#/components/responses/ClassMeeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Pertemuan belum selesai (`meeting_open`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /attendance/mine:
+    get:
+      tags: [Presensi]
+      operationId: getMyAttendance
+      summary: Kehadiran saya per kelas (Mahasiswa)
+      description: Kelas dengan KRS `disetujui` pada periode aktif atau `periodId`. Hanya pertemuan yang sudah selesai.
+      parameters:
+        - name: periodId
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200': { $ref: '#/components/responses/MyAttendance' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /lecturers:
     get:
@@ -1285,6 +1839,11 @@ components:
         name: { type: string, example: A }
         quota: { type: integer, example: 40 }
         filled: { type: integer, example: 12 }
+        gradesLocked: { type: boolean, description: Nilai kelas sudah dikunci, hanya baca }
+        schedule:
+          type: array
+          description: Ringkasan jadwal mingguan, hanya baca
+          items: { $ref: '#/components/schemas/ScheduleSlot' }
 
     KrsDecision:
       type: object
@@ -1304,6 +1863,9 @@ components:
         lecturerName: { type: string, nullable: true }
         quota: { type: integer }
         filled: { type: integer }
+        schedule:
+          type: array
+          items: { $ref: '#/components/schemas/ScheduleSlot' }
 
     Krs:
       type: object
@@ -1327,6 +1889,7 @@ components:
           enum: [pa, kaprodi]
           description: Tahap yang sedang menunggu keputusan akun ini, bila ada
         advisorName: { type: string, nullable: true, description: Hanya pada detail }
+        studentGpa: { type: number, nullable: true, description: IPK mahasiswa, hanya pada detail }
         classes:
           type: array
           description: Hanya pada detail
@@ -1345,12 +1908,229 @@ components:
             krsOpenAt: { type: string, format: date-time, nullable: true }
             krsCloseAt: { type: string, format: date-time, nullable: true }
         krsOpen: { type: boolean }
-        creditLimit: { type: integer, example: 19 }
+        creditLimit: { type: integer, example: 19, description: 24 bila IPK 3,00 atau lebih, selain itu 19 (tanpa nilai 19) }
         hasAdvisor: { type: boolean }
         krs:
           nullable: true
           allOf:
             - { $ref: '#/components/schemas/Krs' }
+
+    GradeComponent:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, example: UTS }
+        weight: { type: integer, example: 40 }
+
+    GradeStudentRow:
+      type: object
+      properties:
+        studentId: { $ref: '#/components/schemas/Ulid' }
+        studentName: { type: string }
+        studentIdentity: { type: string, nullable: true }
+        scores:
+          type: object
+          description: Nilai mentah per id komponen (null bila belum diisi)
+          additionalProperties: { type: number, nullable: true }
+        finalScore: { type: number, nullable: true, description: Pratinjau sebelum kunci, tetap setelah kunci }
+        letter: { type: string, nullable: true, enum: [A, AB, B, BC, C, D, E] }
+        points: { type: number, nullable: true, description: Bobot huruf 0 sampai 4 }
+
+    ClassGrades:
+      type: object
+      properties:
+        classId: { $ref: '#/components/schemas/Ulid' }
+        courseCode: { type: string }
+        courseName: { type: string }
+        credits: { type: integer }
+        className: { type: string }
+        locked: { type: boolean }
+        lockedAt: { type: string, format: date-time, nullable: true }
+        lockedByName: { type: string, nullable: true }
+        canEdit: { type: boolean }
+        components:
+          type: array
+          items: { $ref: '#/components/schemas/GradeComponent' }
+        students:
+          type: array
+          items: { $ref: '#/components/schemas/GradeStudentRow' }
+
+    TranscriptCourse:
+      type: object
+      properties:
+        classId: { $ref: '#/components/schemas/Ulid' }
+        courseCode: { type: string }
+        courseName: { type: string }
+        className: { type: string }
+        credits: { type: integer }
+        finalScore: { type: number }
+        letter: { type: string }
+        points: { type: number }
+
+    Transcript:
+      type: object
+      properties:
+        studentId: { $ref: '#/components/schemas/Ulid' }
+        studentName: { type: string }
+        studentIdentity: { type: string, nullable: true }
+        gpa: { type: number, nullable: true, description: IPK, null bila belum ada nilai }
+        passedCredits: { type: integer }
+        semesters:
+          type: array
+          items:
+            type: object
+            properties:
+              periodId: { $ref: '#/components/schemas/Ulid' }
+              label: { type: string, example: 2026/2027 ganjil }
+              credits: { type: integer }
+              gpa: { type: number, nullable: true, description: IPS }
+              courses:
+                type: array
+                items: { $ref: '#/components/schemas/TranscriptCourse' }
+
+    GradeCorrection:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        status: { type: string, enum: [diajukan, disetujui, ditolak] }
+        classId: { $ref: '#/components/schemas/Ulid' }
+        courseCode: { type: string }
+        courseName: { type: string }
+        className: { type: string }
+        studyProgramId: { $ref: '#/components/schemas/Ulid' }
+        studentId: { $ref: '#/components/schemas/Ulid' }
+        studentName: { type: string }
+        studentIdentity: { type: string, nullable: true }
+        oldFinalScore: { type: number }
+        oldLetter: { type: string }
+        newFinalScore: { type: number }
+        newLetter: { type: string }
+        reason: { type: string }
+        requestedByName: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        decidedByName: { type: string, nullable: true }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        decisionNote: { type: string, nullable: true }
+        canDecide: { type: boolean, description: Benar bila akun ini Kaprodi kelas, bukan pengampunya, dan status diajukan }
+
+    AttendanceCounts:
+      type: object
+      properties:
+        hadir: { type: integer }
+        izin: { type: integer }
+        sakit: { type: integer }
+        alpa: { type: integer }
+
+    MeetingItem:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        number: { type: integer, minimum: 1, maximum: 16 }
+        date: { type: string, format: date }
+        startTime: { type: string, example: '08:00' }
+        endTime: { type: string, example: '10:00' }
+        topic: { type: string, nullable: true }
+        state: { type: string, enum: [terbuka, ditutup, terkunci] }
+        counts: { $ref: '#/components/schemas/AttendanceCounts' }
+
+    ClassMeetings:
+      type: object
+      properties:
+        classId: { $ref: '#/components/schemas/Ulid' }
+        courseCode: { type: string }
+        courseName: { type: string }
+        className: { type: string }
+        canManage: { type: boolean }
+        serverTime: { type: string, format: date-time, description: Jam server pada zona kampus }
+        slots:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { $ref: '#/components/schemas/Ulid' }
+              label: { type: string, example: Senin 08:00-10:00 }
+              openNow: { type: boolean }
+        meetings:
+          type: array
+          items: { $ref: '#/components/schemas/MeetingItem' }
+
+    MeetingDetail:
+      allOf:
+        - { $ref: '#/components/schemas/MeetingItem' }
+        - type: object
+          properties:
+            classId: { $ref: '#/components/schemas/Ulid' }
+            courseCode: { type: string }
+            courseName: { type: string }
+            className: { type: string }
+            canEdit: { type: boolean }
+            canClose: { type: boolean }
+            canReopen: { type: boolean }
+            canCorrect: { type: boolean }
+            students:
+              type: array
+              items:
+                type: object
+                properties:
+                  studentId: { $ref: '#/components/schemas/Ulid' }
+                  studentName: { type: string }
+                  studentIdentity: { type: string, nullable: true }
+                  status: { type: string, nullable: true, enum: [hadir, izin, sakit, alpa] }
+                  corrected: { type: boolean }
+                  correctionReason: { type: string, nullable: true }
+
+    AttendanceStat:
+      allOf:
+        - { $ref: '#/components/schemas/AttendanceCounts' }
+        - type: object
+          properties:
+            total: { type: integer, description: Pertemuan yang sudah selesai }
+            percent: { type: number, nullable: true }
+            eligible: { type: boolean, nullable: true, description: Kehadiran minimal 75% }
+
+    ClassAttendance:
+      type: object
+      properties:
+        classId: { $ref: '#/components/schemas/Ulid' }
+        courseCode: { type: string }
+        courseName: { type: string }
+        className: { type: string }
+        minPercent: { type: integer, example: 75 }
+        finishedMeetings: { type: integer }
+        students:
+          type: array
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/AttendanceStat' }
+              - type: object
+                properties:
+                  studentId: { $ref: '#/components/schemas/Ulid' }
+                  studentName: { type: string }
+                  studentIdentity: { type: string, nullable: true }
+
+    ScheduleSlot:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        day: { type: integer, minimum: 1, maximum: 7 }
+        dayLabel: { type: string, example: Senin }
+        startTime: { type: string, example: '08:00' }
+        endTime: { type: string, example: '10:00' }
+        roomId: { $ref: '#/components/schemas/Ulid' }
+        roomCode: { type: string, example: T-101 }
+        roomName: { type: string }
+
+    MyScheduleEntry:
+      allOf:
+        - { $ref: '#/components/schemas/ScheduleSlot' }
+        - type: object
+          properties:
+            classId: { $ref: '#/components/schemas/Ulid' }
+            courseCode: { type: string }
+            courseName: { type: string }
+            className: { type: string }
+            lecturerName: { type: string, nullable: true }
+            krsStatus: { type: string, nullable: true, description: Hanya untuk Mahasiswa }
 
     ClassOfferingInput:
       type: object
@@ -1740,6 +2520,164 @@ components:
                     type: array
                     items: { $ref: '#/components/schemas/Krs' }
                   meta: { $ref: '#/components/schemas/Pagination' }
+    ClassSchedule:
+      description: Jadwal satu kelas
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      classId: { $ref: '#/components/schemas/Ulid' }
+                      slots:
+                        type: array
+                        items: { $ref: '#/components/schemas/ScheduleSlot' }
+    ClassGrades:
+      description: Komponen, peserta, dan nilai satu kelas
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ClassGrades' }
+    Transcript:
+      description: KHS dan IPK
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Transcript' }
+    GradeCorrectionOne:
+      description: Satu koreksi nilai
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/GradeCorrection' }
+    GradeCorrectionList:
+      description: Daftar koreksi nilai
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/GradeCorrection' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
+    GradesLocked:
+      description: Nilai kelas sudah dikunci (`grades_locked`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    ClassMeetings:
+      description: Pertemuan dan slot satu kelas
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ClassMeetings' }
+    ClassMeeting:
+      description: Presensi satu pertemuan
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MeetingDetail' }
+    ClassAttendance:
+      description: Rekap kehadiran kelas
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ClassAttendance' }
+    MyAttendance:
+      description: Kehadiran saya
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      period:
+                        type: object
+                        nullable: true
+                        properties:
+                          id: { $ref: '#/components/schemas/Ulid' }
+                          label: { type: string }
+                      minPercent: { type: integer }
+                      classes:
+                        type: array
+                        items:
+                          allOf:
+                            - { $ref: '#/components/schemas/AttendanceStat' }
+                            - type: object
+                              properties:
+                                classId: { $ref: '#/components/schemas/Ulid' }
+                                courseCode: { type: string }
+                                courseName: { type: string }
+                                className: { type: string }
+                                meetings:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      number: { type: integer }
+                                      date: { type: string, format: date }
+                                      status: { type: string, enum: [hadir, izin, sakit, alpa] }
+    MeetingLocked:
+      description: Jam kuliah sudah lewat (`meeting_locked`), pertemuan ditutup (`meeting_closed`) atau sudah terbuka (`meeting_open`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    MySchedule:
+      description: Jadwal saya
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      period:
+                        type: object
+                        nullable: true
+                        properties:
+                          id: { $ref: '#/components/schemas/Ulid' }
+                          label: { type: string }
+                      entries:
+                        type: array
+                        items: { $ref: '#/components/schemas/MyScheduleEntry' }
     ClassOne:
       description: Satu kelas
       content:

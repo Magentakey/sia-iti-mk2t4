@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { Alert, Badge, Button, DataTable, PageHeader } from '../components/ui';
 import { fmtDate, KRS_STATUS } from './krsShared';
+import { scheduleText } from './scheduleShared';
 
 /** KRS Mahasiswa: pilih kelas, ajukan, tarik. Kontrak: docs/openapi.yaml (/krs/mine). Aturan dihitung ulang di server. */
 export default function KrsPage() {
@@ -136,6 +137,7 @@ export default function KrsPage() {
     { key: 'name', header: 'Kelas' },
     { key: 'courseCredits', header: 'SKS', num: true },
     { key: 'lecturerName', header: 'Dosen', render: (c) => c.lecturerName || '-' },
+    { key: 'schedule', header: 'Jadwal', render: (c) => (c.schedule?.length ? scheduleText(c.schedule) : '-') },
     {
       key: 'seat', header: 'Kursi', num: true,
       render: (c) => (c.filled >= c.quota ? <Badge tone="danger">Penuh</Badge> : `${c.filled}/${c.quota}`),

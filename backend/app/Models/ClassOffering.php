@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ClassOffering extends Model
 {
@@ -40,5 +41,25 @@ class ClassOffering extends Model
     public function lecturer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'lecturer_id');
+    }
+
+    protected function casts(): array
+    {
+        return ['grades_locked_at' => 'datetime'];
+    }
+
+    public function gradeComponents(): HasMany
+    {
+        return $this->hasMany(GradeComponent::class, 'class_id')->orderBy('position');
+    }
+
+    public function lockedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'grades_locked_by');
+    }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(ClassSchedule::class, 'class_id')->orderBy('day')->orderBy('start_minute');
     }
 }

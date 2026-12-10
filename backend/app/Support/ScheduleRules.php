@@ -1,0 +1,162 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\ClassOffering;
+use App\Models\ClassSchedule;
+use App\Models\Krs;
+use App\Models\Room;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Aturan jadwal kelas (T-01, D-01): tidak ada dua kelas di ruang yang sama atau dosen yang sama pada jam yang
+ * bertabrakan dalam satu periode, ruang aktif dan muat kuota. Semua diputuskan server di dalam transaksi
+ * dengan kunci per periode supaya dua permintaan serentak tidak sama-sama lolos.
+ */
+class ScheduleRules
+{
+    /** Kunci per periode (PostgreSQL); driver lain tidak punya advisory lock dan dilewati. */
+    public static function lockPeriod(string $periodId): void
+    {
+        if (DB::getDriverName() === 'pgsql') {
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['schedule:'.$periodId]);
+        }
+    }
+
+    /** "HH:MM" atau "H:MM" menjadi menit; null bila bukan jam yang valid. */
+    public static function minutes(mixed $value): ?int
+    {
+        if (! is_string($value) || ! preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', $value, $m)) {
+            return null;
+        }
+
+        return (int) $m[1] * 60 + (int) $m[2];
+    }
+
+    /**
+     * Periksa semua slot kelas $class. $slots: [['day'=>int,'start'=>int,'end'=>int,'room'=>Room], ...].
+     * Kesalahan dikunci per slot: slots.N.field.
+     */
+    public static function assertSlots(ClassOffering $class, array $slots): void
+    {
+        $errors = [];
+
+        foreach ($slots as $i => $a) {
+            foreach ($slots as $j => $b) {
+                if ($j > $i && $a['day'] === $b['day'] && $a['start'] < $b['end'] && $a['end'] > $b['start']) {
+                    $errors["slots.$j.startTime"] = 'Jam bertabrakan dengan slot lain pada kelas ini.';
+                }
+            }
+            if ($a['room']->status !== 'aktif') {
+                $errors["slots.$i.roomId"] = "Ruang {$a['room']->code} tidak aktif.";
+            } elseif ($a['room']->capacity < $class->quota) {
+                $errors["slots.$i.roomId"] = "Kapasitas ruang {$a['room']->code} ({$a['room']->capacity}) kurang dari kuota kelas ({$class->quota}).";
+            }
+        }
+
+        $others = ClassSchedule::query()
+            ->join('class_offerings as c', 'c.id', '=', 'class_schedules.class_id')
+            ->join('courses as k', 'k.id', '=', 'c.course_id')
+            ->where('c.period_id', $class->period_id)
+            ->where('class_schedules.class_id', '!=', $class->id)
+            ->select('class_schedules.*', 'c.lecturer_id as lecturer_id', 'c.name as class_name', 'k.code as course_code')
+            ->get();
+
+        foreach ($slots as $i => $a) {
+            foreach ($others as $o) {
+                $overlap = $o->day === $a['day'] && $o->start_minute < $a['end'] && $o->end_minute > $a['start'];
+                if (! $overlap) {
+                    continue;
+                }
+                if ($o->room_id === $a['room']->id) {
+                    $errors["slots.$i.roomId"] = "Ruang {$a['room']->code} sudah dipakai {$o->course_code} kelas {$o->class_name} pada {$o->label()}.";
+                }
+                if ($o->lecturer_id === $class->lecturer_id) {
+                    $errors["slots.$i.startTime"] = "Dosen sudah mengajar {$o->course_code} kelas {$o->class_name} pada {$o->label()}.";
+                }
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /** Dosen pengganti tidak boleh bentrok dengan kelas lain yang ia ampu pada periode yang sama. */
+    public static function assertLecturerFree(ClassOffering $class, string $lecturerId): void
+    {
+        $mine = ClassSchedule::where('class_id', $class->id)->get();
+        if ($mine->isEmpty()) {
+            return;
+        }
+        $others = ClassSchedule::query()
+            ->join('class_offerings as c', 'c.id', '=', 'class_schedules.class_id')
+            ->join('courses as k', 'k.id', '=', 'c.course_id')
+            ->where('c.period_id', $class->period_id)
+            ->where('c.lecturer_id', $lecturerId)
+            ->where('class_schedules.class_id', '!=', $class->id)
+            ->select('class_schedules.*', 'c.name as class_name', 'k.code as course_code')
+            ->get();
+
+        foreach ($mine as $a) {
+            foreach ($others as $o) {
+                if ($a->overlaps($o)) {
+                    throw ValidationException::withMessages(['lecturerId' => "Dosen ini sudah mengajar {$o->course_code} kelas {$o->class_name} pada {$o->label()}."]);
+                }
+            }
+        }
+    }
+
+    /** Kuota baru tidak boleh melebihi kapasitas ruang terkecil yang dipakai kelas. */
+    public static function assertQuotaFits(ClassOffering $class, int $quota): void
+    {
+        $min = Room::query()
+            ->join('class_schedules as s', 's.room_id', '=', 'rooms.id')
+            ->where('s.class_id', $class->id)
+            ->min('rooms.capacity');
+
+        if ($min !== null && $quota > (int) $min) {
+            throw ValidationException::withMessages(['quota' => "Kuota melebihi kapasitas ruang terkecil yang dipakai kelas ({$min})."]);
+        }
+    }
+
+    /** Apakah kelas sedang ditahan di KRS (diajukan, disetujui_pa, disetujui)? */
+    public static function heldInKrs(string $classId): bool
+    {
+        return DB::table('krs_items')
+            ->join('krs', 'krs.id', '=', 'krs_items.krs_id')
+            ->where('krs_items.class_id', $classId)
+            ->whereIn('krs.status', Krs::HOLDING)
+            ->exists();
+    }
+
+    /** Apakah slot baru bertabrakan dengan kelas lain di KRS (yang menahan kursi) mahasiswa pemilih kelas ini. */
+    public static function conflictsWithHeldKrs(string $classId, array $slots): bool
+    {
+        $krsIds = DB::table('krs_items')
+            ->join('krs', 'krs.id', '=', 'krs_items.krs_id')
+            ->where('krs_items.class_id', $classId)
+            ->whereIn('krs.status', Krs::HOLDING)
+            ->pluck('krs.id');
+        if ($krsIds->isEmpty()) {
+            return false;
+        }
+
+        $others = DB::table('krs_items')
+            ->join('class_schedules', 'class_schedules.class_id', '=', 'krs_items.class_id')
+            ->whereIn('krs_items.krs_id', $krsIds)
+            ->where('krs_items.class_id', '!=', $classId)
+            ->get(['class_schedules.day', 'class_schedules.start_minute', 'class_schedules.end_minute']);
+
+        foreach ($slots as $s) {
+            foreach ($others as $o) {
+                if ((int) $o->day === (int) $s['day'] && $o->start_minute < $s['end'] && $o->end_minute > $s['start']) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+}

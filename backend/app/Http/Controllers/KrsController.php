@@ -15,6 +15,7 @@ use App\Support\Audit;
 use App\Support\CreditLimit;
 use App\Support\KrsRules;
 use App\Support\Listing;
+use App\Support\Transcript;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -404,9 +405,10 @@ class KrsController extends Controller
     private function detail(Krs $k, ?User $viewer = null): array
     {
         $k->loadMissing(['student', 'period', 'paDecider', 'headDecider']);
-        $k->load(['classes.course', 'classes.lecturer']);
+        $k->load(['classes.course', 'classes.lecturer', 'classes.schedules.room']);
 
         return array_merge($this->item($k, $viewer, $viewer?->role === Role::Dosen ? $this->dosenScope($viewer) : null), [
+            'studentGpa' => Transcript::gpa($k->student_id),
             'advisorName' => ($id = AcademicRelations::advisorIdOf($k->student_id)) ? User::whereKey($id)->value('name') : null,
             'classes' => $k->classes->sortBy(fn (ClassOffering $c) => $c->course?->code)->values()->map(fn (ClassOffering $c) => [
                 'id' => $c->id,
@@ -417,6 +419,7 @@ class KrsController extends Controller
                 'lecturerName' => $c->lecturer?->name,
                 'quota' => $c->quota,
                 'filled' => $c->filled,
+                'schedule' => $c->schedules->map(fn ($s) => ScheduleController::slot($s))->all(),
             ])->all(),
         ]);
     }
