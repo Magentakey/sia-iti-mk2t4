@@ -183,9 +183,13 @@ export default function KrsPage() {
         <Alert tone="warning">Anda belum memiliki Dosen PA. KRS baru bisa diajukan setelah Staf Akademik atau Staf Prodi menetapkannya.</Alert>
       )}
 
+      {state?.billingBlocked && (
+        <Alert tone="warning">Tagihan periode ini belum lunas, jadi KRS belum bisa diajukan. Lihat menu Tagihan saya, atau hubungi Staf Keuangan untuk dispensasi.</Alert>
+      )}
+
       {status === 'ditolak' && krs && (
         <Alert tone="danger">
-          KRS ditolak{krs.head?.note ? ` oleh Kaprodi: ${krs.head.note}` : ''}{!krs.head?.note && krs.pa?.note ? ` oleh Dosen PA: ${krs.pa.note}` : ''}.
+          KRS ditolak{krs.head?.note ? ` oleh Staf Prodi: ${krs.head.note}` : ''}{!krs.head?.note && krs.pa?.note ? ` oleh Dosen PA: ${krs.pa.note}` : ''}.
           Perbaiki pilihan kelas lalu ajukan kembali.
         </Alert>
       )}
@@ -195,7 +199,7 @@ export default function KrsPage() {
         </p>
       )}
       {status === 'disetujui' && krs?.head?.decidedByName && (
-        <p className="t-body muted">Disetujui Kaprodi {krs.head.decidedByName} pada {fmtDate(krs.head.decidedAt)}.</p>
+        <p className="t-body muted">Disetujui Staf Prodi {krs.head.decidedByName} pada {fmtDate(krs.head.decidedAt)}.</p>
       )}
 
       <p className="t-body-m" style={{ margin: 'var(--space-16) 0' }}>
@@ -214,7 +218,7 @@ export default function KrsPage() {
             <Button variant="secondary" onClick={onSave} disabled={busy}>Simpan draf</Button>
             <Button
               onClick={onSubmit}
-              disabled={busy || selected.length === 0 || overLimit || chosenCourses.size !== selected.length || !state.hasAdvisor}
+              disabled={busy || selected.length === 0 || overLimit || chosenCourses.size !== selected.length || !state.hasAdvisor || state.billingBlocked}
             >
               {busy ? 'Memproses...' : 'Ajukan KRS'}
             </Button>

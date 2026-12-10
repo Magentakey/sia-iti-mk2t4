@@ -99,8 +99,8 @@ class UserManagementTest extends TestCase
         $this->masuk('admin');
 
         $this->getJson('/api/v1/users?role=dosen')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.username', 'dosen01');
-        $this->getJson('/api/v1/users?q=staf')->assertOk()->assertJsonPath('meta.total', 2);
-        $this->getJson('/api/v1/users?perPage=2&page=2')->assertOk()->assertJsonPath('meta.totalPages', 3)->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/users?q=staf')->assertOk()->assertJsonPath('meta.total', 3);
+        $this->getJson('/api/v1/users?perPage=2&page=2')->assertOk()->assertJsonPath('meta.totalPages', 4)->assertJsonCount(2, 'data');
 
         User::where('username', 'pimpinan')->update(['status' => 'nonaktif']);
         $this->getJson('/api/v1/users?status=nonaktif')->assertOk()->assertJsonPath('meta.total', 1);

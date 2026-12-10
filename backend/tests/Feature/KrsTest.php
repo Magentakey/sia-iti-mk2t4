@@ -21,7 +21,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /**
- * KRS dua tahap (Mahasiswa, Dosen PA, Kaprodi): hak akses, relasi, status, kuota atomik, batas SKS,
+ * KRS dua tahap (Mahasiswa, Dosen PA, Staf Prodi): hak akses, relasi, status, kuota atomik, batas SKS,
  * jendela periode, cakupan baca, audit (T-01, E-01, E-02, I-01, I-02, R-01, R-02).
  */
 #[Group('stride')]
@@ -39,7 +39,9 @@ class KrsTest extends TestCase
 
     private User $pa;       // dosen01, TI, Dosen PA mhs
 
-    private User $kaprodi;  // Kaprodi TI
+    private User $kaprodi;  // Kaprodi TI (Dosen; tidak memutuskan KRS lagi, hanya membaca)
+
+    private User $stafProdi; // Staf Prodi TI: tahap kedua
 
     private int $seq = 0;
 
@@ -54,6 +56,7 @@ class KrsTest extends TestCase
         $this->pa = User::where('username', 'dosen01')->firstOrFail();
         $this->kaprodi = $this->akun(Role::Dosen, $this->ti, 'kaprodi-ti');
         $this->ti->forceFill(['head_id' => $this->kaprodi->id])->save();
+        $this->stafProdi = $this->akun(Role::StafProdi, $this->ti, 'staf-prodi-ti');
         AdvisorAssignment::create(['student_id' => $this->mhs->id, 'lecturer_id' => $this->pa->id]);
     }
 
@@ -135,7 +138,7 @@ class KrsTest extends TestCase
         return [
             'admin' => ['admin', false, true, false],
             'stafakademik' => ['stafakademik', false, true, false],
-            'stafprodi' => ['stafprodi', false, true, false],
+            'stafprodi' => ['stafprodi', false, true, true],
             'pimpinan' => ['pimpinan', false, false, false],
             'dosen01' => ['dosen01', false, true, true],
             'mahasiswa01' => ['mahasiswa01', true, false, false],
@@ -153,7 +156,7 @@ class KrsTest extends TestCase
         $this->postJson('/api/v1/krs/mine/withdraw')->assertStatus($mine ? 409 : 403); // KRS sudah ada (draf kosong): tidak bisa ditarik
         $this->getJson('/api/v1/krs')->assertStatus($baca ? 200 : 403);
         $this->getJson("/api/v1/krs/{$id}")->assertStatus($baca ? 404 : 403);
-        // Dosen lolos izin, lalu 404 karena KRS tidak ada; role lain 403.
+        // Dosen dan Staf Prodi lolos izin, lalu 404 karena KRS tidak ada; role lain 403.
         $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'setuju'])->assertStatus($putus ? 404 : 403);
     }
 
@@ -364,13 +367,13 @@ class KrsTest extends TestCase
 
     // ---- Keputusan dua tahap ----
 
-    public function test_alur_dua_tahap_pa_lalu_kaprodi(): void
+    public function test_alur_dua_tahap_pa_lalu_staf_prodi(): void
     {
         $a = $this->kelas('K1');
         $id = $this->ajukan($this->mhs, [$a]);
 
-        // Kaprodi belum bisa memutuskan sebelum PA.
-        $this->masuk($this->kaprodi);
+        // Staf Prodi belum bisa memutuskan sebelum PA.
+        $this->masuk($this->stafProdi);
         $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'setuju'])->assertStatus(409)->assertJsonPath('error.type', 'invalid_status');
 
         $this->masuk($this->pa);
@@ -382,11 +385,16 @@ class KrsTest extends TestCase
         // PA tidak bisa memutuskan lagi setelah tahapnya lewat.
         $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'tolak', 'note' => 'ubah pikiran'])->assertStatus(409);
 
+        // Kaprodi (Dosen) bukan pemutus: 404 walau KRS prodinya sudah disetujui PA.
         $this->masuk($this->kaprodi);
-        $this->getJson("/api/v1/krs/{$id}")->assertOk()->assertJsonPath('data.myStage', 'kaprodi');
+        $this->getJson("/api/v1/krs/{$id}")->assertOk()->assertJsonPath('data.myStage', null);
+        $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'setuju'])->assertStatus(404);
+
+        $this->masuk($this->stafProdi);
+        $this->getJson("/api/v1/krs/{$id}")->assertOk()->assertJsonPath('data.myStage', 'prodi');
         $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'setuju'])->assertOk()
             ->assertJsonPath('data.status', 'disetujui')
-            ->assertJsonPath('data.head.decidedByName', $this->kaprodi->name);
+            ->assertJsonPath('data.head.decidedByName', $this->stafProdi->name);
 
         // Kursi tetap tertahan setelah disetujui; keputusan final tidak bisa diubah.
         $this->assertSame(1, $this->filled($a));
@@ -410,7 +418,7 @@ class KrsTest extends TestCase
         $this->assertSame(0, $this->filled($a));
     }
 
-    public function test_penolakan_kaprodi_melepas_kursi_dan_mahasiswa_bisa_memperbaiki_lalu_mengajukan_ulang(): void
+    public function test_penolakan_staf_prodi_melepas_kursi_dan_mahasiswa_bisa_memperbaiki_lalu_mengajukan_ulang(): void
     {
         $a = $this->kelas('K1');
         $b = $this->kelas('K2');
@@ -418,7 +426,7 @@ class KrsTest extends TestCase
 
         $this->masuk($this->pa);
         $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'setuju'])->assertOk();
-        $this->masuk($this->kaprodi);
+        $this->masuk($this->stafProdi);
         $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'tolak', 'note' => 'Prasyarat belum terpenuhi'])->assertOk()->assertJsonPath('data.status', 'ditolak');
         $this->assertSame(0, $this->filled($a));
 
@@ -438,19 +446,20 @@ class KrsTest extends TestCase
         $id = $this->ajukan($this->mhs, [$a]);
 
         $dosenLain = $this->akun(Role::Dosen, $this->ti, 'dosen-lain');
+        $stafProdiSi = $this->akun(Role::StafProdi, $this->si, 'staf-prodi-si');
         $kaprodiSi = $this->akun(Role::Dosen, $this->si, 'kaprodi-si');
         $this->si->forceFill(['head_id' => $kaprodiSi->id])->save();
 
-        foreach ([$dosenLain, $kaprodiSi, $this->kaprodi] as $penolak) {
+        foreach ([$dosenLain, $kaprodiSi, $this->kaprodi, $stafProdiSi, $this->stafProdi] as $penolak) {
             $this->masuk($penolak);
             $res = $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'tolak', 'note' => 'iseng']);
-            // Kaprodi TI relasinya benar tetapi tahapnya belum sampai (409); sisanya tidak berhak (404).
-            $res->assertStatus($penolak->is($this->kaprodi) ? 409 : 404);
+            // Staf Prodi TI relasinya benar tetapi tahapnya belum sampai (409); sisanya tidak berhak (404).
+            $res->assertStatus($penolak->is($this->stafProdi) ? 409 : 404);
         }
         $this->assertSame('diajukan', Krs::findOrFail($id)->status);
 
-        // Staf dan mahasiswa: ditolak izin.
-        foreach (['stafakademik', 'stafprodi', 'admin', 'pimpinan', 'mahasiswa01'] as $u) {
+        // Role tanpa hak keputusan dan mahasiswa: ditolak izin.
+        foreach (['stafakademik', 'admin', 'pimpinan', 'mahasiswa01'] as $u) {
             $this->masuk($u);
             $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'setuju'])->assertStatus(403);
         }
@@ -566,10 +575,13 @@ class KrsTest extends TestCase
         // PA: hanya yang menunggu keputusannya (tahap 1).
         $this->getJson('/api/v1/krs?needsAction=1')->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $satu)->assertJsonPath('data.0.myStage', 'pa');
-        // Kaprodi: hanya yang sudah disetujui PA (tahap 2).
-        $this->masuk($this->kaprodi);
+        // Staf Prodi: hanya yang sudah disetujui PA (tahap 2) di prodinya.
+        $this->masuk($this->stafProdi);
         $this->getJson('/api/v1/krs?needsAction=1')->assertOk()->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.id', $dua)->assertJsonPath('data.0.myStage', 'kaprodi');
+            ->assertJsonPath('data.0.id', $dua)->assertJsonPath('data.0.myStage', 'prodi');
+        // Kaprodi (Dosen) tidak punya keputusan lagi.
+        $this->masuk($this->kaprodi);
+        $this->getJson('/api/v1/krs?needsAction=1')->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_i03_respons_hanya_field_yang_disepakati(): void
@@ -608,8 +620,8 @@ class KrsTest extends TestCase
         $id = $this->postJson('/api/v1/krs/mine/submit')->assertOk()->json('data.id');
         $this->masuk($this->pa);
         $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'setuju', 'note' => 'Setuju PA'])->assertOk();
-        $this->masuk($this->kaprodi);
-        $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'tolak', 'note' => 'Tolak Kaprodi'])->assertOk();
+        $this->masuk($this->stafProdi);
+        $this->postJson("/api/v1/krs/{$id}/decision", ['decision' => 'tolak', 'note' => 'Tolak Staf Prodi'])->assertOk();
 
         $log = fn (string $aksi) => AuditLog::where('action', $aksi)->where('object_id', $id)->orderBy('created_at')->get();
 
@@ -626,8 +638,8 @@ class KrsTest extends TestCase
         $this->assertSame('disetujui_pa', $pa->new_values['status']);
 
         $head = $log('krs.head_decision')->sole();
-        $this->assertSame($this->kaprodi->id, $head->user_id);
-        $this->assertSame('Tolak Kaprodi', $head->reason);
+        $this->assertSame($this->stafProdi->id, $head->user_id);
+        $this->assertSame('Tolak Staf Prodi', $head->reason);
         $this->assertSame('ditolak', $head->new_values['status']);
     }
 

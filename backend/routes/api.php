@@ -5,6 +5,7 @@ use App\Http\Controllers\AdvisorAssignmentController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClassOfferingController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CurriculumController;
@@ -111,6 +112,7 @@ Route::prefix('v1')->group(function () {
             Route::put('/class-offerings/{id}/grades', [GradeController::class, 'saveScores']);
             Route::post('/class-offerings/{id}/grades/lock', [GradeController::class, 'lock']);
         });
+        Route::post('/class-offerings/{id}/grades/unlock', [GradeController::class, 'unlock'])->middleware('permission:grade.unlock');
         Route::get('/grades/mine', [GradeController::class, 'mine'])->middleware('permission:grade.own');
         Route::get('/students/{id}/transcript', [GradeController::class, 'transcript'])->middleware('permission:grade.student.read');
         Route::get('/grade-corrections', [GradeCorrectionController::class, 'index'])->middleware('permission:grade.correction.read');
@@ -131,6 +133,24 @@ Route::prefix('v1')->group(function () {
         Route::get('/attendance/mine', [AttendanceController::class, 'mine'])->middleware('permission:attendance.own');
         Route::get('/schedule/mine', [ScheduleController::class, 'mine'])->middleware('permission:schedule.mine');
         // KRS (v1.15.0). /krs/mine didaftarkan sebelum /krs/{id} supaya "mine" tidak dibaca sebagai id.
+        // Tagihan (v1.22.0).
+        Route::middleware('permission:billing.manage')->group(function () {
+            Route::get('/billing/rates', [BillingController::class, 'rates']);
+            Route::put('/billing/rates', [BillingController::class, 'saveRates']);
+            Route::post('/billing/invoices/generate', [BillingController::class, 'generate']);
+            Route::post('/billing/invoices/issue', [BillingController::class, 'issue']);
+            Route::get('/billing/invoices', [BillingController::class, 'index']);
+            Route::get('/billing/invoices/{id}', [BillingController::class, 'show']);
+            Route::post('/billing/invoices/{id}/cancel', [BillingController::class, 'cancel']);
+            Route::post('/billing/invoices/{id}/payments', [BillingController::class, 'pay']);
+            Route::post('/billing/payments/{id}/reverse', [BillingController::class, 'reverse']);
+            Route::get('/billing/waivers', [BillingController::class, 'waivers']);
+            Route::post('/billing/waivers', [BillingController::class, 'grantWaiver']);
+            Route::delete('/billing/waivers/{id}', [BillingController::class, 'revokeWaiver']);
+        });
+        Route::get('/billing/mine', [BillingController::class, 'mine'])->middleware('permission:billing.own');
+        Route::get('/billing/status', [BillingController::class, 'status'])->middleware('permission:billing.status');
+        Route::get('/billing/summary', [BillingController::class, 'summary'])->middleware('permission:billing.summary');
         Route::get('/reports/overview', [ReportController::class, 'overview'])->middleware('permission:report.view');
 
         Route::middleware('permission:krs.own')->group(function () {

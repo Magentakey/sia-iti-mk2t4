@@ -11,39 +11,44 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 - Menambah izin: tambah baris di config, pakai di route, tes matriks otomatis ikut menguji.
 
 ## Matriks saat ini
-| Izin | Mahasiswa | Dosen | Staf Akademik | Staf Prodi | Admin | Pimpinan |
-|---|---|---|---|---|---|---|
-| `master.read` | ya | ya | ya | ya | ya | ya |
-| `study_program.write` | | | ya | | ya | |
-| `study_program.head` | | | ya | | ya | |
-| `room.write` | | | ya | | ya | |
-| `advisor.read` | | | ya | ya | ya | |
-| `advisor.manage` | | | ya | ya | | |
-| `period.write` | | | ya | | | |
-| `course.write` | | | ya | ya | | |
-| `class.write` | | | ya | ya | | |
-| `curriculum.write` | | | ya | ya | | |
-| `krs.own` | ya | | | | | |
-| `krs.read` | | ya | ya | ya | ya | |
-| `krs.decide` | | ya | | | | |
-| `krs.cancel` | ya | | | | | |
-| `krs.override` | | | ya | | | |
-| `schedule.mine` | ya | ya | | | | |
-| `grade.manage` | | ya | | | | |
-| `grade.class.read` | | ya | ya | ya | ya | |
-| `grade.own` | ya | | | | | |
-| `grade.student.read` | | ya | ya | ya | ya | |
-| `grade.correct` | | | ya | | | |
-| `grade.correction.read` | | ya | ya | | ya | |
-| `grade.correction.decide` | | ya | | | | |
-| `attendance.manage` | | ya | | | | |
-| `attendance.class.read` | | ya | ya | ya | ya | |
-| `attendance.own` | ya | | | | | |
-| `attendance.correct` | | | ya | | | |
-| `lecturer.read` | | | ya | ya | ya | |
-| `user.manage` | | | | | ya | |
-| `audit.read` | | | | | ya | |
-| `report.view` | | | ya | ya | ya | ya |
+| Izin | Mahasiswa | Dosen | Staf Akademik | Staf Prodi | Admin | Pimpinan | Staf Keuangan |
+|---|---|---|---|---|---|---|---|
+| `master.read` | ya | ya | ya | ya | ya | ya | ya |
+| `study_program.write` | | | ya | | ya | |  |
+| `study_program.head` | | | ya | | ya | |  |
+| `room.write` | | | ya | | ya | |  |
+| `advisor.read` | | | ya | ya | ya | |  |
+| `advisor.manage` | | | ya | ya | | |  |
+| `period.write` | | | ya | | | |  |
+| `course.write` | | | ya | ya | | |  |
+| `class.write` | | | ya | ya | | |  |
+| `curriculum.write` | | | ya | ya | | |  |
+| `krs.own` | ya | | | | | |  |
+| `krs.read` | | ya | ya | ya | ya | |  |
+| `krs.decide` | | ya | | ya | | |  |
+| `krs.cancel` | ya | | | | | |  |
+| `krs.override` | | | ya | | | |  |
+| `schedule.mine` | ya | ya | | | | |  |
+| `grade.manage` | | ya | | | | |  |
+| `grade.class.read` | | ya | ya | ya | ya | |  |
+| `grade.own` | ya | | | | | |  |
+| `grade.student.read` | | ya | ya | ya | ya | |  |
+| `grade.correct` | | | ya | | | |  |
+| `grade.correction.read` | | | ya | ya | ya | |  |
+| `grade.correction.decide` | | | | ya | | |  |
+| `grade.unlock` | | | ya | | | |  |
+| `attendance.manage` | | ya | | | | |  |
+| `attendance.class.read` | | ya | ya | ya | ya | |  |
+| `attendance.own` | ya | | | | | |  |
+| `attendance.correct` | | | ya | | | |  |
+| `lecturer.read` | | | ya | ya | ya | |  |
+| `user.manage` | | | | | ya | |  |
+| `audit.read` | | | | | ya | |  |
+| `report.view` | | | ya | ya | ya | ya | |
+| `billing.manage` |  |  |  |  |  |  | ya |
+| `billing.own` | ya |  |  |  |  |  |  |
+| `billing.status` |  |  | ya | ya |  |  |  |
+| `billing.summary` |  |  |  |  |  | ya | ya |
 
 Izin tulis master data mengikuti ringkasan peran di `openapi.yaml` (misalnya periode hanya Staf Akademik). Matriks ini draf awal dari openapi dan domain. Tim perlu menyetujui sebelum modul terkait dibangun.
 
@@ -89,9 +94,9 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 ## KRS (T-01, E-01, I-01, I-02, R-02)
 - `krs.own`: Mahasiswa mengisi dan mengajukan KRS miliknya lewat `/krs/mine/*`. Id mahasiswa tidak pernah dari klien, selalu akun yang login.
 - `krs.read`: daftar dan detail KRS yang sudah diajukan (draf hanya terlihat pemiliknya lewat `/krs/mine`). Cakupan dihitung server: Admin dan Staf Akademik semua; Staf Prodi prodinya (tanpa prodi, kosong); Dosen mahasiswa bimbingannya dan prodi yang ia pimpin. Di luar cakupan dijawab 404.
-- `krs.decide`: izin hanya membuka pintu. Hak memutuskan ditentukan relasi per request: Dosen PA mahasiswa memutuskan tahap `diajukan`, Kaprodi prodi mahasiswa memutuskan tahap `disetujui_pa`. Dosen lain 404, status tidak sesuai tahap 409 `invalid_status`. Staf dan Admin tidak memutuskan (override Staf Akademik menyusul).
+- `krs.decide`: izin hanya membuka pintu. Hak memutuskan ditentukan relasi per request: Dosen PA mahasiswa memutuskan tahap `diajukan`, Staf Prodi prodi mahasiswa memutuskan tahap `disetujui_pa` (v1.21.0; Kaprodi tidak lagi memutuskan). Dosen lain dan Staf Prodi prodi lain 404, status tidak sesuai tahap 409 `invalid_status`. Staf dan Admin tidak memutuskan (override Staf Akademik menyusul).
 - Mahasiswa hanya melihat kelas prodinya (`GET /class-offerings`, detail prodi lain 404); role lain tetap lintas prodi.
-- Asumsi yang perlu disetujui tim: Kaprodi memutuskan setelah Dosen PA (dua tahap penuh); penolakan di tahap mana pun mengembalikan KRS ke Mahasiswa dan melepas kursi.
+- Asumsi yang perlu disetujui tim: Staf Prodi memutuskan setelah Dosen PA (dua tahap penuh, permintaan tim 11/12/2026); penolakan di tahap mana pun mengembalikan KRS ke Mahasiswa dan melepas kursi.
 
 - `krs.cancel`: Mahasiswa membatalkan KRS miliknya yang sudah disetujui, hanya pada jendela KRS atau jendela perubahan KRS, dengan alasan; ditolak bila kelasnya sudah berjalan (ada presensi atau nilai).
 - `krs.override` (hanya Staf Akademik, E-03): tambah atau lepas satu kelas pada KRS `disetujui` dengan alasan wajib dan audit `krs.override`. Boleh melewati jendela, prasyarat, dan kuota penuh; tidak pernah melewati 24 SKS, bentrok, duplikasi, atau prodi mahasiswa. Asumsi yang perlu disetujui tim: kelas penuh dinaikkan kuotanya satu (database menjaga filled <= quota); override hanya pada KRS yang sudah disetujui penuh.
@@ -105,4 +110,5 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - `report.view` (Staf Akademik, Staf Prodi, Admin, Pimpinan): `GET /reports/overview`, hanya angka agregat per prodi dan periode, tidak ada data per orang. Staf Prodi hanya prodinya (prodi lain 404); Staf Akademik dan Admin lintas prodi; Mahasiswa dan Dosen 403.
 - Pimpinan hanya agregat: rata-rata, kelulusan, sebaran nilai, jumlah KRS, dan kelayakan ujian dari kelompok kurang dari 5 orang disamarkan (`suppressed`), supaya angka tidak dipakai mengenali individu. Staf dan Admin sudah berhak melihat data per orang lewat modulnya, jadi tidak disamarkan.
 - Setiap pembukaan laporan masuk audit (`report.view`).
+- Tagihan (v1.22.0, role baru `staf_keuangan`): `billing.manage` (hanya Staf Keuangan) untuk tarif, tagihan, pembayaran, pembalikan, dan dispensasi KRS; `billing.own` (Mahasiswa) untuk `GET /billing/mine`, hanya tagihan terbit miliknya; `billing.status` (Staf Akademik, Staf Prodi) hanya status lunas atau belum tanpa nominal, Staf Prodi hanya prodinya (prodi lain 404); `billing.summary` (Staf Keuangan, Pimpinan) agregat per prodi, kelompok kurang dari 5 disamarkan untuk Pimpinan. Admin tidak punya akses data tagihan. Staf Keuangan hanya punya `master.read` selain izin tagihan, sehingga tidak melihat KRS, nilai, atau presensi. Pembayaran tidak pernah diubah atau dihapus; salah catat dikoreksi lewat pembalikan.
 - Asumsi yang perlu disetujui tim: batas kelompok minimal 5 orang untuk Pimpinan; nilai hanya dari kelas yang sudah dikunci; layak ujian memakai batas 75% yang sama dengan modul presensi.

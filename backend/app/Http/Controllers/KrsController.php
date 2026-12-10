@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\AcademicRelations;
 use App\Support\ApiResponse;
 use App\Support\Audit;
+use App\Support\BillingRules;
 use App\Support\CreditLimit;
 use App\Support\KrsRules;
 use App\Support\Listing;
@@ -27,9 +28,9 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * KRS dua tahap: Mahasiswa mengajukan, Dosen PA memutuskan, lalu Kaprodi memutuskan.
+ * KRS dua tahap: Mahasiswa mengajukan, Dosen PA memutuskan, lalu Staf Prodi prodi mahasiswa memutuskan.
  * Status: draf, diajukan, disetujui_pa, disetujui, ditolak. Kursi kelas ditahan sejak diajukan dan dilepas
- * saat ditarik atau ditolak (kuota diambil atomik). Semua aturan dan relasi (Dosen PA, Kaprodi) dihitung server.
+ * saat ditarik atau ditolak (kuota diambil atomik). Semua aturan dan relasi (Dosen PA, prodi Staf Prodi) dihitung server.
  *
  * Baca: Mahasiswa hanya KRS-nya sendiri (/krs/mine). Dosen hanya mahasiswa bimbingannya dan prodi yang ia pimpin.
  * Staf Prodi hanya prodinya. Staf Akademik dan Admin semua. Draf milik mahasiswa dan tidak terlihat orang lain.
@@ -56,6 +57,7 @@ class KrsController extends Controller
             'period' => $period ? $this->periodInfo($period) : null,
             'krsOpen' => $period !== null && KrsRules::isOpen($period),
             'krsChangeOpen' => $period !== null && KrsRules::isChangeOpen($period),
+            'billingBlocked' => $period !== null && BillingRules::blocksKrs($student, $period),
             'creditLimit' => CreditLimit::for($student),
             'hasAdvisor' => AcademicRelations::advisorIdOf($student->id) !== null,
             'krs' => $krs ? $this->detail($krs) : null,
@@ -104,6 +106,9 @@ class KrsController extends Controller
         if (AcademicRelations::advisorIdOf($student->id) === null) {
             return ApiResponse::error('Anda belum memiliki Dosen PA. Hubungi Staf Prodi.', 409, 'no_advisor');
         }
+
+        // Tagihan periode ini harus lunas (atau berdispensasi) sebelum KRS diajukan.
+        BillingRules::assertKrsAllowed($student, $period);
 
         $krs = Krs::where('student_id', $student->id)->where('period_id', $period->id)->first();
         if ($krs === null) {
@@ -303,12 +308,15 @@ class KrsController extends Controller
             ->when($request->query('status'), fn ($q, $v) => $q->where('krs.status', $v))
             ->when($request->query('periodId'), fn ($q, $v) => $q->where('krs.period_id', $v))
             ->when($request->query('studyProgramId'), fn ($q, $v) => $q->whereHas('student', fn ($s) => $s->where('study_program_id', $v)))
-            ->when($user->role === Role::Dosen && filter_var($request->query('needsAction', false), FILTER_VALIDATE_BOOLEAN), function ($q) use ($user) {
-                [$advisees, $headed] = $this->dosenScope($user);
-                $q->where(fn ($w) => $w
-                    ->where(fn ($a) => $a->where('krs.status', Krs::DIAJUKAN)->whereIn('krs.student_id', $advisees))
-                    ->orWhere(fn ($b) => $b->where('krs.status', Krs::DISETUJUI_PA)
-                        ->whereHas('student', fn ($s) => $s->whereIn('study_program_id', $headed))));
+            ->when(in_array($user->role, [Role::Dosen, Role::StafProdi], true) && filter_var($request->query('needsAction', false), FILTER_VALIDATE_BOOLEAN), function ($q) use ($user) {
+                if ($user->role === Role::StafProdi) {
+                    // Tahap kedua: KRS disetujui PA di prodi Staf Prodi (scoped() sudah membatasi prodinya).
+                    $q->where('krs.status', Krs::DISETUJUI_PA);
+
+                    return;
+                }
+                [$advisees] = $this->dosenScope($user);
+                $q->where('krs.status', Krs::DIAJUKAN)->whereIn('krs.student_id', $advisees);
             });
 
         if ($term = $request->query('q')) {
@@ -333,7 +341,7 @@ class KrsController extends Controller
 
     /**
      * Keputusan satu tahap. Tahapnya ditentukan relasi pemutus: Dosen PA mahasiswa itu memutuskan KRS yang
-     * diajukan; Kaprodi prodi mahasiswa itu memutuskan KRS yang disetujui PA. Bukan keduanya: 404.
+     * diajukan; Staf Prodi prodi mahasiswa itu memutuskan KRS yang disetujui PA. Bukan keduanya: 404.
      */
     public function decision(Request $request, string $id): JsonResponse
     {
@@ -359,8 +367,8 @@ class KrsController extends Controller
                 $stage = 'pa';
                 $this->assertStatus($krs, [Krs::DIAJUKAN]);
                 $values = ['status' => $approve ? Krs::DISETUJUI_PA : Krs::DITOLAK, 'pa_decided_by' => $user->id, 'pa_decided_at' => now(), 'pa_note' => $note];
-            } elseif (AcademicRelations::isHeadOf($user, $krs->student->study_program_id)) {
-                $stage = 'kaprodi';
+            } elseif ($user->role === Role::StafProdi && $user->study_program_id !== null && $user->study_program_id === $krs->student->study_program_id) {
+                $stage = 'prodi';
                 $this->assertStatus($krs, [Krs::DISETUJUI_PA]);
                 $values = ['status' => $approve ? Krs::DISETUJUI : Krs::DITOLAK, 'head_decided_by' => $user->id, 'head_decided_at' => now(), 'head_note' => $note];
             } else {
@@ -568,21 +576,18 @@ class KrsController extends Controller
         ];
     }
 
-    /** 'pa' atau 'kaprodi' bila $viewer bisa memutuskan KRS ini sekarang, selain itu null. */
+    /** 'pa' atau 'prodi' bila $viewer bisa memutuskan KRS ini sekarang, selain itu null. */
     private function myStage(Krs $k, User $viewer, ?array $ctx): ?string
     {
+        if ($viewer->role === Role::StafProdi) {
+            return $k->status === Krs::DISETUJUI_PA && $viewer->study_program_id !== null
+                && $k->student?->study_program_id === $viewer->study_program_id ? 'prodi' : null;
+        }
         if ($viewer->role !== Role::Dosen) {
             return null;
         }
-        [$advisees, $headed] = $ctx ?? $this->dosenScope($viewer);
+        [$advisees] = $ctx ?? $this->dosenScope($viewer);
 
-        if ($k->status === Krs::DIAJUKAN && in_array($k->student_id, $advisees, true)) {
-            return 'pa';
-        }
-        if ($k->status === Krs::DISETUJUI_PA && in_array($k->student?->study_program_id, $headed, true)) {
-            return 'kaprodi';
-        }
-
-        return null;
+        return $k->status === Krs::DIAJUKAN && in_array($k->student_id, $advisees, true) ? 'pa' : null;
     }
 }

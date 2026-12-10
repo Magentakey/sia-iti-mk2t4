@@ -8,23 +8,24 @@ import { fmtScore } from './gradeShared';
 import { scheduleText } from './scheduleShared';
 
 const PER_PAGE = 10;
-const STAGE_LABEL = { pa: 'Tahap Dosen PA', kaprodi: 'Tahap Kaprodi' };
+const STAGE_LABEL = { pa: 'Tahap Dosen PA', prodi: 'Tahap Staf Prodi' };
 const STATUS_OPTIONS = [{ value: '', label: 'Semua status' }, ...['diajukan', 'disetujui_pa', 'disetujui', 'ditolak'].map((v) => ({ value: v, label: KRS_STATUS[v][0] }))];
 
 /**
- * Persetujuan KRS (Dosen PA, lalu Kaprodi) dan pemantauan (Staf, Admin).
+ * Persetujuan KRS (Dosen PA, lalu Staf Prodi) dan pemantauan (Staf, Admin).
  * Kontrak: docs/openapi.yaml (/krs, /krs/{id}, /krs/{id}/decision). Tahap ditentukan server (myStage).
  */
 export default function KrsReviewPage() {
   const { user } = useAuth();
   const isDosen = user.role === 'dosen';
+  const isApprover = isDosen || user.role === 'staf_prodi';
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState(null);
   const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
-  const [needsAction, setNeedsAction] = useState(isDosen);
+  const [needsAction, setNeedsAction] = useState(isApprover);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -132,10 +133,12 @@ export default function KrsReviewPage() {
   return (
     <>
       <PageHeader
-        title={isDosen ? 'Persetujuan KRS' : 'KRS mahasiswa'}
+        title={isApprover ? 'Persetujuan KRS' : 'KRS mahasiswa'}
         subtitle={isDosen
-          ? 'KRS mahasiswa bimbingan Anda (tahap Dosen PA) dan prodi yang Anda pimpin (tahap Kaprodi).'
-          : 'Pantau pengajuan dan keputusan KRS. Keputusan hanya diambil Dosen PA dan Kaprodi.'}
+          ? 'KRS mahasiswa bimbingan Anda (tahap Dosen PA).'
+          : user.role === 'staf_prodi'
+            ? 'KRS mahasiswa prodi Anda. Anda memutuskan tahap kedua, setelah Dosen PA menyetujui.'
+            : 'Pantau pengajuan dan keputusan KRS. Keputusan diambil Dosen PA lalu Staf Prodi.'}
       />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
@@ -181,7 +184,7 @@ export default function KrsReviewPage() {
               <p className="t-body muted">Dosen PA {k.pa.decidedByName} ({fmtDate(k.pa.decidedAt)}){k.pa.note ? `: ${k.pa.note}` : ''}</p>
             )}
             {k.head?.decidedByName && (
-              <p className="t-body muted">Kaprodi {k.head.decidedByName} ({fmtDate(k.head.decidedAt)}){k.head.note ? `: ${k.head.note}` : ''}</p>
+              <p className="t-body muted">Staf Prodi {k.head.decidedByName} ({fmtDate(k.head.decidedAt)}){k.head.note ? `: ${k.head.note}` : ''}</p>
             )}
             {user.role === 'staf_akademik' && k.status === 'disetujui' && (
               <div className="form-grid">

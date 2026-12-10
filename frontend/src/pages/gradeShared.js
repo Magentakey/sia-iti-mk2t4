@@ -1,5 +1,5 @@
 export const CORRECTION_STATUS = {
-  diajukan: ['Menunggu Kaprodi', 'warning'],
+  diajukan: ['Menunggu Staf Prodi', 'warning'],
   disetujui: ['Disetujui', 'success'],
   ditolak: ['Ditolak', 'danger'],
 };

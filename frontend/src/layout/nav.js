@@ -1,5 +1,5 @@
 import {
-  Buildings, CalendarBlank, ChalkboardTeacher, ChartBar, ClipboardText,
+  Buildings, CurrencyCircleDollar, CalendarBlank, ChalkboardTeacher, ChartBar, ClipboardText,
   DoorOpen, GraduationCap, House, ListChecks, BookOpen, Books, UserCheck, UsersThree,
 } from '@phosphor-icons/react';
 
@@ -10,6 +10,7 @@ export const ROLE_LABEL = {
   staf_prodi: 'Staf Prodi',
   admin: 'Admin',
   pimpinan: 'Pimpinan',
+  staf_keuangan: 'Staf Keuangan',
 };
 
 const home = { label: 'Beranda', to: '/', icon: House };
@@ -31,6 +32,7 @@ const curricula = { label: 'Kurikulum', to: '/akademik/kurikulum', icon: Books }
 
 // Item bergrup. `soon: true` = halaman belum dibangun (tampil "Segera hadir").
 const report = { label: 'Laporan', to: '/laporan', icon: ChartBar };
+const payStatus = { label: 'Status pembayaran', to: '/akademik/status-pembayaran', icon: CurrencyCircleDollar };
 
 export const NAV = {
   mahasiswa: [
@@ -41,10 +43,11 @@ export const NAV = {
       { label: 'Presensi', to: '/presensi', icon: ClipboardText },
       { label: 'Nilai dan KHS', to: '/nilai', icon: ListChecks },
     ] },
+    { title: 'Keuangan', items: [{ label: 'Tagihan saya', to: '/tagihan', icon: CurrencyCircleDollar }] },
   ],
   dosen: [
     { items: [home] },
-    { title: 'Akademik', items: [krsReview('Persetujuan KRS'), gradeCorrection] },
+    { title: 'Akademik', items: [krsReview('Persetujuan KRS')] },
     { title: 'Mengajar', items: [
       { label: 'Jadwal mengajar', to: '/jadwal', icon: CalendarBlank },
       { label: 'Kelas saya', to: '/kelas-saya', icon: ChalkboardTeacher, soon: true },
@@ -55,12 +58,12 @@ export const NAV = {
   staf_akademik: [
     { items: [home] },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
-    { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, report] },
+    { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, payStatus, report] },
   ],
   staf_prodi: [
     { items: [home] },
     { title: 'Master data', items: [master.courses, master.rooms, master.classes] },
-    { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), attendanceMonitor, report] },
+    { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('Persetujuan KRS'), gradeCorrection, attendanceMonitor, payStatus, report] },
   ],
   admin: [
     { items: [home] },
@@ -70,7 +73,11 @@ export const NAV = {
   ],
   pimpinan: [
     { items: [home] },
-    { title: 'Laporan', items: [report] },
+    { title: 'Laporan', items: [report, { label: 'Ringkasan tagihan', to: '/laporan/tagihan', icon: CurrencyCircleDollar }] },
+  ],
+  staf_keuangan: [
+    { items: [home] },
+    { title: 'Keuangan', items: [{ label: 'Tagihan dan pembayaran', to: '/keuangan/tagihan', icon: CurrencyCircleDollar }] },
   ],
 };
 
