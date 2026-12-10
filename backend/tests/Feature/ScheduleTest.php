@@ -129,14 +129,12 @@ class ScheduleTest extends TestCase
         $k = $this->kelas('K1');
         $this->masuk('stafakademik');
 
-        $this->jadwal($k, [$this->slot(3, '13:00', '15:30', $this->r2), $this->slot(1, '08:00', '10:00')])->assertOk()
+        $this->jadwal($k, [$this->slot(1, '08:00', '10:00')])->assertOk()
             ->assertJsonPath('data.slots.0.dayLabel', 'Senin')
             ->assertJsonPath('data.slots.0.startTime', '08:00')
-            ->assertJsonPath('data.slots.0.roomCode', 'T-101')
-            ->assertJsonPath('data.slots.1.dayLabel', 'Rabu')
-            ->assertJsonPath('data.slots.1.endTime', '15:30');
+            ->assertJsonPath('data.slots.0.roomCode', 'T-101');
 
-        $this->getJson("/api/v1/class-offerings/{$k->id}/schedules")->assertOk()->assertJsonCount(2, 'data.slots');
+        $this->getJson("/api/v1/class-offerings/{$k->id}/schedules")->assertOk()->assertJsonCount(1, 'data.slots');
         // Daftar kelas memuat ringkasan jadwal.
         $this->getJson("/api/v1/class-offerings/{$k->id}")->assertOk()->assertJsonPath('data.schedule.0.roomCode', 'T-101');
 
@@ -154,6 +152,8 @@ class ScheduleTest extends TestCase
         $this->putJson("/api/v1/class-offerings/{$k->id}/schedules", [])->assertStatus(422);
         $this->putJson("/api/v1/class-offerings/{$k->id}/schedules", ['slots' => 'x'])->assertStatus(422);
         $this->jadwal($k, array_fill(0, 7, $this->slot(1, '08:00', '09:00')))->assertStatus(422);
+        // Satu mata kuliah satu hari per minggu: dua slot ditolak walau tidak bertabrakan.
+        $this->jadwal($k, [$this->slot(1, '08:00', '10:00'), $this->slot(3, '08:00', '10:00')])->assertStatus(422)->assertJsonValidationErrors(['slots'], 'error.details');
         $this->jadwal($k, [$this->slot(0, '08:00', '09:00')])->assertStatus(422);
         $this->jadwal($k, [$this->slot(8, '08:00', '09:00')])->assertStatus(422);
         $this->jadwal($k, [$this->slot(1, '8am', '09:00')])->assertStatus(422)->assertJsonPath('error.details', ['slots.0.startTime' => ['Format jam HH:MM.']]);
@@ -164,14 +164,14 @@ class ScheduleTest extends TestCase
         $this->assertSame(0, ClassSchedule::where('class_id', $k->id)->count());
     }
 
-    public function test_slot_sekelas_tidak_boleh_beririsan_tetapi_berurutan_boleh(): void
+    public function test_satu_kelas_hanya_satu_slot_mingguan(): void
     {
         $k = $this->kelas('K1');
         $this->masuk('stafakademik');
 
-        $this->jadwal($k, [$this->slot(1, '08:00', '10:00'), $this->slot(1, '09:30', '11:00', $this->r2)])->assertStatus(422)
-            ->assertJsonPath('error.details', ['slots.1.startTime' => ['Jam bertabrakan dengan slot lain pada kelas ini.']]);
-        $this->jadwal($k, [$this->slot(1, '08:00', '10:00'), $this->slot(1, '10:00', '12:00')])->assertOk();
+        $this->jadwal($k, [$this->slot(1, '08:00', '10:00'), $this->slot(1, '10:00', '12:00')])->assertStatus(422);
+        $this->jadwal($k, [$this->slot(1, '08:00', '10:00')])->assertOk()->assertJsonCount(1, 'data.slots');
+        $this->assertSame(1, ClassSchedule::where('class_id', $k->id)->count());
     }
 
     public function test_ruang_nonaktif_dan_kapasitas_kurang_ditolak(): void
@@ -382,13 +382,15 @@ class ScheduleTest extends TestCase
     {
         $a = $this->kelas('K1');
         $b = $this->kelas('K2', 30, $this->dosenLain('dosen-b'));
+        $c = $this->kelas('K3');
         $this->masuk('stafakademik');
-        $this->jadwal($a, [$this->slot(3, '13:00', '15:00'), $this->slot(1, '08:00', '10:00')])->assertOk();
+        $this->jadwal($a, [$this->slot(1, '08:00', '10:00')])->assertOk();
+        $this->jadwal($c, [$this->slot(3, '13:00', '15:00')])->assertOk();
         $this->jadwal($b, [$this->slot(2, '08:00', '10:00', $this->r2)])->assertOk();
 
         $this->masuk('mahasiswa01');
         // Draf belum muncul.
-        $this->putJson('/api/v1/krs/mine/classes', ['classIds' => [$a->id]])->assertOk();
+        $this->putJson('/api/v1/krs/mine/classes', ['classIds' => [$a->id, $c->id]])->assertOk();
         $this->getJson('/api/v1/schedule/mine')->assertOk()->assertJsonCount(0, 'data.entries');
 
         $this->postJson('/api/v1/krs/mine/submit')->assertOk();
@@ -397,14 +399,15 @@ class ScheduleTest extends TestCase
             ->assertJsonPath('data.entries.0.day', 1)
             ->assertJsonPath('data.entries.0.courseCode', 'K1')
             ->assertJsonPath('data.entries.0.krsStatus', 'diajukan')
-            ->assertJsonPath('data.entries.1.dayLabel', 'Rabu');
+            ->assertJsonPath('data.entries.1.dayLabel', 'Rabu')
+            ->assertJsonPath('data.entries.1.courseCode', 'K3');
 
-        // Dosen: hanya kelas yang ia ampu (K1), bukan K2 milik dosen lain.
+        // Dosen: hanya kelas yang ia ampu (K1, K3), bukan K2 milik dosen lain.
         $this->masuk($this->dosen);
         $res = $this->getJson('/api/v1/schedule/mine')->assertOk();
         $res->assertJsonCount(2, 'data.entries');
         $this->assertSame([null, null], collect($res->json('data.entries'))->pluck('krsStatus')->all());
-        $this->assertSame(['K1'], collect($res->json('data.entries'))->pluck('courseCode')->unique()->values()->all());
+        $this->assertSame(['K1', 'K3'], collect($res->json('data.entries'))->pluck('courseCode')->unique()->values()->all());
     }
 
     public function test_jadwal_saya_tanpa_periode_aktif_kosong(): void

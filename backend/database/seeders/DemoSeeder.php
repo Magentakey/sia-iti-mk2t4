@@ -195,10 +195,10 @@ class DemoSeeder extends Seeder
 
     // ---- Kelas ----
 
-    private function offering(Course $mk, AcademicPeriod $period, StudyProgram $prodi, User $dosen, array $cells = [], array $rooms = []): ClassOffering
+    private function offering(Course $mk, AcademicPeriod $period, StudyProgram $prodi, User $dosen, array $cells = [], array $rooms = [], string $name = 'A'): ClassOffering
     {
         $class = ClassOffering::firstOrCreate(
-            ['course_id' => $mk->id, 'period_id' => $period->id, 'name' => 'A'],
+            ['course_id' => $mk->id, 'period_id' => $period->id, 'name' => $name],
             ['lecturer_id' => $dosen->id, 'study_program_id' => $prodi->id, 'quota' => 30],
         );
         if ($cells !== [] && ! ClassSchedule::where('class_id', $class->id)->exists()) {
@@ -239,13 +239,15 @@ class DemoSeeder extends Seeder
             $exists = ClassOffering::where('course_id', $c[$code]->id)->where('period_id', $periods['aktif']->id)->exists();
             $cells = [];
             if (! $exists) {
+                // Satu mata kuliah satu hari per minggu: satu slot per kelas.
                 $cells = [$this->nextCell()];
-                // Beberapa kelas dua pertemuan dalam seminggu (maksimal 6 slot didukung).
-                if (in_array($code, ['IF301', 'IF302', 'IF203'], true)) {
-                    $cells[] = $this->nextCell();
-                }
             }
             $this->offering($c[$code], $periods['aktif'], $ti, $tiLect[$i % 3], $cells, $rooms);
+        }
+        // Mata kuliah dengan banyak peminat punya kelas A dan B (jadwal dan dosen berbeda). Mahasiswa hanya boleh satu kelas per mata kuliah.
+        foreach (['UM101', 'IF101', 'IF301', 'IF302'] as $i => $code) {
+            $b = ClassOffering::where('course_id', $c[$code]->id)->where('period_id', $periods['aktif']->id)->where('name', 'B')->exists();
+            $this->offering($c[$code], $periods['aktif'], $ti, $tiLect[($i + 1) % 3], $b ? [] : [$this->nextCell()], $rooms, 'B');
         }
         foreach (['SI101', 'SI102', 'SI201', 'SI301'] as $i => $code) {
             $exists = ClassOffering::where('course_id', $c[$code]->id)->where('period_id', $periods['aktif']->id)->exists();
@@ -316,7 +318,7 @@ class DemoSeeder extends Seeder
 
     private function krs(AcademicPeriod $period, array $people): void
     {
-        $classOf = fn (string $code) => ClassOffering::whereHas('course', fn ($q) => $q->where('code', $code))->where('period_id', $period->id)->firstOrFail();
+        $classOf = fn (string $code) => ClassOffering::whereHas('course', fn ($q) => $q->where('code', $code))->where('period_id', $period->id)->where('name', 'A')->firstOrFail();
         $make = function (string $who, string $status, array $codes, array $extra = []) use ($period, $people, $classOf) {
             $krs = Krs::firstOrCreate(['student_id' => $people[$who]->id, 'period_id' => $period->id], ['status' => $status] + $extra);
             if ($krs->wasRecentlyCreated) {

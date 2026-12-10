@@ -287,14 +287,14 @@ class CalendarAndKrsOptionsTest extends TestCase
         $this->assertCount(16, $e);
     }
 
-    public function test_slot_banyak_dalam_seminggu_semuanya_menjadi_pertemuan(): void
+    public function test_satu_slot_mingguan_menjadi_satu_pertemuan_tiap_minggu(): void
     {
-        $k = $this->kelas($this->mk('TI101', 1), [[1, 480, 540], [2, 480, 540], [3, 480, 540], [4, 480, 540], [5, 480, 540], [6, 480, 540]]);
+        $k = $this->kelas($this->mk('TI101', 1), [[1, 480, 540]]);
         $this->ikutKrs($this->mhs, $k);
         $this->masuk($this->mhs);
         $e = collect($this->getJson('/api/v1/schedule/learning')->assertOk()->json('data.entries'));
         $this->assertCount(16, $e);
-        $this->assertSame(['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-11'], $e->take(7)->pluck('date')->all());
+        $this->assertSame(['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25'], $e->take(4)->pluck('date')->all());
     }
 
     public function test_mahasiswa_hanya_melihat_kelas_krs_miliknya(): void

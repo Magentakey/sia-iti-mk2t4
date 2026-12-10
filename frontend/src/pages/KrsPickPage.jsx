@@ -45,7 +45,11 @@ export default function KrsPickPage() {
 
   if (!loading && state && !editable) return <Navigate to="/krs" replace />;
 
-  const toggle = (c) => setSelected((cur) => (cur.includes(c.id) ? cur.filter((x) => x !== c.id) : [...cur, c.id]));
+  // Satu mata kuliah hanya satu kelas (A atau B): memilih kelas lain dari mata kuliah yang sama menggantikan pilihan sebelumnya.
+  const toggle = (c) => setSelected((cur) => {
+    if (cur.includes(c.id)) return cur.filter((x) => x !== c.id);
+    return [...cur.filter((id) => byId[id]?.courseId !== c.courseId), c.id];
+  });
 
   async function save() {
     setBusy(true); setError(''); setFieldErrors({});
