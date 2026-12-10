@@ -54,6 +54,9 @@ return [
     'lecturer.read' => [Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
     'user.manage' => [Role::Admin->value],
     'audit.read' => [Role::Admin->value],
+    // Jadwal akademik (kalender kegiatan kampus, v1.23.0): semua boleh membaca, Staf Akademik mengubah.
+    'calendar.read' => $semua,
+    'calendar.manage' => [Role::StafAkademik->value],
     // Tagihan (v1.22.0): Staf Keuangan mengelola; Mahasiswa melihat miliknya; Staf Akademik dan Staf Prodi hanya
     // lunas atau belum; ringkasan agregat untuk Staf Keuangan dan Pimpinan (kelompok kecil disamarkan).
     'billing.manage' => [Role::StafKeuangan->value],

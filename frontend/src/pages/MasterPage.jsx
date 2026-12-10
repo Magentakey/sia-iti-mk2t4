@@ -121,6 +121,7 @@ export const MASTER = {
       { key: 'name', header: 'Nama' },
       { key: 'role', header: 'Role', render: (r) => ROLE_LABEL[r.role] || r.role },
       { key: 'identityNumber', header: 'NRP / NIP', mono: true, render: (r) => r.identityNumber || '-' },
+      { key: 'entryYear', header: 'Angkatan', render: (r) => r.entryYear || '-' },
       { key: 'status', header: 'Status', render: (r) => <Badge tone={r.status === 'aktif' ? 'success' : 'neutral'}>{r.status}</Badge> },
     ],
     // Username tidak bisa diubah setelah dibuat. Password hanya saat membuat; setelahnya lewat "Atur ulang password".
@@ -132,6 +133,7 @@ export const MASTER = {
       { key: 'identityNumber', label: 'NRP / NIP / NIDN', type: 'text', optional: true, nullable: true },
       { key: 'email', label: 'Email', type: 'email', optional: true, nullable: true },
       { key: 'phone', label: 'Telepon', type: 'text', optional: true, nullable: true },
+      { key: 'entryYear', label: 'Angkatan (tahun masuk)', type: 'number', optional: true, nullable: true, hint: 'Hanya Mahasiswa. Dipakai menghitung semester dan batas mata kuliah KRS.' },
       { key: 'status', label: 'Status akun', type: 'select', options: [{ value: 'aktif', label: 'Aktif' }, { value: 'nonaktif', label: 'Nonaktif' }], lockForSelf: true, hint: 'Akun nonaktif tidak bisa login dan semua sesinya dicabut.' },
       { key: 'password', label: 'Password awal', type: 'password', createOnly: true, hint: 'Minimal 8 karakter.' },
     ],

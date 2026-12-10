@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AcademicEventController;
 use App\Http\Controllers\AcademicPeriodController;
 use App\Http\Controllers\AdvisorAssignmentController;
 use App\Http\Controllers\AttendanceController;
@@ -131,6 +132,13 @@ Route::prefix('v1')->group(function () {
         });
         Route::post('/class-meetings/{id}/attendance/correction', [AttendanceController::class, 'correct'])->middleware('permission:attendance.correct');
         Route::get('/attendance/mine', [AttendanceController::class, 'mine'])->middleware('permission:attendance.own');
+        Route::get('/schedule/learning', [ScheduleController::class, 'learning'])->middleware('permission:schedule.mine');
+        Route::get('/academic-events', [AcademicEventController::class, 'index'])->middleware('permission:calendar.read');
+        Route::middleware('permission:calendar.manage')->group(function () {
+            Route::post('/academic-events', [AcademicEventController::class, 'store']);
+            Route::put('/academic-events/{id}', [AcademicEventController::class, 'update']);
+            Route::delete('/academic-events/{id}', [AcademicEventController::class, 'destroy']);
+        });
         Route::get('/schedule/mine', [ScheduleController::class, 'mine'])->middleware('permission:schedule.mine');
         // KRS (v1.15.0). /krs/mine didaftarkan sebelum /krs/{id} supaya "mine" tidak dibaca sebagai id.
         // Tagihan (v1.22.0).
@@ -155,6 +163,7 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('permission:krs.own')->group(function () {
             Route::get('/krs/mine', [KrsController::class, 'mine']);
+            Route::get('/krs/mine/options', [KrsController::class, 'options']);
             Route::put('/krs/mine/classes', [KrsController::class, 'saveClasses']);
             Route::post('/krs/mine/submit', [KrsController::class, 'submit']);
             Route::post('/krs/mine/withdraw', [KrsController::class, 'withdraw']);

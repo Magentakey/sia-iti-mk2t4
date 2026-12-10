@@ -1,7 +1,7 @@
 export const KRS_STATUS = {
   draf: ['Draf', 'neutral'],
-  diajukan: ['Menunggu Dosen PA', 'warning'],
-  disetujui_pa: ['Menunggu Staf Prodi', 'info'],
+  diajukan: ['Menunggu validasi Dosen PA', 'warning'],
+  disetujui_pa: ['Menunggu validasi Staf Prodi', 'info'],
   disetujui: ['Disetujui', 'success'],
   ditolak: ['Ditolak', 'danger'],
 };

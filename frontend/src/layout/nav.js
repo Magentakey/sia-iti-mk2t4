@@ -14,6 +14,7 @@ export const ROLE_LABEL = {
 };
 
 const home = { label: 'Beranda', to: '/', icon: House };
+const calendar = { label: 'Kalender akademik', to: '/kalender', icon: CalendarBlank };
 
 const master = {
   studyPrograms: { label: 'Program studi', to: '/master/program-studi', icon: GraduationCap },
@@ -36,7 +37,7 @@ const payStatus = { label: 'Status pembayaran', to: '/akademik/status-pembayaran
 
 export const NAV = {
   mahasiswa: [
-    { items: [home] },
+    { items: [home, calendar] },
     { title: 'Akademik', items: [
       { label: 'KRS', to: '/krs', icon: ClipboardText },
       { label: 'Jadwal', to: '/jadwal', icon: CalendarBlank },
@@ -46,7 +47,7 @@ export const NAV = {
     { title: 'Keuangan', items: [{ label: 'Tagihan saya', to: '/tagihan', icon: CurrencyCircleDollar }] },
   ],
   dosen: [
-    { items: [home] },
+    { items: [home, calendar] },
     { title: 'Akademik', items: [krsReview('Persetujuan KRS')] },
     { title: 'Mengajar', items: [
       { label: 'Jadwal mengajar', to: '/jadwal', icon: CalendarBlank },
@@ -56,27 +57,27 @@ export const NAV = {
     ] },
   ],
   staf_akademik: [
-    { items: [home] },
+    { items: [home, calendar] },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, payStatus, report] },
   ],
   staf_prodi: [
-    { items: [home] },
+    { items: [home, calendar] },
     { title: 'Master data', items: [master.courses, master.rooms, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('Persetujuan KRS'), gradeCorrection, attendanceMonitor, payStatus, report] },
   ],
   admin: [
-    { items: [home] },
+    { items: [home, calendar] },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, report] },
     { title: 'Administrasi', items: [{ label: 'Akun pengguna', to: '/master/akun', icon: UsersThree }] },
   ],
   pimpinan: [
-    { items: [home] },
+    { items: [home, calendar] },
     { title: 'Laporan', items: [report, { label: 'Ringkasan tagihan', to: '/laporan/tagihan', icon: CurrencyCircleDollar }] },
   ],
   staf_keuangan: [
-    { items: [home] },
+    { items: [home, calendar] },
     { title: 'Keuangan', items: [{ label: 'Tagihan dan pembayaran', to: '/keuangan/tagihan', icon: CurrencyCircleDollar }] },
   ],
 };

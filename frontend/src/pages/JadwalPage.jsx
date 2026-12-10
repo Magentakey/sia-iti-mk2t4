@@ -1,13 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, Badge, DataTable, PageHeader } from '../components/ui';
+import CalendarView from '../components/CalendarView';
+import { Alert, Badge, Button, DataTable, PageHeader } from '../components/ui';
+import { eventsByDate, rangeFor, todayLocal } from './calendarShared';
 import { KRS_STATUS } from './krsShared';
 
-/** Jadwal saya: Mahasiswa dari KRS yang sudah diajukan, Dosen dari kelas yang diampu. Kontrak: GET /schedule/mine. */
+const PALETTE = [['#dbeafe', '#1e3a8a'], ['#dcfce7', '#166534'], ['#ede9fe', '#4c1d95'], ['#fef9c3', '#854d0e'], ['#cffafe', '#155e75'], ['#fae8ff', '#86198f']];
+
+/**
+ * Jadwal saya. Dua tampilan: jadwal mingguan (slot kelas, GET /schedule/mine) dan kalender pembelajaran
+ * (pertemuan 1 sampai 16 pada periode berjalan, GET /schedule/learning). Libur dan cuti bersama dari kalender
+ * akademik ditandai karena tidak menghabiskan nomor pertemuan.
+ */
 export default function JadwalPage() {
   const { user } = useAuth();
   const isStudent = user.role === 'mahasiswa';
+  const [tab, setTab] = useState('mingguan');
+  return (
+    <>
+      <PageHeader title={isStudent ? 'Jadwal kuliah' : 'Jadwal mengajar'} subtitle="Jadwal mingguan kelas dan kalender pembelajaran per pertemuan." />
+      <div className="toolbar" role="tablist">
+        <Button role="tab" aria-selected={tab === 'mingguan'} variant={tab === 'mingguan' ? 'primary' : 'secondary'} onClick={() => setTab('mingguan')}>Jadwal mingguan</Button>
+        <Button role="tab" aria-selected={tab === 'kalender'} variant={tab === 'kalender' ? 'primary' : 'secondary'} onClick={() => setTab('kalender')}>Kalender pembelajaran</Button>
+      </div>
+      {tab === 'mingguan' ? <Weekly isStudent={isStudent} /> : <Learning />}
+    </>
+  );
+}
+
+function Weekly({ isStudent }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -25,28 +47,81 @@ export default function JadwalPage() {
     { key: 'courseName', header: 'Mata kuliah', render: (r) => `${r.courseCode} ${r.courseName}` },
     { key: 'className', header: 'Kelas' },
     { key: 'roomCode', header: 'Ruang', render: (r) => `${r.roomCode}` },
-    isStudent
-      ? { key: 'lecturerName', header: 'Dosen', render: (r) => r.lecturerName || '-' }
-      : null,
-    isStudent
-      ? { key: 'krsStatus', header: 'KRS', render: (r) => (r.krsStatus ? <Badge tone={KRS_STATUS[r.krsStatus][1]}>{KRS_STATUS[r.krsStatus][0]}</Badge> : '-') }
-      : null,
+    isStudent ? { key: 'lecturerName', header: 'Dosen', render: (r) => r.lecturerName || '-' } : null,
+    isStudent ? { key: 'krsStatus', header: 'KRS', render: (r) => (r.krsStatus ? <Badge tone={KRS_STATUS[r.krsStatus][1]}>{KRS_STATUS[r.krsStatus][0]}</Badge> : '-') } : null,
   ].filter(Boolean);
 
   return (
     <>
-      <PageHeader
-        title={isStudent ? 'Jadwal kuliah' : 'Jadwal mengajar'}
-        subtitle={data?.period ? `Periode ${data.period.label}` : 'Belum ada periode aktif.'}
-      />
+      <p className="t-body muted">{data?.period ? `Periode ${data.period.label}` : 'Belum ada periode aktif.'}</p>
       {error && <Alert>{error}</Alert>}
       {isStudent && !loading && data?.entries.some((e) => e.krsStatus !== 'disetujui') && (
         <Alert tone="warning">Sebagian kelas belum disetujui sepenuhnya. Jadwal bisa berubah bila KRS ditolak.</Alert>
       )}
       <DataTable
-        columns={columns} rows={data?.entries || []} loading={loading}
+        columns={columns} rows={(data?.entries || []).map((e, i) => ({ ...e, id: e.id || `${e.classId}-${i}` }))} loading={loading}
         empty={isStudent ? 'Belum ada kelas. Jadwal muncul setelah KRS diajukan.' : 'Anda belum mengampu kelas pada periode ini.'}
       />
+    </>
+  );
+}
+
+function Learning() {
+  const today = todayLocal();
+  const [data, setData] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [error, setError] = useState('');
+  const [ym, setYm] = useState(null); // dipilih setelah data periode dimuat
+
+  const load = useCallback(async () => {
+    try {
+      const res = await api('/schedule/learning');
+      setData(res.data);
+      const start = res.data.period?.classStartAt || today;
+      setYm((cur) => cur || { year: Number(start.slice(0, 4)), month: Number(start.slice(5, 7)) - 1 });
+    } catch (err) { setError(err.message); }
+  }, [today]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const [from, to] = useMemo(() => (ym ? rangeFor(ym.year, ym.month) : ['', '']), [ym]);
+  useEffect(() => {
+    if (!from) return;
+    api(`/academic-events?from=${from}&to=${to}`).then((res) => setEvents(res.data.filter((e) => e.kind === 'libur' || e.kind === 'cuti_bersama'))).catch(() => setEvents([]));
+  }, [from, to]);
+
+  const items = useMemo(() => {
+    const out = {};
+    const colors = {};
+    (data?.entries || []).forEach((e) => {
+      colors[e.classId] ||= PALETTE[Object.keys(colors).length % PALETTE.length];
+      const [bg, fg] = colors[e.classId];
+      (out[e.date] ||= []).push({ key: `${e.classId}-${e.number}`, label: `${e.startTime} ${e.courseCode} #${e.number}`, title: `Pertemuan ${e.number}: ${e.courseCode} ${e.courseName} kelas ${e.className}, ${e.startTime}-${e.endTime}, ruang ${e.roomCode || '-'}`, bg, fg });
+    });
+    const off = eventsByDate(events, from, to);
+    Object.entries(off).forEach(([d, list]) => { out[d] = [...list, ...(out[d] || [])]; });
+    return out;
+  }, [data, events, from, to]);
+
+  const legend = useMemo(() => {
+    const seen = {};
+    (data?.entries || []).forEach((e) => { seen[e.classId] ||= `${e.courseCode} ${e.courseName}`; });
+    return Object.values(seen);
+  }, [data]);
+
+  return (
+    <>
+      {error && <Alert>{error}</Alert>}
+      {data && !data.period && <Alert tone="warning">Belum ada periode aktif.</Alert>}
+      {data?.period && (!data.period.classStartAt || !data.period.classEndAt) && <Alert tone="warning">Rentang perkuliahan periode ini belum ditetapkan, jadi pertemuan belum bisa dihitung.</Alert>}
+      {data?.period?.classStartAt && (
+        <p className="t-body muted">
+          Periode {data.period.label}: kuliah {data.period.classStartAt} sampai {data.period.classEndAt}. Pertemuan 1 sampai 16 per kelas; libur dan cuti bersama dilewati.
+        </p>
+      )}
+      {data && data.entries.length === 0 && data.period?.classStartAt && <Alert tone="info">Belum ada pertemuan. Kelas muncul setelah KRS diajukan (mahasiswa) atau bila Anda mengampu kelas yang berjadwal (dosen).</Alert>}
+      {legend.length > 0 && <p className="t-caption muted">Kelas: {legend.join(' · ')}</p>}
+      {ym && <CalendarView year={ym.year} month={ym.month} onChange={(year, month) => setYm({ year, month })} itemsByDate={items} todayIso={today} />}
     </>
   );
 }

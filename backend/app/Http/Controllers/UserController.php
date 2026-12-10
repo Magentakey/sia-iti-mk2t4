@@ -25,7 +25,7 @@ class UserController extends Controller
     private const NEEDS_PRODI = [Role::StafProdi, Role::Dosen, Role::Mahasiswa];
 
     /** Kolom yang dicatat di audit log (password tidak pernah ikut). */
-    private const AUDITED = ['username', 'name', 'email', 'role', 'status', 'study_program_id', 'identity_number', 'phone'];
+    private const AUDITED = ['username', 'name', 'email', 'role', 'status', 'study_program_id', 'identity_number', 'phone', 'entry_year'];
 
     public function index(Request $request): JsonResponse
     {
@@ -66,6 +66,7 @@ class UserController extends Controller
             'studyProgramId' => ['nullable', 'exists:study_programs,id'],
             'identityNumber' => ['nullable', 'string', 'regex:/^[A-Za-z0-9.-]{3,30}$/', 'unique:users,identity_number'],
             'phone' => ['nullable', 'string', 'regex:/^[0-9+ -]{5,20}$/'],
+            'entryYear' => ['nullable', 'integer', 'between:2000,2100'],
             'password' => ['required', 'string', 'min:8', 'max:255'],
         ]);
 
@@ -80,6 +81,7 @@ class UserController extends Controller
             'study_program_id' => $input['studyProgramId'] ?? null,
             'identity_number' => $input['identityNumber'] ?? null,
             'phone' => $input['phone'] ?? null,
+            'entry_year' => ($input['role'] === Role::Mahasiswa->value) ? ($input['entryYear'] ?? null) : null,
             'password' => $input['password'],
         ]);
 
@@ -100,6 +102,7 @@ class UserController extends Controller
             'studyProgramId' => ['sometimes', 'nullable', 'exists:study_programs,id'],
             'identityNumber' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Za-z0-9.-]{3,30}$/', Rule::unique('users', 'identity_number')->ignore($user->id)],
             'phone' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9+ -]{5,20}$/'],
+            'entryYear' => ['sometimes', 'nullable', 'integer', 'between:2000,2100'],
         ]);
 
         $newRole = isset($input['role']) ? Role::from($input['role']) : $user->role;
@@ -143,7 +146,7 @@ class UserController extends Controller
             'status' => $input['status'] ?? null,
         ], fn ($v) => $v !== null) + $this->nullable($input, [
             'email' => 'email', 'studyProgramId' => 'study_program_id',
-            'identityNumber' => 'identity_number', 'phone' => 'phone',
+            'identityNumber' => 'identity_number', 'phone' => 'phone', 'entryYear' => 'entry_year',
         ]));
 
         // Mahasiswa yang dinonaktifkan atau berganti role tidak lagi punya Dosen PA aktif.
@@ -216,6 +219,7 @@ class UserController extends Controller
             'googleEmail' => $u->google_email,
             'phone' => $u->phone,
             'studyProgramId' => $u->study_program_id,
+            'entryYear' => $u->entry_year,
             'createdAt' => $u->created_at?->toIso8601String(),
         ];
     }

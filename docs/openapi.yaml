@@ -952,6 +952,148 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /krs/mine/options:
+    get:
+      tags: [Akademik]
+      operationId: getMyKrsOptions
+      summary: Kelas yang bisa dipilih untuk KRS saya, lengkap dengan prasyarat dan batas semester (Mahasiswa)
+      description: >
+        Kelas prodi mahasiswa pada periode aktif. Tiap kelas membawa `prerequisites` (kode, nama, `passed`),
+        `minSemester` (semester terendah di kurikulum aktif), `eligible`, dan `reasons`. `studentSemester` dihitung
+        server dari angkatan dan periode; null bila angkatan belum tercatat (aturan semester tidak diterapkan).
+        Hanya petunjuk tampilan: aturan tetap diperiksa ulang saat `PUT /krs/mine/classes` (422 pada `classIds.N`).
+      responses:
+        '200':
+          description: Daftar kelas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      period: { type: object, nullable: true }
+                      studentSemester: { type: integer, nullable: true }
+                      classes:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { $ref: '#/components/schemas/Ulid' }
+                            courseCode: { type: string }
+                            courseName: { type: string }
+                            courseCredits: { type: integer }
+                            name: { type: string }
+                            minSemester: { type: integer, nullable: true }
+                            eligible: { type: boolean }
+                            reasons: { type: array, items: { type: string } }
+                            prerequisites:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  code: { type: string }
+                                  name: { type: string }
+                                  passed: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /schedule/learning:
+    get:
+      tags: [Akademik]
+      operationId: getMyLearningSchedule
+      summary: Jadwal pembelajaran, pertemuan 1 sampai 16 per kelas (Mahasiswa dan Dosen)
+      description: >
+        Rencana pertemuan yang dihitung dari slot mingguan kelas antara `classStartAt` dan `classEndAt` periode,
+        melewati tanggal libur dan cuti bersama (tidak menghabiskan nomor), diberi nomor 1 sampai 16 per kelas
+        menurut urutan tanggal. Mahasiswa: kelas pada KRS berstatus diajukan, disetujui_pa, atau disetujui pada
+        periode berjalan (mengulang mata kuliah memakai kelas periode ini). Dosen: kelas yang ia ampu. Kosong bila
+        periode belum punya rentang perkuliahan.
+      responses:
+        '200':
+          description: Daftar pertemuan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      period: { type: object, nullable: true }
+                      entries:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            classId: { $ref: '#/components/schemas/Ulid' }
+                            number: { type: integer, minimum: 1, maximum: 16 }
+                            date: { type: string, format: date }
+                            startTime: { type: string }
+                            endTime: { type: string }
+                            courseCode: { type: string }
+                            courseName: { type: string }
+                            className: { type: string }
+                            roomCode: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /academic-events:
+    get:
+      tags: [Akademik]
+      operationId: listAcademicEvents
+      summary: Kalender akademik (semua role)
+      description: Kegiatan kampus yang beririsan dengan rentang `from` sampai `to` (YYYY-MM-DD). Jenis, libur dan cuti_bersama tidak dihitung sebagai pertemuan kuliah.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Daftar kegiatan, content: { application/json: { schema: { $ref: '#/components/schemas/AcademicEventList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Akademik]
+      operationId: createAcademicEvent
+      summary: Tambah kegiatan (Staf Akademik)
+      description: Judul minimal 3 karakter, tanggal selesai tidak sebelum mulai, rentang kurang dari 366 hari. Audit `calendar.event.create`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AcademicEventInput' } } }
+      responses:
+        '201': { description: Dibuat, content: { application/json: { schema: { $ref: '#/components/schemas/AcademicEventItem' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /academic-events/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [Akademik]
+      operationId: updateAcademicEvent
+      summary: Ubah kegiatan (Staf Akademik)
+      description: Audit `calendar.event.update`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AcademicEventInput' } } }
+      responses:
+        '200': { description: Diubah, content: { application/json: { schema: { $ref: '#/components/schemas/AcademicEventItem' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Akademik]
+      operationId: deleteAcademicEvent
+      summary: Hapus kegiatan (Staf Akademik)
+      description: Audit `calendar.event.delete`.
+      responses:
+        '200': { description: Dihapus }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /schedule/mine:
     get:
       tags: [Akademik]
@@ -2077,6 +2219,35 @@ components:
       schema: { type: string }
 
   schemas:
+    AcademicEventInput:
+      type: object
+      required: [title, kind, startDate, endDate]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 150 }
+        kind: { type: string, enum: [kegiatan, seminar, libur, cuti_bersama, ujian, lainnya] }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        description: { type: string, nullable: true, maxLength: 500 }
+    AcademicEventItem:
+      type: object
+      properties:
+        data:
+          allOf:
+            - { $ref: '#/components/schemas/AcademicEventInput' }
+            - type: object
+              properties:
+                id: { $ref: '#/components/schemas/Ulid' }
+    AcademicEventList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/AcademicEventInput' }
+              - type: object
+                properties:
+                  id: { $ref: '#/components/schemas/Ulid' }
     Ulid:
       type: string
       example: 01JF8Z3Q7K5M2N9X4V6B1C8D0E
@@ -2138,6 +2309,12 @@ components:
           type: string
           nullable: true
           description: NRP untuk mahasiswa, NIP atau NIDN untuk dosen dan staf
+        entryYear:
+          type: integer
+          nullable: true
+          minimum: 2000
+          maximum: 2100
+          description: Angkatan (tahun masuk), hanya mahasiswa. Dasar hitung semester; kosong berarti aturan semester KRS tidak diterapkan.
           example: '1152800013'
         email: { type: string, nullable: true, example: user@contoh.ac.id }
         googleEmail: { type: string, nullable: true, example: null }
@@ -2212,6 +2389,7 @@ components:
         status: { type: string, enum: [aktif, nonaktif], default: aktif }
         studyProgramId: { type: string, nullable: true }
         identityNumber: { type: string, nullable: true, pattern: '^[A-Za-z0-9.-]{3,30}$' }
+        entryYear: { type: integer, nullable: true, minimum: 2000, maximum: 2100 }
         phone: { type: string, nullable: true, pattern: '^[0-9+ -]{5,20}$' }
         password: { type: string, format: password, minLength: 8 }
 
@@ -2225,6 +2403,7 @@ components:
         status: { type: string, enum: [aktif, nonaktif] }
         studyProgramId: { type: string, nullable: true }
         identityNumber: { type: string, nullable: true }
+        entryYear: { type: integer, nullable: true, minimum: 2000, maximum: 2100 }
         phone: { type: string, nullable: true }
 
     Room:

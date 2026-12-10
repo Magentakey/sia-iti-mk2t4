@@ -29,6 +29,8 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `krs.cancel` | ya | | | | | |  |
 | `krs.override` | | | ya | | | |  |
 | `schedule.mine` | ya | ya | | | | |  |
+| `calendar.read` | ya | ya | ya | ya | ya | ya | ya |
+| `calendar.manage` |  |  | ya |  |  |  |  |
 | `grade.manage` | | ya | | | | |  |
 | `grade.class.read` | | ya | ya | ya | ya | |  |
 | `grade.own` | ya | | | | | |  |
@@ -103,7 +105,8 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 
 ## Jadwal kelas (T-01, I-02, R-01)
 - Menyusun jadwal memakai izin `class.write` (`PUT /class-offerings/{id}/schedules`): Staf Akademik semua prodi, Staf Prodi hanya kelas prodinya (prodi lain 404). Membaca jadwal satu kelas ikut `master.read` (Mahasiswa hanya kelas prodinya). Admin hanya melihat.
-- `schedule.mine`: Mahasiswa (dari KRS yang menahan kursi) dan Dosen (kelas yang diampu) melihat jadwal pribadinya; role lain 403.
+- `calendar.read` (semua role) dan `calendar.manage` (hanya Staf Akademik): kalender akademik `/academic-events`. Libur dan cuti bersama dipakai server untuk melewati tanggal pada jadwal pembelajaran.
+- `schedule.mine` (juga `/schedule/learning`): Mahasiswa (dari KRS yang menahan kursi) dan Dosen (kelas yang diampu) melihat jadwal pribadinya; role lain 403.
 - Asumsi yang perlu disetujui tim: hari, jam, dan ruang kelas boleh diubah kapan saja (dosen berhalangan, ruang berubah), asalkan tidak bentrok dengan kelas lain di KRS mahasiswa yang sudah memilihnya; kuota kelas tidak boleh melebihi kapasitas ruang terkecil yang dipakainya.
 
 ## Laporan (I-02, R-01)

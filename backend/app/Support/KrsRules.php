@@ -110,6 +110,7 @@ class KrsRules
             throw ValidationException::withMessages($errors);
         }
 
+        self::assertSemester($student, $classes);
         self::assertPrerequisites($student, $classes);
         self::assertNoConflicts($classes);
 
@@ -117,6 +118,31 @@ class KrsRules
         $limit = CreditLimit::for($student);
         if ($total > $limit) {
             throw ValidationException::withMessages(['classIds' => "Total SKS {$total} melebihi batas {$limit} SKS."]);
+        }
+    }
+
+    /**
+     * Batas semester: mata kuliah yang di kurikulum aktif prodi berada di semester N tidak boleh diambil mahasiswa
+     * yang masih di semester kurang dari N. Tanpa angkatan, batas tidak diterapkan (lihat StudentSemester).
+     */
+    public static function assertSemester(User $student, Collection $classes): void
+    {
+        $first = $classes->first();
+        $period = $first ? AcademicPeriod::find($first->period_id) : null;
+        $current = $period ? StudentSemester::for($student, $period) : null;
+        if ($current === null) {
+            return;
+        }
+        $min = StudentSemester::minSemesters($student->study_program_id);
+        $errors = [];
+        foreach ($classes->values() as $i => $class) {
+            $need = $min[$class->course_id] ?? null;
+            if ($need !== null && $need > $current) {
+                $errors["classIds.$i"] = "Mata kuliah ini baru bisa diambil mulai semester {$need}. Anda di semester {$current}.";
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
         }
     }
 
