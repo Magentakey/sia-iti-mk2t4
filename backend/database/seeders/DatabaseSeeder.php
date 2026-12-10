@@ -11,8 +11,9 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $ti = StudyProgram::create(['code' => 'TI', 'name' => 'Teknik Informatika']);
-        StudyProgram::create(['code' => 'SI', 'name' => 'Sistem Informasi']);
+        // Idempoten: aman dijalankan ulang (php artisan db:seed) tanpa error duplikat.
+        $ti = StudyProgram::firstOrCreate(['code' => 'TI'], ['name' => 'Teknik Informatika']);
+        StudyProgram::firstOrCreate(['code' => 'SI'], ['name' => 'Sistem Informasi']);
 
         $accounts = [
             [Role::Admin, 'admin', 'Admin Sistem', null],
@@ -25,9 +26,8 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($accounts as [$role, $username, $name, $prodiId]) {
-            User::create([
+            User::firstOrCreate(['username' => $username], [
                 'study_program_id' => $prodiId,
-                'username' => $username,
                 'name' => $name,
                 'email' => $username.'@contoh.ac.id',
                 'password' => 'password',
@@ -36,9 +36,9 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        // Data contoh master data hanya untuk lingkungan lokal; tes membuat datanya sendiri.
+        // Data contoh (master data dan demo) hanya untuk lingkungan lokal; tes membuat datanya sendiri.
         if (app()->environment('local')) {
-            $this->call(MasterDataSeeder::class);
+            $this->call([MasterDataSeeder::class, DemoSeeder::class]);
         }
     }
 }

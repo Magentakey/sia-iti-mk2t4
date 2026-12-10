@@ -97,3 +97,17 @@ h1, h2, p { margin: 0; }
 
 .ref-search { margin-bottom: var(--space-4); }
 .toolbar select { min-width: 220px; }
+
+/* Kalender bulanan (jadwal akademik dan jadwal pembelajaran) */
+.cal-head { display: flex; align-items: center; gap: var(--space-12); margin-bottom: var(--space-12); }
+.cal-head h2 { margin: 0; min-width: 11rem; text-align: center; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--neutral-border); border-radius: var(--radius-8); overflow: hidden; background: var(--neutral-surface); }
+.cal-dow { background: var(--neutral-subtle); padding: var(--space-8); text-align: center; border-bottom: 1px solid var(--neutral-border); }
+.cal-day { min-height: 6.5rem; padding: var(--space-4); border-right: 1px solid var(--neutral-border); border-bottom: 1px solid var(--neutral-border); overflow: hidden; }
+.cal-day:nth-child(7n) { border-right: 0; }
+.cal-day.out { background: var(--neutral-subtle); opacity: 0.55; }
+.cal-day.today .cal-num { background: var(--primary-600, #1d4ed8); color: #fff; border-radius: 999px; padding: 0 var(--space-8); }
+.cal-num { display: inline-block; margin-bottom: var(--space-4); }
+.cal-chip { display: block; width: 100%; text-align: left; border: 0; border-radius: 4px; padding: 2px var(--space-4); margin-bottom: 2px; font-size: 12px; line-height: 1.3; cursor: default; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: var(--space-12) 0; }
+@media (max-width: 720px) { .cal-day { min-height: 4.5rem; } .cal-chip { font-size: 11px; } }

@@ -12,6 +12,7 @@ Kalau file di sini berbeda dengan rancangan, rancangan yang benar. Perbaiki file
 | `styleguide.md` | Token Figma, komponen UI, gaya kode, aksesibilitas | Menulis UI atau kode |
 | `rbac.md` | Matriks izin per role, aturan default tolak, audit log | Menambah endpoint, role, atau pencatatan audit |
 | `stride.md` | QA keamanan metode STRIDE: ancaman, kontrol, status, checklist, bukti | Setiap fitur, setiap PR |
+| `demo-data.md` | Akun dan skenario data demo lokal | Uji manual di browser |
 | `workflow.md` | Git, PR, CI, changelog, definisi selesai, perintah | Setiap kali bekerja |
 
 Timeline kerja (26 Nov sampai 30 Des 2026) adalah patokan, bukan jadwal kaku. Pekerjaan yang belum tercantum ditambahkan saat berjalan, tanpa dokumen baru.

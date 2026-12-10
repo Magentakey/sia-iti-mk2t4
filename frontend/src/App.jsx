@@ -18,7 +18,9 @@ import GradeClassesPage from './pages/GradeClassesPage';
 import GradeCorrectionPage from './pages/GradeCorrectionPage';
 import GradeEntryPage from './pages/GradeEntryPage';
 import KhsPage from './pages/KhsPage';
+import KalenderPage from './pages/KalenderPage';
 import KrsPage from './pages/KrsPage';
+import KrsPickPage from './pages/KrsPickPage';
 import KrsReviewPage from './pages/KrsReviewPage';
 import ForgotPassword from './pages/ForgotPassword';
 import Home from './pages/Home';
@@ -77,6 +79,8 @@ export default function App() {
           element={SCHEDULE_ROLES.includes(user?.role) ? <ClassSchedulePage /> : <Navigate to="/" replace />}
         />
         <Route path="krs" element={user?.role === 'mahasiswa' ? <KrsPage /> : <Navigate to="/" replace />} />
+        <Route path="krs/pilih" element={user?.role === 'mahasiswa' ? <KrsPickPage /> : <Navigate to="/" replace />} />
+        <Route path="kalender" element={<KalenderPage />} />
         <Route
           path="akademik/persetujuan-krs"
           element={KRS_REVIEW_ROLES.includes(user?.role) ? <KrsReviewPage /> : <Navigate to="/" replace />}

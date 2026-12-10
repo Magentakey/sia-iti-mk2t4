@@ -35,5 +35,12 @@ Ringkasan untuk kerja harian, diambil dari rancangan dan lembar STRIDE. Nomor BR
 - Mahasiswa melihat tagihan terbit miliknya; Staf Akademik dan Staf Prodi hanya status lunas atau belum; Pimpinan hanya agregat.
 - Belum ada: unggah bukti, cicilan terjadwal, denda, dan integrasi payment gateway.
 
+## Semester, prasyarat, dan tiga jenis jadwal (v1.23.0)
+- Semester mahasiswa = (tahun mulai periode dikurangi angkatan) kali 2, ditambah 1 untuk ganjil atau 2 untuk genap. Angkatan (`users.entry_year`) diisi Admin; bila kosong aturan semester tidak diterapkan.
+- Tiap mata kuliah punya semester terendah di kurikulum aktif prodi. Mata kuliah semester atas (misalnya 5 sampai 8) tidak bisa diambil oleh mahasiswa di semester lebih rendah (422 pada `classIds.N`). Prasyarat tetap berlaku: mata kuliah prasyarat harus sudah lulus.
+- KRS tampil dua halaman: KRS saya (isi tersimpan, status, aksi) dan Pilih mata kuliah (seluruh kelas prodi, kelas tersimpan tercentang, kolom prasyarat dan semester). Status sesudah diajukan: menunggu validasi Dosen PA, lalu menunggu validasi Staf Prodi.
+- Tiga jenis jadwal: (1) jadwal mingguan kelas, sampai 6 slot per kelas, tampil di KRS dan Jadwal; (2) jadwal akademik, kegiatan kampus (seminar, libur, cuti bersama, ujian) dikelola Staf Akademik, tampil sebagai kalender untuk semua role; (3) jadwal pembelajaran, pertemuan 1 sampai 16 per kelas pada periode berjalan, tampil sebagai kalender.
+- Jadwal pembelajaran dihitung server, bukan disimpan: tiap kemunculan slot mingguan antara awal dan akhir perkuliahan periode adalah satu pertemuan, tanggal libur dan cuti bersama dilewati tanpa menghabiskan nomor, maksimum 16. Mengulang mata kuliah memakai kelas periode berjalan.
+
 ## Di luar kontrak v1 saat ini
 Login Google, 2FA, logout-all, dan beberapa endpoint (jadwal, presensi, nilai, kelas pembelajaran) belum ada di `openapi.yaml`. Tambahkan ke kontrak sebelum dibangun.

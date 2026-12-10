@@ -6,6 +6,15 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 06:10 11/12/2026 · v1.23.0 · KRS dua halaman, semester dan prasyarat, kalender akademik dan pembelajaran, data demo (STRIDE E-01, T-01, R-01)
+- KRS Mahasiswa dipecah: KRS saya (`/krs`, isi tersimpan, status, Ajukan, Tarik, Batalkan) dan Pilih mata kuliah (`/krs/pilih`, kelas tersimpan tercentang, kolom semester dan prasyarat lulus atau belum, alasan tidak bisa dipilih). Tombol Perbarui kembali ke halaman pilih. Label status: Menunggu validasi Dosen PA, Menunggu validasi Staf Prodi.
+- Aturan semester: kolom `users.entry_year` (angkatan, diisi Admin lewat form akun atau API). Semester = (tahun mulai periode dikurangi angkatan) kali 2 tambah 1 (ganjil) atau 2 (genap). Mata kuliah yang semester terendahnya di kurikulum aktif lebih tinggi dari semester mahasiswa ditolak server (422 `classIds.N`). `GET /krs/mine/options` mengirim kelas, prasyarat, `minSemester`, `eligible`, dan alasan.
+- Kalender akademik: tabel `academic_events` (kegiatan, seminar, libur, cuti_bersama, ujian, lainnya), endpoint `/academic-events` (baca semua role, tulis hanya Staf Akademik, audit `calendar.event.*`), halaman Kalender akademik berbentuk kalender bulanan.
+- Jadwal pembelajaran: `GET /schedule/learning` untuk Mahasiswa dan Dosen, pertemuan 1 sampai 16 per kelas dihitung dari slot mingguan (sampai 6 slot) pada rentang perkuliahan periode, libur dan cuti bersama dilewati. Tab Kalender pembelajaran di halaman Jadwal. Mengulang mata kuliah memakai kelas periode berjalan.
+- Seeder: `DatabaseSeeder` dan `MasterDataSeeder` idempoten (memperbaiki galat unique `study_programs_code_unique` pada `db:seed` kedua), `DemoSeeder` baru khusus `APP_ENV=local` (lihat `docs/demo-data.md`).
+- Asumsi (perlu disetujui tim): tanpa angkatan, aturan semester tidak diterapkan; jadwal pembelajaran adalah rencana hasil hitung, bukan baris `class_meetings` (presensi tetap lewat alur pertemuan yang ada); setiap kemunculan slot dihitung satu pertemuan; Mahasiswa melihat kelas dari KRS berstatus diajukan, disetujui_pa, atau disetujui; kalender dikelola Staf Akademik saja; tanggal libur pada data demo bukan tanggal resmi.
+- Tidak ada perubahan pada tes lama. Sandbox: 518 tes lulus (3844 assertion), Pint bersih, build frontend berhasil, OpenAPI valid (75 path, tanpa `$ref` rusak). Dua kesalahan yang disisipkan (cek semester, pelewatan libur) digagalkan tes. Status: belum diuji tim di lokal atau CI.
+
 ### 04:30 11/12/2026 · v1.22.0 · Tagihan, pembayaran, dan role Staf Keuangan (STRIDE T-01, E-01, I-01, I-02, R-01, R-02)
 - Dasar: usulan TGH-1 sampai TGH-9 di dokumen rancangan, belum semuanya dikonfirmasi tim. Keputusan yang saya ambil dicatat di Asumsi di bawah.
 - Role baru `staf_keuangan` (akun seed `stafkeuangan`, tanpa prodi). Izin baru: `billing.manage` (Staf Keuangan), `billing.own` (Mahasiswa), `billing.status` (Staf Akademik, Staf Prodi), `billing.summary` (Staf Keuangan, Pimpinan). Admin tidak punya akses data tagihan.

@@ -16,6 +16,7 @@ use App\Support\BillingRules;
 use App\Support\CreditLimit;
 use App\Support\KrsRules;
 use App\Support\Listing;
+use App\Support\StudentSemester;
 use App\Support\Transcript;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -62,6 +63,55 @@ class KrsController extends Controller
             'hasAdvisor' => AcademicRelations::advisorIdOf($student->id) !== null,
             'krs' => $krs ? $this->detail($krs) : null,
         ]);
+    }
+
+    /**
+     * Daftar kelas yang bisa dipilih pada periode aktif untuk prodi mahasiswa, lengkap dengan prasyarat (sudah lulus
+     * atau belum), batas semester, dan alasan bila belum boleh diambil. Hanya informasi; aturan tetap diperiksa saat simpan.
+     */
+    public function options(Request $request): JsonResponse
+    {
+        $student = $request->user();
+        $period = $this->activePeriod();
+        if ($period === null || $student->study_program_id === null) {
+            return ApiResponse::success(['period' => $period ? $this->periodInfo($period) : null, 'studentSemester' => null, 'classes' => []]);
+        }
+
+        $classes = ClassOffering::with(['course', 'lecturer', 'schedules.room'])
+            ->where('period_id', $period->id)->where('study_program_id', $student->study_program_id)
+            ->orderBy('id')->get()->sortBy(fn ($c) => [$c->course?->code, $c->name])->values();
+
+        $courseIds = $classes->pluck('course_id')->unique()->all();
+        $prereq = DB::table('course_prerequisites as e')->join('courses as k', 'k.id', '=', 'e.prerequisite_id')
+            ->whereIn('e.course_id', $courseIds)->get(['e.course_id', 'e.prerequisite_id', 'k.code', 'k.name'])->groupBy('course_id');
+        $passed = array_flip(Transcript::passedCourseIds($student->id));
+        $min = StudentSemester::minSemesters($student->study_program_id);
+        $current = StudentSemester::for($student, $period);
+
+        $rows = $classes->map(function (ClassOffering $c) use ($prereq, $passed, $min, $current) {
+            $reqs = ($prereq[$c->course_id] ?? collect())->map(fn ($e) => [
+                'code' => $e->code, 'name' => $e->name, 'passed' => isset($passed[$e->prerequisite_id]),
+            ])->values()->all();
+            $need = $min[$c->course_id] ?? null;
+            $reasons = [];
+            if ($need !== null && $current !== null && $need > $current) {
+                $reasons[] = "Baru bisa diambil mulai semester {$need}";
+            }
+            $missing = array_filter($reqs, fn ($r) => ! $r['passed']);
+            if ($missing !== []) {
+                $reasons[] = 'Selesaikan dulu: '.implode(', ', array_map(fn ($r) => "{$r['code']} {$r['name']}", $missing));
+            }
+
+            return [
+                'id' => $c->id, 'courseId' => $c->course_id, 'courseCode' => $c->course?->code, 'courseName' => $c->course?->name,
+                'courseCredits' => $c->course?->credits, 'name' => $c->name, 'lecturerName' => $c->lecturer?->name,
+                'quota' => $c->quota, 'filled' => $c->filled,
+                'schedule' => $c->schedules->map(fn ($s) => ScheduleController::slot($s))->all(),
+                'prerequisites' => $reqs, 'minSemester' => $need, 'eligible' => $reasons === [], 'reasons' => $reasons,
+            ];
+        })->all();
+
+        return ApiResponse::success(['period' => $this->periodInfo($period), 'studentSemester' => $current, 'classes' => $rows]);
     }
 
     /** Ganti seluruh pilihan kelas pada draf (atau KRS yang ditolak, yang kembali menjadi draf). */
