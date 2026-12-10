@@ -222,6 +222,105 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+
+  /curricula:
+    get:
+      tags: [Akademik]
+      operationId: listCurricula
+      summary: Daftar kurikulum (semua role yang login; Staf Prodi, Dosen, dan Mahasiswa hanya prodinya)
+      description: Staf Prodi, Dosen, dan Mahasiswa hanya menerima kurikulum prodi pada akunnya (tanpa prodi, daftar kosong), apa pun nilai studyProgramId. Staf Akademik, Admin, dan Pimpinan melihat semua prodi.
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - { $ref: '#/components/parameters/Search' }
+        - name: studyProgramId
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [draf, aktif, arsip] }
+      responses:
+        '200': { $ref: '#/components/responses/CurriculumList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Akademik]
+      operationId: createCurriculum
+      summary: Buat kurikulum, status awal draf (Staf Akademik, Staf Prodi)
+      description: Satu prodi hanya punya satu kurikulum per tahun (422 bila bentrok).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CurriculumCreate' }
+      responses:
+        '201': { $ref: '#/components/responses/CurriculumOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /curricula/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Akademik]
+      operationId: getCurriculum
+      summary: Detail kurikulum beserta mata kuliahnya
+      description: Staf Prodi, Dosen, dan Mahasiswa hanya untuk prodinya (kurikulum prodi lain dijawab 404). Staf Akademik, Admin, dan Pimpinan semua prodi.
+      responses:
+        '200': { $ref: '#/components/responses/CurriculumOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Akademik]
+      operationId: updateCurriculum
+      summary: Ubah nama, tahun, atau status (Staf Akademik, Staf Prodi)
+      description: Staf Prodi hanya untuk prodinya (kurikulum prodi lain dijawab 404). Kurikulum arsip terkunci (409 curriculum_archived).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CurriculumUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/CurriculumOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Kurikulum arsip terkunci (error.type curriculum_archived)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /curricula/{id}/courses:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [Akademik]
+      operationId: replaceCurriculumCourses
+      summary: Ganti seluruh susunan mata kuliah kurikulum (Staf Akademik, Staf Prodi)
+      description: >
+        Atomik. Mata kuliah harus milik prodi kurikulum atau umum, tidak ganda, dan prasyarat yang ikut dalam
+        kurikulum harus di semester yang lebih awal (422 dengan kunci courses.N.courseId atau courses.N.semester).
+        Kurikulum aktif tidak boleh dikosongkan. Staf Prodi di luar prodinya dijawab 404; kurikulum arsip 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CurriculumCoursesInput' }
+      responses:
+        '200': { $ref: '#/components/responses/CurriculumOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Kurikulum arsip terkunci (error.type curriculum_archived)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /rooms:
     get:
       tags: [Master data]
@@ -428,12 +527,19 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/PerPage' }
         - { $ref: '#/components/parameters/Search' }
+        - name: studyProgramId
+          in: query
+          description: Mata kuliah prodi itu ditambah mata kuliah umum (tanpa prodi)
+          schema: { $ref: '#/components/schemas/Ulid' }
       responses:
         '200': { $ref: '#/components/responses/CourseList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [Master data]
       operationId: createCourse
+      description: >
+        Staf Prodi selalu menambah untuk prodinya sendiri (studyProgramId diabaikan bila sama,
+        403 bila prodi lain atau null). Staf Akademik memilih prodi, atau mengosongkannya untuk mata kuliah umum.
       summary: Tambah mata kuliah (Staf Akademik, Staf Prodi)
       requestBody:
         required: true
@@ -460,6 +566,10 @@ paths:
     patch:
       tags: [Master data]
       operationId: updateCourse
+      description: >
+        Staf Prodi hanya mengubah mata kuliah prodinya; mata kuliah prodi lain dan mata kuliah umum dijawab 404.
+        Memindah prodi pemilik hanya oleh Staf Akademik (403 untuk Staf Prodi) dan 422 bila mata kuliah sudah
+        dipakai kelas atau kurikulum prodi lain.
       summary: Ubah mata kuliah (Staf Akademik, Staf Prodi)
       requestBody:
         required: true
@@ -484,12 +594,19 @@ paths:
         - name: periodId
           in: query
           schema: { $ref: '#/components/schemas/Ulid' }
+        - name: studyProgramId
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
       responses:
         '200': { $ref: '#/components/responses/ClassList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [Master data]
       operationId: createClassOffering
+      description: >
+        Prodi kelas: Staf Prodi selalu prodinya sendiri (403 bila meminta prodi lain). Staf Akademik memakai
+        studyProgramId, bila kosong prodi mata kuliah, lalu prodi dosen (422 bila tidak ada satu pun).
+        Mata kuliah milik prodi lain tidak bisa dibuka sebagai kelas prodi ini (422); mata kuliah umum boleh.
       summary: Tambah kelas, satu dosen per kelas (Staf Akademik, Staf Prodi)
       requestBody:
         required: true
@@ -516,6 +633,9 @@ paths:
     patch:
       tags: [Master data]
       operationId: updateClassOffering
+      description: >
+        Staf Prodi hanya mengubah kelas prodinya (kelas prodi lain dijawab 404). Prodi kelas tidak bisa diubah
+        (studyProgramId pada PATCH dijawab 422).
       summary: Ubah kelas (Staf Akademik, Staf Prodi)
       requestBody:
         required: true
@@ -950,6 +1070,12 @@ components:
         code: { type: string, example: IF101 }
         name: { type: string, example: Algoritma dan Pemrograman }
         credits: { type: integer, minimum: 1, example: 3 }
+        studyProgramId:
+          description: Prodi pemilik. null = mata kuliah umum (lintas prodi)
+          nullable: true
+          allOf:
+            - { $ref: '#/components/schemas/Ulid' }
+        studyProgramCode: { type: string, nullable: true, example: TI, description: Hanya baca }
         prerequisiteIds:
           type: array
           items: { $ref: '#/components/schemas/Ulid' }
@@ -961,6 +1087,11 @@ components:
         code: { type: string, example: IF101 }
         name: { type: string, example: Algoritma dan Pemrograman }
         credits: { type: integer, minimum: 1, example: 3 }
+        studyProgramId:
+          description: Staf Akademik saja; kosong atau null = mata kuliah umum. Staf Prodi selalu prodinya sendiri
+          nullable: true
+          allOf:
+            - { $ref: '#/components/schemas/Ulid' }
         prerequisiteIds:
           type: array
           items: { $ref: '#/components/schemas/Ulid' }
@@ -980,6 +1111,8 @@ components:
         courseName: { type: string, example: Algoritma dan Pemrograman, description: Hanya baca }
         periodLabel: { type: string, example: 2026/2027 ganjil, description: Hanya baca }
         lecturerName: { type: string, example: Dosen Contoh 1, description: Hanya baca }
+        studyProgramId: { $ref: '#/components/schemas/Ulid' }
+        studyProgramCode: { type: string, example: TI, description: Hanya baca }
         name: { type: string, example: A }
         quota: { type: integer, example: 40 }
         filled: { type: integer, example: 12 }
@@ -993,6 +1126,80 @@ components:
         lecturerId: { $ref: '#/components/schemas/Ulid' }
         name: { type: string, example: A }
         quota: { type: integer, minimum: 1, example: 40 }
+        studyProgramId:
+          description: Hanya saat membuat dan hanya Staf Akademik. Tidak bisa diubah setelahnya
+          nullable: true
+          allOf:
+            - { $ref: '#/components/schemas/Ulid' }
+
+    Curriculum:
+      type: object
+      required: [id, studyProgramId, name, year, status]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        studyProgramId: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, example: Kurikulum TI 2026 }
+        year: { type: integer, minimum: 2000, maximum: 2100, example: 2026 }
+        status: { type: string, enum: [draf, aktif, arsip] }
+        courseCount: { type: integer, example: 4, description: Hanya baca }
+        totalCredits: { type: integer, example: 11, description: Jumlah SKS mata kuliah di kurikulum, hanya baca }
+
+    CurriculumDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Curriculum' }
+        - type: object
+          properties:
+            courses:
+              type: array
+              description: Urut semester lalu kode mata kuliah
+              items: { $ref: '#/components/schemas/CurriculumCourse' }
+
+    CurriculumCourse:
+      type: object
+      properties:
+        courseId: { $ref: '#/components/schemas/Ulid' }
+        code: { type: string, example: IF101 }
+        name: { type: string, example: Algoritma dan Pemrograman }
+        credits: { type: integer, example: 3 }
+        semester: { type: integer, minimum: 1, maximum: 14, example: 1 }
+        type: { type: string, enum: [wajib, pilihan] }
+
+    CurriculumCreate:
+      type: object
+      required: [name, year]
+      properties:
+        studyProgramId:
+          description: Wajib untuk Staf Akademik. Staf Prodi selalu prodinya sendiri (403 bila prodi lain)
+          allOf:
+            - { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, maxLength: 100 }
+        year: { type: integer, minimum: 2000, maximum: 2100 }
+
+    CurriculumUpdate:
+      type: object
+      properties:
+        name: { type: string, maxLength: 100 }
+        year: { type: integer, minimum: 2000, maximum: 2100 }
+        status:
+          type: string
+          enum: [draf, aktif, arsip]
+          description: Alur draf, aktif, arsip. Aktif tidak kembali ke draf, dan kurikulum tanpa mata kuliah tidak bisa diaktifkan
+
+    CurriculumCoursesInput:
+      type: object
+      required: [courses]
+      properties:
+        courses:
+          type: array
+          maxItems: 150
+          description: Mengganti seluruh susunan. Kosong hanya untuk kurikulum draf
+          items:
+            type: object
+            required: [courseId, semester, type]
+            properties:
+              courseId: { $ref: '#/components/schemas/Ulid' }
+              semester: { type: integer, minimum: 1, maximum: 14 }
+              type: { type: string, enum: [wajib, pilihan] }
 
     Lecturer:
       type: object
@@ -1241,6 +1448,29 @@ components:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/Course' }
+                  meta: { $ref: '#/components/schemas/Pagination' }
+    CurriculumOne:
+      description: Satu kurikulum beserta susunan mata kuliahnya
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/CurriculumDetail' }
+    CurriculumList:
+      description: Daftar kurikulum
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/SuccessEnvelope' }
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Curriculum' }
                   meta: { $ref: '#/components/schemas/Pagination' }
     ClassOne:
       description: Satu kelas

@@ -4,13 +4,19 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Course extends Model
 {
     use HasUlids;
 
-    protected $fillable = ['code', 'name', 'credits'];
+    protected $fillable = ['code', 'name', 'credits', 'study_program_id'];
+
+    public function studyProgram(): BelongsTo
+    {
+        return $this->belongsTo(StudyProgram::class);
+    }
 
     public function prerequisites(): BelongsToMany
     {

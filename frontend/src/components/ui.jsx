@@ -97,10 +97,10 @@ export function PageHeader({ title, subtitle, actions }) {
   );
 }
 
-export function Modal({ title, onClose, children, footer }) {
+export function Modal({ title, onClose, children, footer, wide }) {
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h2 className="t-h20">{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Tutup"><X size={20} /></button>

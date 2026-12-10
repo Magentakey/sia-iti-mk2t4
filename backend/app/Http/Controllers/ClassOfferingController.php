@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Enums\Role;
 use App\Models\AcademicPeriod;
 use App\Models\ClassOffering;
+use App\Models\Course;
+use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\Listing;
+use App\Support\ProgramScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,10 +20,14 @@ class ClassOfferingController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $request->validate(Listing::rules() + ['periodId' => ['sometimes', 'string', 'ulid']]);
+        $request->validate(Listing::rules() + [
+            'periodId' => ['sometimes', 'string', 'ulid'],
+            'studyProgramId' => ['sometimes', 'string', 'ulid'],
+        ]);
 
-        $page = ClassOffering::with(['course', 'period', 'lecturer'])
+        $page = ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram'])
             ->when($request->query('periodId'), fn ($q, $v) => $q->where('period_id', $v))
+            ->when($request->query('studyProgramId'), fn ($q, $v) => $q->where('study_program_id', $v))
             ->orderBy('course_id')
             ->orderBy('name')
             ->paginate(Listing::perPage($request));
@@ -30,12 +37,14 @@ class ClassOfferingController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        return ApiResponse::success($this->item(ClassOffering::with(['course', 'period', 'lecturer'])->findOrFail($id)));
+        return ApiResponse::success($this->item(ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram'])->findOrFail($id)));
     }
 
     public function store(Request $request): JsonResponse
     {
         $data = $this->validated($request);
+        $programId = $this->resolveProgram($request, $data);
+        $data['study_program_id'] = $programId;
         $this->checkUnique($data);
         $this->checkPeriodOpen($data['period_id']);
 
@@ -43,12 +52,14 @@ class ClassOfferingController extends Controller
 
         Audit::record('class_offering.create', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, new: $data);
 
-        return ApiResponse::success($this->item($class->refresh()->load(['course', 'period', 'lecturer'])), 'Kelas ditambahkan.', 201);
+        return ApiResponse::success($this->item($class->refresh()->load(['course', 'period', 'lecturer', 'studyProgram'])), 'Kelas ditambahkan.', 201);
     }
 
     public function update(Request $request, string $id): JsonResponse
     {
         $class = ClassOffering::with('period')->findOrFail($id);
+        // Staf Prodi hanya mengubah kelas prodinya; selain itu dijawab 404.
+        ProgramScope::hideUnlessManageable($request->user(), $class->study_program_id);
 
         // Periode yang sudah selesai terkunci: kelas di dalamnya tidak bisa diubah lagi.
         if ($class->period->status === 'selesai') {
@@ -59,6 +70,9 @@ class ClassOfferingController extends Controller
 
         if (isset($data['period_id'])) {
             $this->checkPeriodOpen($data['period_id']);
+        }
+        if (isset($data['course_id'])) {
+            $this->assertCourseFits($data['course_id'], $class->study_program_id);
         }
 
         $this->checkUnique(array_merge($class->only(['course_id', 'period_id', 'name']), $data), $class);
@@ -73,7 +87,7 @@ class ClassOfferingController extends Controller
 
         Audit::record('class_offering.update', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, old: $old, new: $class->only(array_keys($data)));
 
-        return ApiResponse::success($this->item($class->load(['course', 'period', 'lecturer'])), 'Kelas diperbarui.');
+        return ApiResponse::success($this->item($class->load(['course', 'period', 'lecturer', 'studyProgram'])), 'Kelas diperbarui.');
     }
 
     private function validated(Request $request, ?ClassOffering $current = null): array
@@ -89,15 +103,50 @@ class ClassOfferingController extends Controller
             )],
             'name' => [$required, 'string', 'regex:/^[A-Za-z0-9 _-]{1,20}$/'],
             'quota' => [$required, 'integer', 'min:1', 'max:500'],
+            // Hanya dipakai saat membuat kelas; prodi kelas tidak berubah setelahnya.
+            'studyProgramId' => [$current ? 'prohibited' : 'sometimes', 'nullable', 'string', 'ulid', Rule::exists('study_programs', 'id')],
         ]);
 
-        $map = ['courseId' => 'course_id', 'periodId' => 'period_id', 'lecturerId' => 'lecturer_id', 'name' => 'name', 'quota' => 'quota'];
+        $map = ['courseId' => 'course_id', 'periodId' => 'period_id', 'lecturerId' => 'lecturer_id', 'name' => 'name', 'quota' => 'quota', 'studyProgramId' => 'requested_program_id'];
         $data = [];
         foreach ($input as $key => $value) {
             $data[$map[$key]] = $value;
         }
 
         return $data;
+    }
+
+    /**
+     * Prodi kelas: Staf Prodi selalu prodinya sendiri (meminta prodi lain ditolak 403); role lain memakai
+     * studyProgramId, lalu prodi mata kuliah, lalu prodi dosen. Kelas tanpa prodi tidak boleh ada.
+     */
+    private function resolveProgram(Request $request, array &$data): string
+    {
+        $hasRequested = array_key_exists('requested_program_id', $data);
+        $requested = $data['requested_program_id'] ?? null;
+        unset($data['requested_program_id']);
+
+        $programId = ProgramScope::forCreate($request->user(), $hasRequested, $requested)
+            ?? Course::whereKey($data['course_id'])->value('study_program_id')
+            ?? User::whereKey($data['lecturer_id'])->value('study_program_id');
+
+        if ($programId === null) {
+            throw ValidationException::withMessages(['studyProgramId' => 'Program studi kelas wajib diisi.']);
+        }
+
+        $this->assertCourseFits($data['course_id'], $programId);
+
+        return $programId;
+    }
+
+    /** Mata kuliah milik prodi lain tidak boleh dibuka sebagai kelas prodi ini; mata kuliah umum boleh. */
+    private function assertCourseFits(string $courseId, string $programId): void
+    {
+        $owner = Course::whereKey($courseId)->value('study_program_id');
+
+        if ($owner !== null && $owner !== $programId) {
+            throw ValidationException::withMessages(['courseId' => 'Mata kuliah ini milik program studi lain.']);
+        }
     }
 
     private function checkPeriodOpen(string $periodId): void
@@ -131,6 +180,8 @@ class ClassOfferingController extends Controller
             'courseName' => $c->course?->name,
             'periodLabel' => $c->period ? "{$c->period->academic_year} {$c->period->semester}" : null,
             'lecturerName' => $c->lecturer?->name,
+            'studyProgramId' => $c->study_program_id,
+            'studyProgramCode' => $c->studyProgram?->code,
             'name' => $c->name,
             'quota' => $c->quota,
             'filled' => $c->filled,

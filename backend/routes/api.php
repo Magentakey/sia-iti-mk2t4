@@ -6,6 +6,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClassOfferingController;
 use App\Http\Controllers\CourseController;
+use App\Http\Controllers\CurriculumController;
 use App\Http\Controllers\LecturerController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\RoomController;
@@ -60,6 +61,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/courses/{id}', [CourseController::class, 'show']);
             Route::get('/class-offerings', [ClassOfferingController::class, 'index']);
             Route::get('/class-offerings/{id}', [ClassOfferingController::class, 'show']);
+            Route::get('/curricula', [CurriculumController::class, 'index']);
+            Route::get('/curricula/{id}', [CurriculumController::class, 'show']);
             Route::get('/rooms', [RoomController::class, 'index']);
             Route::get('/rooms/{id}', [RoomController::class, 'show']);
         });
@@ -88,6 +91,11 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:course.write')->group(function () {
             Route::post('/courses', [CourseController::class, 'store']);
             Route::patch('/courses/{id}', [CourseController::class, 'update']);
+        });
+        Route::middleware('permission:curriculum.write')->group(function () {
+            Route::post('/curricula', [CurriculumController::class, 'store']);
+            Route::patch('/curricula/{id}', [CurriculumController::class, 'update']);
+            Route::put('/curricula/{id}/courses', [CurriculumController::class, 'syncCourses']);
         });
         Route::middleware('permission:class.write')->group(function () {
             Route::post('/class-offerings', [ClassOfferingController::class, 'store']);

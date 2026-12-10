@@ -22,6 +22,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `period.write` | | | ya | | | |
 | `course.write` | | | ya | ya | | |
 | `class.write` | | | ya | ya | | |
+| `curriculum.write` | | | ya | ya | | |
 | `lecturer.read` | | | ya | ya | ya | |
 | `user.manage` | | | | | ya | |
 | `audit.read` | | | | | ya | |
@@ -59,3 +60,11 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - Scope (I-02): Staf Prodi hanya melihat dan mengubah penugasan mahasiswa prodinya sendiri; mahasiswa prodi lain dijawab sama seperti tidak ada (422 pada penugasan, 404 pada mengakhiri). Staf Akademik dan Admin lintas prodi (Admin hanya baca).
 - Ruang: `GET /rooms` semua role; `POST/PATCH /rooms` Staf Akademik dan Admin; tidak ada hapus (pakai `status: nonaktif`).
 - Asumsi yang perlu disetujui tim: Dosen PA harus dari prodi yang sama dengan mahasiswa; Staf Prodi boleh menetapkan Dosen PA prodinya; hanya Staf Akademik dan Admin yang menetapkan Kaprodi.
+
+## Pembatasan prodi: mata kuliah, kelas, kurikulum (I-02)
+- Mata kuliah punya `studyProgramId` (null = mata kuliah umum, hanya dikelola Staf Akademik). Kelas dan kurikulum selalu punya prodi.
+- Staf Prodi hanya menambah dan mengubah objek prodinya sendiri. Menambah untuk prodi lain atau mata kuliah umum dijawab 403; mengubah objek prodi lain atau mata kuliah umum dijawab 404 (sama seperti tidak ada). Staf Prodi tanpa prodi tidak bisa menulis apa pun. Staf Akademik lintas prodi. Aturannya ada di `App\Support\ProgramScope`, dipakai bersama oleh tiga controller.
+- Membaca tetap terbuka untuk semua role yang login (`master.read`); halaman hanya menyembunyikan tombol ubah.
+- Kelas dari mata kuliah milik prodi lain ditolak (422); mata kuliah umum boleh dibuka oleh prodi mana pun. Prodi kelas tidak bisa diubah setelah dibuat. Mata kuliah tidak bisa dipindah ke prodi lain bila sudah dipakai kelas atau kurikulum prodi lain.
+- Kurikulum dibatasi sampai ke pembacaan: Staf Prodi, Dosen, dan Mahasiswa hanya melihat kurikulum prodi pada akunnya (`users.study_program_id`; daftar disaring di server, detail prodi lain 404, tanpa prodi tidak melihat apa pun). Staf Akademik, Admin, dan Pimpinan membaca semua prodi. Mata kuliah dan kelas tetap terbaca semua role karena dipakai sebagai referensi lintas prodi.
+- Kurikulum: draf, aktif, arsip; arsip terkunci (409). Isinya hanya mata kuliah prodi itu atau umum, prasyarat dalam kurikulum harus di semester lebih awal. Audit: `curriculum.create`, `curriculum.update`, `curriculum.courses.update`.

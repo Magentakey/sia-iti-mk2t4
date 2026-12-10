@@ -5,7 +5,9 @@ namespace Database\Seeders;
 use App\Models\AcademicPeriod;
 use App\Models\ClassOffering;
 use App\Models\Course;
+use App\Models\Curriculum;
 use App\Models\Room;
+use App\Models\StudyProgram;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -24,10 +26,24 @@ class MasterDataSeeder extends Seeder
             'class_end_at' => '2027-04-30 00:00:00',
         ]);
 
-        $algo = Course::create(['code' => 'IF101', 'name' => 'Algoritma dan Pemrograman', 'credits' => 3]);
-        $struktur = Course::create(['code' => 'IF102', 'name' => 'Struktur Data', 'credits' => 3]);
+        $ti = StudyProgram::where('code', 'TI')->first();
+
+        $algo = Course::create(['code' => 'IF101', 'name' => 'Algoritma dan Pemrograman', 'credits' => 3, 'study_program_id' => $ti?->id]);
+        $struktur = Course::create(['code' => 'IF102', 'name' => 'Struktur Data', 'credits' => 3, 'study_program_id' => $ti?->id]);
         $struktur->prerequisites()->sync([$algo->id]);
-        $basisData = Course::create(['code' => 'IF201', 'name' => 'Basis Data', 'credits' => 3]);
+        $basisData = Course::create(['code' => 'IF201', 'name' => 'Basis Data', 'credits' => 3, 'study_program_id' => $ti?->id]);
+        // Mata kuliah umum (tanpa prodi): dipakai lintas prodi.
+        $pancasila = Course::create(['code' => 'UM101', 'name' => 'Pancasila', 'credits' => 2]);
+
+        if ($ti) {
+            $kurikulum = Curriculum::create(['study_program_id' => $ti->id, 'name' => 'Kurikulum TI 2026', 'year' => 2026, 'status' => 'aktif']);
+            $kurikulum->courses()->sync([
+                $algo->id => ['semester' => 1, 'type' => 'wajib'],
+                $pancasila->id => ['semester' => 1, 'type' => 'wajib'],
+                $struktur->id => ['semester' => 2, 'type' => 'wajib'],
+                $basisData->id => ['semester' => 3, 'type' => 'wajib'],
+            ]);
+        }
 
         Room::create(['code' => 'R101', 'name' => 'Ruang Kuliah 101', 'capacity' => 40]);
         Room::create(['code' => 'R102', 'name' => 'Ruang Kuliah 102', 'capacity' => 40]);
@@ -41,6 +57,7 @@ class MasterDataSeeder extends Seeder
                     'course_id' => $course->id,
                     'period_id' => $period->id,
                     'lecturer_id' => $dosen->id,
+                    'study_program_id' => $ti?->id ?? $dosen->study_program_id,
                     'name' => 'A',
                     'quota' => 40,
                 ]);
