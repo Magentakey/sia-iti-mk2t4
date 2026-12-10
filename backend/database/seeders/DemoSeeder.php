@@ -24,7 +24,6 @@ use App\Models\StudyProgram;
 use App\Models\User;
 use App\Support\GradeScale;
 use App\Support\HolidaySync;
-use App\Support\Totp;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -87,15 +86,6 @@ class DemoSeeder extends Seeder
         $this->krs($periods['aktif'], $people);
         $this->billing($ti, $si, $periods['aktif'], $people);
         $this->events();
-        $this->twoFactor();
-    }
-
-    /** Akun demo berverifikasi dua langkah dengan rahasia tetap (lihat `php artisan 2fa:code`). Akun tanpa itu: stafprodi.si, untuk menguji pemasangan. */
-    private function twoFactor(): void
-    {
-        foreach (User::where('email', 'like', '%@contoh.ac.id')->where('username', '!=', 'stafprodi.si')->whereNull('two_factor_confirmed_at')->get() as $u) {
-            $u->forceFill(['two_factor_secret' => Totp::demoSecret($u->username), 'two_factor_confirmed_at' => now()])->save();
-        }
     }
 
     // ---- Orang ----

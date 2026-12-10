@@ -15,6 +15,7 @@ use App\Http\Controllers\GradeCorrectionController;
 use App\Http\Controllers\KrsController;
 use App\Http\Controllers\LearningMeetingController;
 use App\Http\Controllers\LecturerController;
+use App\Http\Controllers\LoginVerificationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfilePhotoController;
@@ -25,7 +26,6 @@ use App\Http\Controllers\SessionController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudyProgramController;
 use App\Http\Controllers\StudyProgramHeadController;
-use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\UserController;
 use App\Support\ApiResponse;
 use Illuminate\Support\Facades\Route;
@@ -42,18 +42,16 @@ Route::prefix('v1')->group(function () {
     // Refresh dan logout dibaca dari cookie httpOnly, jadi tanpa auth:sanctum (access token boleh sudah kedaluwarsa).
     Route::post('/auth/refresh', [SessionController::class, 'refresh'])->middleware('throttle:30,1');
     Route::post('/auth/logout', [SessionController::class, 'logout'])->middleware('throttle:30,1');
-    // Langkah kedua login (TOTP): publik karena belum ada sesi. Batas kasar per IP sama dengan login (jaringan kampus berbagi IP); pengamannya tantangan berumur pendek dan batas percobaan per akun.
-    Route::post('/auth/2fa/verify', [TwoFactorController::class, 'verify'])->middleware('throttle:100,1');
-    Route::post('/auth/2fa/setup', [TwoFactorController::class, 'setup'])->middleware('throttle:100,1');
-    Route::post('/auth/2fa/enable', [TwoFactorController::class, 'enable'])->middleware('throttle:100,1');
+    // Langkah kedua login (kode email): publik karena belum ada sesi. Batas kasar per IP sama dengan login (jaringan kampus berbagi IP);
+    // pengamannya tantangan acak, kode sekali pakai, dan batas percobaan per akun.
+    Route::post('/auth/verify-email', [LoginVerificationController::class, 'verify'])->middleware('throttle:100,1');
+    Route::post('/auth/resend-code', [LoginVerificationController::class, 'resend'])->middleware('throttle:100,1');
     // Lupa/reset password: publik, dibatasi per IP (batas per email ada di controller).
     Route::post('/auth/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:5,1');
     Route::post('/auth/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
-        Route::get('/me/2fa', [TwoFactorController::class, 'status']);
-        Route::post('/me/2fa/recovery-codes', [TwoFactorController::class, 'regenerate'])->middleware('throttle:10,1');
         Route::post('/auth/logout-all', [SessionController::class, 'logoutAll']);
         // Ganti password butuh password lama: dibatasi 5 per menit per akun (S-01).
         Route::patch('/me', [AuthController::class, 'updateMe'])->middleware('throttle:5,1');
@@ -69,7 +67,6 @@ Route::prefix('v1')->group(function () {
             Route::post('/users', [UserController::class, 'store']);
             Route::patch('/users/{id}', [UserController::class, 'update']);
             Route::put('/users/{id}/password', [UserController::class, 'resetPassword']);
-            Route::delete('/users/{id}/2fa', [TwoFactorController::class, 'adminReset']);
         });
 
         // Lonceng notifikasi milik sendiri.

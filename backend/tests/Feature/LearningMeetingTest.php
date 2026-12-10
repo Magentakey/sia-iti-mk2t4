@@ -187,4 +187,20 @@ class LearningMeetingTest extends TestCase
         $this->masuk($pa);
         $this->getJson($this->url())->assertStatus(404);
     }
+
+    public function test_jadwal_pembelajaran_memuat_jumlah_komentar_semua_penulis_per_pertemuan(): void
+    {
+        $this->masuk($this->dosen);
+        $this->postJson($this->url(null, 2).'/comments', ['body' => 'satu'])->assertStatus(201);
+        $this->masuk($this->mhs);
+        $this->postJson($this->url(null, 2).'/comments', ['body' => 'dua'])->assertStatus(201);
+        $this->postJson($this->url(null, 5).'/comments', ['body' => 'tiga'])->assertStatus(201);
+
+        foreach ([$this->mhs, $this->dosen] as $u) {
+            $this->masuk($u);
+            $e = collect($this->getJson('/api/v1/schedule/learning')->assertOk()->json('data.entries'))->keyBy('number');
+            $this->assertSame([0, 2, 0, 1], [$e[1]['commentCount'], $e[2]['commentCount'], $e[3]['commentCount'], $e[5]['commentCount']]);
+        }
+        $this->getJson($this->url(null, 2))->assertOk()->assertJsonPath('data.meeting.commentCount', 2);
+    }
 }

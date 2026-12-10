@@ -102,7 +102,7 @@ function Learning() {
     (data?.entries || []).forEach((e) => {
       colors[e.classId] ||= PALETTE[Object.keys(colors).length % PALETTE.length];
       const [bg, fg] = colors[e.classId];
-      (out[e.date] ||= []).push({ key: `${e.classId}-${e.number}`, label: `${e.startTime} ${e.courseCode} #${e.number}`, title: `Pertemuan ${e.number}: ${e.courseCode} ${e.courseName} kelas ${e.className}, ${e.startTime}-${e.endTime}, ruang ${e.roomCode || '-'}`, bg, fg, onClick: () => setOpen({ classId: e.classId, number: e.number }) });
+      (out[e.date] ||= []).push({ key: `${e.classId}-${e.number}`, label: `${e.startTime} ${e.courseCode} #${e.number}`, title: `Pertemuan ${e.number}: ${e.courseCode} ${e.courseName} kelas ${e.className}, ${e.startTime}-${e.endTime}, ruang ${e.roomCode || '-'}${e.commentCount ? `, ${e.commentCount} komentar` : ''}`, count: e.commentCount, bg, fg, onClick: () => setOpen({ classId: e.classId, number: e.number }) });
     });
     const off = eventsByDate(events, from, to);
     Object.entries(off).forEach(([d, list]) => { out[d] = [...list, ...(out[d] || [])]; });
@@ -137,7 +137,7 @@ function Learning() {
       {legend.length > 0 && <p className="t-caption muted">Kelas: {legend.join(' · ')}</p>}
       {data?.entries?.length > 0 && <p className="t-caption muted">Klik pertemuan di kalender untuk melihat detail dan komentar.</p>}
       {ym && <CalendarView year={ym.year} month={ym.month} onChange={(year, month) => setYm({ year, month })} itemsByDate={items} todayIso={today} />}
-      {open && <MeetingModal classId={open.classId} number={open.number} onClose={() => setOpen(null)} />}
+      {open && <MeetingModal classId={open.classId} number={open.number} onClose={() => { setOpen(null); load(); }} />}
     </>
   );
 }

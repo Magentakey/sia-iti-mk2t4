@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DeviceMobile, Key, MagnifyingGlass, PencilSimple, Plus, UserCircleGear } from '@phosphor-icons/react';
+import { Key, MagnifyingGlass, PencilSimple, Plus, UserCircleGear } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import HeadModal from '../components/HeadModal';
@@ -122,7 +122,6 @@ export const MASTER = {
       { key: 'role', header: 'Role', render: (r) => ROLE_LABEL[r.role] || r.role },
       { key: 'identityNumber', header: 'NRP / NIP', mono: true, render: (r) => r.identityNumber || '-' },
       { key: 'entryYear', header: 'Angkatan', render: (r) => r.entryYear || '-' },
-      { key: 'twoFactorEnabled', header: '2FA', render: (r) => <Badge tone={r.twoFactorEnabled ? 'success' : 'warning'}>{r.twoFactorEnabled ? 'aktif' : 'belum'}</Badge> },
       { key: 'status', header: 'Status', render: (r) => <Badge tone={r.status === 'aktif' ? 'success' : 'neutral'}>{r.status}</Badge> },
     ],
     // Username tidak bisa diubah setelah dibuat. Password hanya saat membuat; setelahnya lewat "Atur ulang password".
@@ -180,7 +179,6 @@ export default function MasterPage({ config }) {
   const [periodId, setPeriodId] = useState('');
   const [filters, setFilters] = useState({});
   const [resetting, setResetting] = useState(null); // null | { row, password, error, saving }
-  const [reset2fa, setReset2fa] = useState(null); // null | { row, reason, error, saving }
   const [headFor, setHeadFor] = useState(null); // program studi yang Kaprodinya sedang diubah
   const canSetHead = Boolean(config.headRoles?.includes(user.role));
   const [loading, setLoading] = useState(true);
@@ -263,19 +261,6 @@ export default function MasterPage({ config }) {
     }
   }
 
-  async function submitReset2fa(e) {
-    e.preventDefault();
-    setReset2fa((r) => ({ ...r, saving: true, error: '' }));
-    try {
-      await api(`${config.endpoint}/${reset2fa.row.id}/2fa`, { method: 'DELETE', body: { reason: reset2fa.reason } });
-      setReset2fa(null);
-      load();
-    } catch (err) {
-      const msg = err.payload?.error?.details?.reason?.[0] || err.message;
-      setReset2fa((r) => ({ ...r, saving: false, error: msg }));
-    }
-  }
-
   const columns = canWrite
     ? [...config.columns, {
         key: '_act', header: '',
@@ -289,11 +274,6 @@ export default function MasterPage({ config }) {
             {canSetHead && (
               <button className="icon-btn" onClick={() => setHeadFor(r)} aria-label={`Atur Kaprodi ${r.name}`}>
                 <UserCircleGear size={18} />
-              </button>
-            )}
-            {config.resetPassword && r.twoFactorEnabled && (
-              <button className="icon-btn" onClick={() => setReset2fa({ row: r, reason: '', error: '', saving: false })} aria-label={`Atur ulang verifikasi dua langkah ${r.username}`} title="Atur ulang verifikasi dua langkah">
-                <DeviceMobile size={18} />
               </button>
             )}
             {config.resetPassword && (
@@ -392,26 +372,6 @@ export default function MasterPage({ config }) {
       )}
       {headFor && (
         <HeadModal program={headFor} onClose={() => setHeadFor(null)} onSaved={() => { setHeadFor(null); load(); }} />
-      )}
-      {reset2fa && (
-        <Modal
-          title={`Atur ulang verifikasi dua langkah ${reset2fa.row.username}`}
-          onClose={() => setReset2fa(null)}
-          footer={(
-            <>
-              <Button variant="secondary" type="button" onClick={() => setReset2fa(null)}>Batal</Button>
-              <Button type="submit" form="reset2fa-form" disabled={reset2fa.saving}>{reset2fa.saving ? 'Menyimpan...' : 'Atur ulang'}</Button>
-            </>
-          )}
-        >
-          <form id="reset2fa-form" className="form-grid" onSubmit={submitReset2fa} noValidate>
-            <Input
-              label="Alasan" hint="Contoh: ponsel hilang. Akun wajib memasang ulang Google Authenticator saat login berikutnya dan semua sesinya dicabut."
-              value={reset2fa.reason} error={reset2fa.error}
-              onChange={(e) => setReset2fa({ ...reset2fa, reason: e.target.value })}
-            />
-          </form>
-        </Modal>
       )}
       {resetting && (
         <Modal

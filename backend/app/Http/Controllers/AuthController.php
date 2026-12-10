@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
+use App\Support\LoginCode;
 use App\Support\Sessions;
-use App\Support\TwoFactor;
 use App\Support\UserPayload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -64,12 +64,21 @@ class AuthController extends Controller
 
         RateLimiter::clear($key);
 
-        // Verifikasi dua langkah: setelah password benar, klien hanya mendapat tantangan. Sesi baru dibuat setelah kode benar.
-        if (TwoFactor::needed($user)) {
-            $challenge = TwoFactor::issueChallenge($user);
-            Audit::record('auth.2fa_challenge', actor: $user, request: $request, objectType: 'user', objectId: $user->id, new: ['scope' => $challenge['scope']]);
+        // Verifikasi email: setelah password benar, klien hanya mendapat tantangan. Sesi baru dibuat setelah kode benar.
+        if (LoginCode::enabled()) {
+            if (blank($user->email)) {
+                return ApiResponse::error('Akun ini belum punya email untuk verifikasi login. Hubungi Admin.', 403, 'no_email');
+            }
+            try {
+                $challenge = LoginCode::begin($user);
+            } catch (\Throwable $e) {
+                Log::warning('auth.login_code_mail_failed', ['userId' => $user->id, 'error' => $e->getMessage()]);
 
-            return ApiResponse::success(['twoFactor' => $challenge['scope']] + $challenge, $challenge['scope'] === TwoFactor::SETUP ? 'Pasang verifikasi dua langkah untuk melanjutkan.' : 'Masukkan kode dari aplikasi authenticator.');
+                return ApiResponse::error('Email kode verifikasi gagal dikirim. Coba lagi nanti.', 503, 'mail_failed');
+            }
+            Audit::record('auth.login_code_sent', actor: $user, request: $request, objectType: 'user', objectId: $user->id);
+
+            return ApiResponse::success(['emailVerification' => true] + $challenge, 'Kode verifikasi dikirim ke email Anda.');
         }
 
         return self::startSession($user, $request);

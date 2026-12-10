@@ -7,6 +7,7 @@ use App\Models\AcademicPeriod;
 use App\Models\ClassOffering;
 use App\Models\ClassSchedule;
 use App\Models\Krs;
+use App\Models\MeetingComment;
 use App\Models\Room;
 use App\Support\ApiResponse;
 use App\Support\Audit;
@@ -196,6 +197,11 @@ class ScheduleController extends Controller
         }
 
         $entries = LearningSchedule::entries($classes, $period, $krsStatus);
+
+        // Jumlah seluruh komentar tiap pertemuan (semua penulis), satu query untuk semua kelas.
+        $counts = MeetingComment::whereIn('class_id', $classes->pluck('id'))->groupBy('class_id', 'number')
+            ->selectRaw('class_id, number, count(*) as total')->get()->mapWithKeys(fn ($r) => [$r->class_id.'|'.$r->number => (int) $r->total]);
+        $entries = array_map(fn ($e) => $e + ['commentCount' => $counts[$e['classId'].'|'.$e['number']] ?? 0], $entries);
 
         return ApiResponse::success(['period' => $info, 'entries' => $entries]);
     }

@@ -87,7 +87,7 @@ class LearningMeetingController extends Controller
             ->orderBy('created_at')->orderBy('id')->get();
 
         return [
-            'meeting' => $entry + ['participants' => $this->studentIds($class)->count()],
+            'meeting' => $entry + ['participants' => $this->studentIds($class)->count(), 'commentCount' => $comments->count()],
             'comments' => $comments->map(fn (MeetingComment $c) => $this->commentItem($c))->all(),
         ];
     }
