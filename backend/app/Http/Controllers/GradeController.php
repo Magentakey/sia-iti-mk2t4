@@ -207,7 +207,7 @@ class GradeController extends Controller
 
             Notifier::safely(fn () => Notifier::send(
                 $studentIds->all(), 'nilai', "Nilai {$class->course->name} terbit",
-                "Nilai akhir {$class->course->name} kelas {$class->name} sudah terbit. Lihat di KHS dan transkrip.", '/nilai',
+                "Nilai akhir {$class->course->name} kelas {$class->name} sudah terbit. Isi kuesioner EDOM kelas ini agar nilai terbuka di KHS dan transkrip.", '/evaluasi',
             ));
 
             return ApiResponse::success($this->payload($class->refresh()->load(['course', 'lockedBy']), $request->user()), 'Nilai dikunci.');
@@ -250,10 +250,10 @@ class GradeController extends Controller
         });
     }
 
-    /** KHS saya: hanya nilai yang sudah dikunci. */
+    /** KHS saya: hanya nilai yang sudah dikunci dan yang kuesioner EDOM-nya sudah diisi (nilai lain tertahan). */
     public function mine(Request $request): JsonResponse
     {
-        return ApiResponse::success(Transcript::for($request->user()));
+        return ApiResponse::success(Transcript::for($request->user(), true));
     }
 
     /** KHS satu mahasiswa untuk peninjau yang berhak (Dosen PA, Kaprodi, Staf Prodi prodinya, Staf Akademik, Admin). */

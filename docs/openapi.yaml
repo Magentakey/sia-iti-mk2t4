@@ -2283,7 +2283,7 @@ paths:
         - { $ref: '#/components/parameters/Search' }
         - name: role
           in: query
-          schema: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan, staf_keuangan] }
+          schema: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan, staf_keuangan, dekan] }
         - name: status
           in: query
           schema: { type: string, enum: [aktif, nonaktif] }
@@ -2381,6 +2381,770 @@ paths:
           schema: { $ref: '#/components/schemas/Ulid' }
       responses:
         '200': { $ref: '#/components/responses/AuditLogList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /dashboard:
+    get:
+      tags: ['Beranda']
+      operationId: getDashboard
+      summary: "Beranda ringkas per role (tugas, jadwal hari ini, pengumuman terbaru; blok `student` untuk Mahasiswa)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /announcements:
+    get:
+      tags: ['Pengumuman']
+      operationId: listAnnouncements
+      summary: "Pengumuman untuk role sendiri (sasaran semua atau role itu)"
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: string } }
+        - { name: perPage, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: ['Pengumuman']
+      operationId: createAnnouncement
+      summary: "Terbitkan pengumuman (Staf Akademik, Admin, Pimpinan); notifikasi ke sasaran"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { title: { type: string }, body: { type: string }, audience: { type: string } } }
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /announcements/{id}:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: ['Pengumuman']
+      operationId: updateAnnouncement
+      summary: "Ubah pengumuman (penulis atau Admin)"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { title: { type: string }, body: { type: string }, audience: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: ['Pengumuman']
+      operationId: deleteAnnouncement
+      summary: "Hapus pengumuman (penulis atau Admin)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /letters/mine:
+    get:
+      tags: ['Surat']
+      operationId: listMyLetters
+      summary: "Pengajuan surat milik sendiri dan jenis surat"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /letters:
+    post:
+      tags: ['Surat']
+      operationId: createLetter
+      summary: "Ajukan surat (maks 3 yang diproses)"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { type: { type: string }, purpose: { type: string } } }
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    get:
+      tags: ['Surat']
+      operationId: listLetters
+      summary: "Semua pengajuan surat (Staf Akademik, Admin)"
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: string } }
+        - { name: perPage, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /letters/{id}/decision:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Surat']
+      operationId: decideLetter
+      summary: "Selesai (nomor `NNN/SKET/ITI/MM/YYYY` diterbitkan server), tolak dengan alasan, atau tandai diambil"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { action: { type: string }, note: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /exam-card/mine:
+    get:
+      tags: ['Kartu ujian']
+      operationId: getMyExamCard
+      summary: "Data kartu ujian UTS atau UAS (dicetak lewat browser). Kelas dengan presensi di bawah 75% tidak eligible; tagihan belum lunas memblokir seluruh kartu"
+      parameters:
+        - { name: kind, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /advisory/mine:
+    get:
+      tags: ['Konsultasi']
+      operationId: getMyAdvisory
+      summary: "Percakapan dengan Dosen PA"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /advisory/mine/messages:
+    post:
+      tags: ['Konsultasi']
+      operationId: sendMyAdvisoryMessage
+      summary: "Kirim pesan ke Dosen PA"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { body: { type: string } } }
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /advisory/students:
+    get:
+      tags: ['Konsultasi']
+      operationId: listAdvisees
+      summary: "Mahasiswa bimbingan aktif beserta jumlah pesan belum dibaca (Dosen)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /advisory/students/{id}:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: ['Konsultasi']
+      operationId: getAdviseeThread
+      summary: "Percakapan dengan satu mahasiswa bimbingan (bukan bimbingan: 404)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /advisory/students/{id}/messages:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Konsultasi']
+      operationId: sendAdviseeMessage
+      summary: "Balas mahasiswa bimbingan"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { body: { type: string } } }
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /krs/mine/history:
+    get:
+      tags: ['KRS']
+      operationId: getMyKrsHistory
+      summary: "Riwayat perubahan KRS sendiri (aksi, pelaku, status, alasan; tanpa data audit lain)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /krs/{id}/history:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: ['KRS']
+      operationId: getKrsHistory
+      summary: "Riwayat perubahan satu KRS (sesuai cakupan baca KRS)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /status-requests/mine:
+    get:
+      tags: ['Status semester']
+      operationId: getMyStatusRequests
+      summary: "Pengajuan cuti atau berhenti studi milik sendiri"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: ['Status semester']
+      operationId: createStatusRequest
+      summary: "Ajukan cuti (maks 2 semester, tidak saat KRS tertahan) atau berhenti studi"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { type: { type: string }, reason: { type: string } } }
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /status-requests/mine/cancel:
+    post:
+      tags: ['Status semester']
+      operationId: cancelStatusRequest
+      summary: "Batalkan pengajuan yang masih terbuka"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /status-requests:
+    get:
+      tags: ['Status semester']
+      operationId: listStatusRequests
+      summary: "Daftar pengajuan (Dosen: bimbingan; Dekan, staf, Admin: semua)"
+      parameters:
+        - { name: needsAction, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: string } }
+        - { name: perPage, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /status-requests/{id}/pa-decision:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Status semester']
+      operationId: decideStatusRequestPa
+      summary: "Tahap 1 Dosen PA"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { decision: { type: string }, note: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /status-requests/{id}/dean-decision:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Status semester']
+      operationId: decideStatusRequestDean
+      summary: "Tahap 2 Dekan. Cuti disetujui memblokir KRS dan tagihan; berhenti studi menonaktifkan akun"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { decision: { type: string }, note: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /evaluations/mine:
+    get:
+      tags: ['EDOM']
+      operationId: getMyEvaluations
+      summary: "Kuesioner EDOM per kelas. Nilai kelas tertahan di `GET /grades/mine` sampai diisi"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /evaluations/{classId}:
+    parameters:
+        - { name: classId, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['EDOM']
+      operationId: submitEvaluation
+      summary: "Isi kuesioner satu kelas (skala 1 sampai 5, sekali)"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { answers: { type: object }, comment: { type: string } } }
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-offerings/{id}/evaluation:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: ['EDOM']
+      operationId: getClassEvaluation
+      summary: "Hasil EDOM agregat satu kelas; tampil hanya bila responden minimal 3 (anonim)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /biodata/mine:
+    get:
+      tags: ['Biodata']
+      operationId: getMyBiodata
+      summary: "Biodata sendiri; NIK hanya tersamar"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: ['Biodata']
+      operationId: updateMyBiodata
+      summary: "Simpan biodata. NIK terenkripsi. Perubahan membatalkan status valid; audit hanya mencatat nama field"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { birthPlace: { type: string }, birthDate: { type: string }, gender: { type: string }, address: { type: string }, city: { type: string }, nik: { type: string }, motherName: { type: string }, emergencyName: { type: string }, emergencyPhone: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /biodata/mine/log:
+    get:
+      tags: ['Biodata']
+      operationId: getMyBiodataLog
+      summary: "Log perubahan biodata sendiri (waktu dan nama field, tanpa nilai)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /biodata:
+    get:
+      tags: ['Biodata']
+      operationId: listBiodata
+      summary: "Status biodata mahasiswa (Staf Akademik, Staf Prodi prodinya)"
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: string } }
+        - { name: perPage, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /biodata/{id}:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: ['Biodata']
+      operationId: getBiodata
+      summary: "Biodata satu mahasiswa; tercatat di audit. Admin tidak punya akses"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /biodata/{id}/validate:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Biodata']
+      operationId: validateBiodata
+      summary: "Validasi biodata lengkap (Staf Akademik)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /activities/mine:
+    get:
+      tags: ['Aktivitas']
+      operationId: getMyActivities
+      summary: "Aktivitas sendiri, total poin, kategori dan tingkat"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /activities:
+    post:
+      tags: ['Aktivitas']
+      operationId: createActivity
+      summary: "Ajukan aktivitas atau prestasi; poin selalu 0 sampai divalidasi"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { category: { type: string }, title: { type: string }, level: { type: string }, role_name: { type: string }, activity_date: { type: string }, description: { type: string } } }
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    get:
+      tags: ['Aktivitas']
+      operationId: listActivities
+      summary: "Daftar untuk validasi (Staf Akademik; Staf Prodi prodinya)"
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: string } }
+        - { name: perPage, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /activities/{id}:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: ['Aktivitas']
+      operationId: updateActivity
+      summary: "Ubah dan ajukan ulang (yang disetujui terkunci, 409)"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { category: { type: string }, title: { type: string }, level: { type: string }, role_name: { type: string }, activity_date: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: ['Aktivitas']
+      operationId: deleteActivity
+      summary: "Hapus aktivitas sendiri yang belum disetujui"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /activities/{id}/decision:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Aktivitas']
+      operationId: decideActivity
+      summary: "Setujui (poin = dasar kategori x pengali tingkat, dihitung server) atau tolak dengan alasan"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { decision: { type: string }, note: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /skpi/mine:
+    get:
+      tags: ['Aktivitas']
+      operationId: getMySkpi
+      summary: "Rekap SKPI sendiri"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /skpi/{id}:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: ['Aktivitas']
+      operationId: getSkpi
+      summary: "Rekap SKPI satu mahasiswa (staf; Staf Prodi prodinya)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /support-activities/mine:
+    get:
+      tags: ['Kegiatan pendukung']
+      operationId: getMySupportActivities
+      summary: "KKN, KP, PKL, PKM milik sendiri"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /support-activities:
+    post:
+      tags: ['Kegiatan pendukung']
+      operationId: createSupportActivity
+      summary: "Ajukan kegiatan (satu berjalan per jenis, 409)"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { type: { type: string }, title: { type: string }, institution: { type: string }, start_date: { type: string }, end_date: { type: string } } }
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    get:
+      tags: ['Kegiatan pendukung']
+      operationId: listSupportActivities
+      summary: "Staf: semua (Staf Prodi prodinya); Dosen: hanya yang dibimbing"
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: string } }
+        - { name: perPage, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /support-activities/{id}/cancel:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Kegiatan pendukung']
+      operationId: cancelSupportActivity
+      summary: "Batalkan pengajuan yang menunggu"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /support-activities/{id}/decision:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Kegiatan pendukung']
+      operationId: decideSupportActivity
+      summary: "Setujui dengan menunjuk Dosen pembimbing, atau tolak dengan alasan"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { decision: { type: string }, supervisor_id: { type: string }, note: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /support-activities/{id}/complete:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Kegiatan pendukung']
+      operationId: completeSupportActivity
+      summary: "Tandai selesai (setelah tanggal mulai)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /final-project/mine:
+    get:
+      tags: ['Tugas akhir']
+      operationId: getMyFinalProject
+      summary: "Tugas akhir sendiri dan syarat SKS"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /final-project:
+    post:
+      tags: ['Tugas akhir']
+      operationId: createFinalProject
+      summary: "Ajukan proposal (SKS lulus minimal sesuai konfigurasi)"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { title: { type: string }, abstract: { type: string } } }
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /final-projects:
+    get:
+      tags: ['Tugas akhir']
+      operationId: listFinalProjects
+      summary: "Daftar TA (Dosen: yang ditugaskan; Staf Prodi: prodinya)"
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: string } }
+        - { name: perPage, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /final-projects/{id}:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: ['Tugas akhir']
+      operationId: getFinalProject
+      summary: "Detail TA beserta pembimbing, penguji, catatan bimbingan"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /final-projects/{id}/decision:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Tugas akhir']
+      operationId: decideFinalProject
+      summary: "Staf Prodi menyetujui dengan menunjuk pembimbing, atau menolak dengan alasan"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { decision: { type: string }, supervisor_1: { type: string }, supervisor_2: { type: string }, note: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /final-projects/{id}/schedule:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Tugas akhir']
+      operationId: scheduleFinalDefense
+      summary: "Jadwalkan (ulang) sidang dan tunjuk penguji (bukan pembimbing)"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { defense_at: { type: string }, defense_room: { type: string }, examiner_1: { type: string }, examiner_2: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /final-projects/{id}/result:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Tugas akhir']
+      operationId: recordFinalResult
+      summary: "Catat nilai sidang; huruf dan lulus ditetapkan server"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { score: { type: number }, note: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /final-projects/{id}/notes:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Tugas akhir']
+      operationId: addFinalNote
+      summary: "Catatan bimbingan (pembimbing atau mahasiswa pemilik)"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { body: { type: string } } }
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /graduation/mine:
+    get:
+      tags: ['Yudisium']
+      operationId: getMyGraduation
+      summary: "Syarat yudisium dan pengajuan sendiri"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /graduation:
+    post:
+      tags: ['Yudisium']
+      operationId: createGraduationRequest
+      summary: "Ajukan yudisium bila semua syarat terpenuhi"
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    get:
+      tags: ['Yudisium']
+      operationId: listGraduationRequests
+      summary: "Daftar pengajuan yudisium"
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: string } }
+        - { name: perPage, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /graduation/{id}/decision:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Yudisium']
+      operationId: decideGraduation
+      summary: "Staf Akademik memutuskan. Syarat dicek ulang; persetujuan menonaktifkan akun dan mengakhiri penugasan Dosen PA"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { decision: { type: string }, note: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
@@ -2526,7 +3290,7 @@ components:
         name: { type: string, example: Contoh Mahasiswa }
         role:
           type: string
-          enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan, staf_keuangan]
+          enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan, staf_keuangan, dekan]
         identityNumber:
           type: string
           nullable: true
@@ -2608,7 +3372,7 @@ components:
         username: { type: string, pattern: '^[a-z0-9._-]{3,50}$', example: mahasiswa02 }
         name: { type: string, maxLength: 150 }
         email: { type: string, nullable: true, format: email }
-        role: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan, staf_keuangan] }
+        role: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan, staf_keuangan, dekan] }
         status: { type: string, enum: [aktif, nonaktif], default: aktif }
         studyProgramId: { type: string, nullable: true }
         identityNumber: { type: string, nullable: true, pattern: '^[A-Za-z0-9.-]{3,30}$' }
@@ -2622,7 +3386,7 @@ components:
       properties:
         name: { type: string, maxLength: 150 }
         email: { type: string, nullable: true, format: email }
-        role: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan, staf_keuangan] }
+        role: { type: string, enum: [mahasiswa, dosen, staf_akademik, staf_prodi, admin, pimpinan, staf_keuangan, dekan] }
         status: { type: string, enum: [aktif, nonaktif] }
         studyProgramId: { type: string, nullable: true }
         identityNumber: { type: string, nullable: true }

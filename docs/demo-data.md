@@ -21,6 +21,7 @@ php artisan migrate:fresh --seed
 | `stafprodi.si` | Staf Prodi SI | prodi lain, untuk uji cakupan |
 | `pimpinan` | Pimpinan | laporan dan ringkasan tagihan |
 | `stafkeuangan` | Staf Keuangan | tarif, tagihan, pembayaran, dispensasi |
+| `dekan` | Dekan | tahap 2 cuti dan berhenti studi, TA, yudisium, laporan (password `password`) |
 | `dosen01` sampai `dosen05` | Dosen | `dosen02` Kaprodi TI, `dosen04` Kaprodi SI; PA: dosen01 (m01 sampai m04), dosen03 (m05, m06), dosen05 (m07, m08) |
 | `mahasiswa01` sampai `mahasiswa08` | Mahasiswa | lihat skenario di bawah |
 

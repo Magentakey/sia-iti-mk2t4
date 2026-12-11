@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Alert, Badge, Button, DataTable, PageHeader, Select } from '../components/ui';
 import { fmtScore } from './gradeShared';
@@ -52,10 +53,15 @@ export default function KhsPage() {
         subtitle={data ? `IPK ${ipk} · ${data.passedCredits} SKS lulus dari ${data.totalCredits} SKS ditempuh` : 'Nilai tampil setelah dosen mengunci nilai kelas.'}
       />
       {error && <Alert>{error}</Alert>}
-      <div className="toolbar" role="tablist">
+      {data?.pendingEvaluations?.length > 0 && (
+        <Alert tone="warning">
+          Nilai {data.pendingEvaluations.length} kelas tertahan sampai kuesioner EDOM diisi ({data.pendingEvaluations.map((p) => p.courseName).join(', ')}). IPK di bawah belum lengkap. <Link to="/evaluasi">Isi EDOM</Link>
+        </Alert>
+      )}
+      <div className="toolbar no-print" role="tablist">
         <Button role="tab" aria-selected={tab === 'khs'} variant={tab === 'khs' ? 'primary' : 'secondary'} onClick={() => setTab('khs')}>KHS per semester</Button>
         <Button role="tab" aria-selected={tab === 'transkrip'} variant={tab === 'transkrip' ? 'primary' : 'secondary'} onClick={() => setTab('transkrip')}>Transkrip lengkap</Button>
-        {tab === 'transkrip' && <Button variant="secondary" onClick={() => window.print()}>Cetak</Button>}
+        <Button variant="secondary" onClick={() => window.print()}>Cetak / simpan PDF</Button>
       </div>
       {data && data.semesters.length === 0 && <Alert tone="info">Belum ada nilai yang dikunci.</Alert>}
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\Role;
 use App\Models\AcademicPeriod;
 use App\Models\AdvisorAssignment;
+use App\Models\AuditLog;
 use App\Models\ClassOffering;
 use App\Models\Krs;
 use App\Models\StudyProgram;
@@ -18,6 +19,7 @@ use App\Support\KrsRules;
 use App\Support\Listing;
 use App\Support\Notifier;
 use App\Support\StudentSemester;
+use App\Support\StudentStatus;
 use App\Support\Transcript;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -62,6 +64,7 @@ class KrsController extends Controller
             'billingBlocked' => $period !== null && BillingRules::blocksKrs($student, $period),
             'creditLimit' => CreditLimit::for($student),
             'hasAdvisor' => AcademicRelations::advisorIdOf($student->id) !== null,
+            'onLeave' => $period !== null && StudentStatus::onLeave($student, $period),
             'krs' => $krs ? $this->detail($krs) : null,
         ]);
     }
@@ -126,6 +129,7 @@ class KrsController extends Controller
 
         $period = $this->activePeriodOrFail();
         KrsRules::assertOpen($period);
+        StudentStatus::assertNotOnLeave($student, $period);
         $krs = $this->krsFor($student, $period);
 
         DB::transaction(function () use ($request, $student, $period, $krs, $input) {
@@ -153,6 +157,7 @@ class KrsController extends Controller
         $student = $request->user();
         $period = $this->activePeriodOrFail();
         KrsRules::assertOpen($period);
+        StudentStatus::assertNotOnLeave($student, $period);
 
         if (AcademicRelations::advisorIdOf($student->id) === null) {
             return ApiResponse::error('Anda belum memiliki Dosen PA. Hubungi Staf Prodi.', 409, 'no_advisor');
@@ -385,6 +390,43 @@ class KrsController extends Controller
         $ctx = $user->role === Role::Dosen ? $this->dosenScope($user) : null;
 
         return Listing::respond($page, fn (Krs $k) => $this->item($k, $user, $ctx));
+    }
+
+    /** Riwayat perubahan KRS saya (dari audit log), periode aktif atau ?periodId. */
+    public function historyMine(Request $request): JsonResponse
+    {
+        $request->validate(['periodId' => ['sometimes', 'string', 'ulid']]);
+        $period = $request->query('periodId') ? AcademicPeriod::findOrFail($request->query('periodId')) : $this->activePeriod();
+        $krs = $period ? Krs::where('student_id', $request->user()->id)->where('period_id', $period->id)->first() : null;
+
+        return ApiResponse::success($this->historyOf($krs));
+    }
+
+    /** Riwayat perubahan satu KRS untuk peninjau yang berhak (cakupan sama dengan detail KRS). */
+    public function history(Request $request, string $id): JsonResponse
+    {
+        $krs = $this->scoped($request->user())->whereKey($id)->firstOrFail();
+
+        return ApiResponse::success($this->historyOf($krs));
+    }
+
+    /** Hanya field aman dari audit: aksi, pelaku, status asal dan tujuan, jumlah kelas, alasan, waktu. */
+    private function historyOf(?Krs $krs): array
+    {
+        if ($krs === null) {
+            return [];
+        }
+        $labels = ['krs.save' => 'Pilihan kelas disimpan', 'krs.submit' => 'KRS diajukan', 'krs.withdraw' => 'Pengajuan ditarik', 'krs.cancel' => 'KRS dibatalkan setelah disetujui',
+            'krs.override' => 'Diubah Staf Akademik', 'krs.pa_decision' => 'Keputusan Dosen PA', 'krs.head_decision' => 'Keputusan Staf Prodi'];
+        $logs = AuditLog::where('object_type', 'krs')->where('object_id', $krs->id)->whereIn('action', array_keys($labels))->orderBy('created_at')->orderBy('id')->get();
+        $names = User::whereIn('id', $logs->pluck('user_id')->filter()->unique())->pluck('name', 'id');
+
+        return $logs->map(fn (AuditLog $l) => [
+            'id' => $l->id, 'action' => $l->action, 'label' => $labels[$l->action], 'actorName' => $names[$l->user_id] ?? $l->actor_username,
+            'fromStatus' => $l->old_values['status'] ?? null, 'toStatus' => $l->new_values['status'] ?? null,
+            'classCount' => isset($l->new_values['classIds']) ? count($l->new_values['classIds']) : null,
+            'reason' => $l->reason, 'at' => $l->created_at?->toIso8601String(),
+        ])->all();
     }
 
     public function show(Request $request, string $id): JsonResponse

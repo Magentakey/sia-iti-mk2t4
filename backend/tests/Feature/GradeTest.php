@@ -71,6 +71,16 @@ class GradeTest extends TestCase
 
     // ---- Pembantu ----
 
+    /** Nilai baru terbuka di KHS setelah kuesioner EDOM diisi: isi untuk semua nilai terkunci. */
+    private function isiEdom(): static
+    {
+        foreach (DB::table('class_grades')->get(['student_id', 'class_id']) as $g) {
+            DB::table('evaluation_responses')->insertOrIgnore(['id' => (string) Str::ulid(), 'student_id' => $g->student_id, 'class_id' => $g->class_id, 'answers' => json_encode(['materi' => 5])]);
+        }
+
+        return $this;
+    }
+
     private function masuk(string|User $user): void
     {
         $this->app['auth']->forgetGuards();
@@ -464,7 +474,7 @@ class GradeTest extends TestCase
         $this->isi($k, $this->m1, $c, ['UAS' => 100]);
 
         $this->masuk($this->m1);
-        $res = $this->getJson('/api/v1/grades/mine')->assertOk();
+        $res = $this->isiEdom()->getJson('/api/v1/grades/mine')->assertOk();
         $res->assertJsonCount(2, 'data.semesters')
             ->assertJsonPath('data.semesters.0.label', '2025/2026 genap')
             ->assertJsonPath('data.semesters.0.credits', 5)
@@ -482,7 +492,7 @@ class GradeTest extends TestCase
         $this->nilaiAkhir($this->m1, $mk, 75);          // B
 
         $this->masuk($this->m1);
-        $res = $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', 3)->assertJsonPath('data.passedCredits', 3)->assertJsonCount(2, 'data.semesters');
+        $res = $this->isiEdom()->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', 3)->assertJsonPath('data.passedCredits', 3)->assertJsonCount(2, 'data.semesters');
         // IPK kumulatif per semester: sesudah E (0, belum lulus) lalu sesudah mengulang dengan B.
         $res->assertJsonPath('data.semesters.0.cumulativeGpa', 0)->assertJsonPath('data.semesters.0.cumulativeCredits', 0)
             ->assertJsonPath('data.semesters.1.cumulativeGpa', 3)->assertJsonPath('data.semesters.1.cumulativeCredits', 3);
@@ -499,7 +509,7 @@ class GradeTest extends TestCase
         $this->nilaiAkhir($this->m1, $this->mk('T2', 3), 60, $p2);   // C x 3 = 6
 
         $this->masuk($this->m1);
-        $this->getJson('/api/v1/grades/mine')->assertOk()
+        $this->isiEdom()->getJson('/api/v1/grades/mine')->assertOk()
             ->assertJsonPath('data.semesters.0.cumulativeGpa', 4)->assertJsonPath('data.semesters.0.gpa', 4)
             ->assertJsonPath('data.semesters.1.gpa', 2)->assertJsonPath('data.semesters.1.cumulativeGpa', 3)   // (12+6)/6
             ->assertJsonPath('data.semesters.1.cumulativeCredits', 6)->assertJsonPath('data.gpa', 3)
@@ -509,7 +519,7 @@ class GradeTest extends TestCase
     public function test_khs_mahasiswa_tanpa_nilai_kosong(): void
     {
         $this->masuk($this->m2);
-        $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', null)->assertJsonCount(0, 'data.semesters');
+        $this->isiEdom()->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', null)->assertJsonCount(0, 'data.semesters');
     }
 
     public function test_i01_transkrip_hanya_untuk_peninjau_yang_berhak(): void
@@ -668,7 +678,7 @@ class GradeTest extends TestCase
         $g = ClassGrade::where('student_id', $this->m2->id)->where('class_id', $this->classId)->sole();
         $this->assertSame([72.0, 'B', 3.0], [(float) $g->final_score, $g->letter, (float) $g->points]);
         $this->masuk($this->m2);
-        $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', 3);
+        $this->isiEdom()->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', 3);
         $this->masuk($this->stafProdi);
         $this->getJson('/api/v1/grade-corrections?needsAction=1')->assertJsonCount(0, 'data');
 
@@ -757,7 +767,7 @@ class GradeTest extends TestCase
     {
         $k = $this->kelasTerkunci();
         $this->masuk($this->m2);
-        $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', 2);
+        $this->isiEdom()->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', 2);
 
         $this->masuk('stafakademik');
         $this->postJson("/api/v1/class-offerings/{$k->id}/grades/unlock", ['reason' => 'Salah input komponen UAS'])->assertOk()
@@ -767,7 +777,7 @@ class GradeTest extends TestCase
 
         // Nilai akhir tidak lagi dipakai KHS, IPK, dan kelas bisa diedit pengampu.
         $this->masuk($this->m2);
-        $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', null);
+        $this->isiEdom()->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', null);
         $this->masuk($this->dosen);
         $this->getJson("/api/v1/class-offerings/{$k->id}/grades")->assertOk()->assertJsonPath('data.canEdit', true);
         $this->kunci($k)->assertOk()->assertJsonPath('data.locked', true);

@@ -4,7 +4,7 @@ import { api } from '../api';
 import { timeAgo } from '../components/NotificationBell';
 import { Alert, Badge, Button, PageHeader } from '../components/ui';
 
-const KIND = { krs: 'KRS', nilai: 'Nilai', tagihan: 'Tagihan', kalender: 'Kalender', pembelajaran: 'Kuliah', komentar: 'Komentar', umum: 'Info' };
+const KIND = { krs: 'KRS', nilai: 'Nilai', tagihan: 'Tagihan', kalender: 'Kalender', pembelajaran: 'Kuliah', komentar: 'Komentar', umum: 'Info', pengumuman: 'Pengumuman', surat: 'Surat', konsultasi: 'Konsultasi', status: 'Status semester', biodata: 'Biodata', aktivitas: 'Aktivitas', kegiatan: 'Kegiatan', tugas_akhir: 'Tugas akhir', yudisium: 'Yudisium' };
 
 export default function NotificationsPage() {
   const navigate = useNavigate();

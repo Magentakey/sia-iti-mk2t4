@@ -13,9 +13,11 @@ use Illuminate\Support\Facades\DB;
 class Transcript
 {
     /** @return array<int, object> baris nilai terkunci beserta mata kuliah dan periode, urut periode lalu kode */
-    private static function rows(string $studentId): array
+    private static function rows(string $studentId, bool $evaluatedOnly = false): array
     {
         return DB::table('class_grades as g')
+            ->when($evaluatedOnly, fn ($q) => $q->whereExists(fn ($e) => $e->selectRaw('1')->from('evaluation_responses as e')
+                ->whereColumn('e.student_id', 'g.student_id')->whereColumn('e.class_id', 'g.class_id')))
             ->join('class_offerings as c', 'c.id', '=', 'g.class_id')
             ->join('courses as k', 'k.id', '=', 'c.course_id')
             ->join('academic_periods as p', 'p.id', '=', 'c.period_id')
@@ -43,10 +45,10 @@ class Transcript
     }
 
     /** IPK dari nilai terbaik per mata kuliah; null bila belum punya nilai. */
-    public static function gpa(string $studentId): ?float
+    public static function gpa(string $studentId, bool $evaluatedOnly = false): ?float
     {
         $best = [];
-        foreach (self::rows($studentId) as $r) {
+        foreach (self::rows($studentId, $evaluatedOnly) as $r) {
             if (! isset($best[$r->course_id]) || (float) $r->points > $best[$r->course_id]['points']) {
                 $best[$r->course_id] = ['points' => (float) $r->points, 'credits' => (int) $r->credits];
             }
@@ -56,10 +58,15 @@ class Transcript
         return $credits === 0 ? null : round(array_sum(array_map(fn ($b) => $b['points'] * $b['credits'], $best)) / $credits, 2);
     }
 
-    public static function for(User|string $student): array
+    /**
+     * Riwayat nilai. Dengan $evaluatedOnly (tampilan mahasiswa sendiri) hanya kelas yang kuesioner EDOM-nya sudah diisi
+     * yang ikut; kelas lain disebut di `pendingEvaluations`. IPK pada tampilan itu dihitung dari yang terlihat saja
+     * dan ditandai `gpaPartial`, supaya angka tidak membocorkan nilai yang masih tertahan.
+     */
+    public static function for(User|string $student, bool $evaluatedOnly = false): array
     {
         $id = $student instanceof User ? $student->id : $student;
-        $rows = self::rows($id);
+        $rows = self::rows($id, $evaluatedOnly);
 
         $semesters = [];
         foreach ($rows as $r) {
@@ -110,6 +117,36 @@ class Transcript
             }
         }
 
-        return ['gpa' => self::gpa($id), 'passedCredits' => $passedCredits, 'totalCredits' => array_sum(array_column($transcript, 'credits')), 'transcript' => $transcript, 'semesters' => array_values($semesters)];
+        $out = ['gpa' => self::gpa($id, $evaluatedOnly), 'passedCredits' => $passedCredits, 'totalCredits' => array_sum(array_column($transcript, 'credits')), 'transcript' => $transcript, 'semesters' => array_values($semesters)];
+        if ($evaluatedOnly) {
+            $pending = self::pendingEvaluations($id);
+            $out += ['pendingEvaluations' => $pending, 'gpaPartial' => $pending !== []];
+        }
+
+        return $out;
+    }
+
+    /** Kelas dengan nilai terkunci yang kuesioner EDOM-nya belum diisi mahasiswa (nilainya tertahan). */
+    public static function pendingEvaluations(string $studentId): array
+    {
+        return DB::table('class_grades as g')
+            ->join('class_offerings as c', 'c.id', '=', 'g.class_id')
+            ->join('courses as k', 'k.id', '=', 'c.course_id')
+            ->join('academic_periods as p', 'p.id', '=', 'c.period_id')
+            ->where('g.student_id', $studentId)
+            ->whereNotExists(fn ($e) => $e->selectRaw('1')->from('evaluation_responses as e')->whereColumn('e.student_id', 'g.student_id')->whereColumn('e.class_id', 'g.class_id'))
+            ->orderBy('p.academic_year')->orderBy('p.semester')->orderBy('k.code')
+            ->get(['g.class_id', 'k.code', 'k.name', 'c.name as class_name'])
+            ->map(fn ($r) => ['classId' => $r->class_id, 'courseCode' => $r->code, 'courseName' => $r->name, 'className' => $r->class_name])->all();
+    }
+
+    public static function visibleGpa(User $student): ?float
+    {
+        return self::gpa($student->id, true);
+    }
+
+    public static function visiblePassedCredits(User $student): int
+    {
+        return self::for($student, true)['passedCredits'];
     }
 }

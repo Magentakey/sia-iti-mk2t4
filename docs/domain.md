@@ -51,5 +51,14 @@ Ringkasan untuk kerja harian, diambil dari rancangan dan lembar STRIDE. Nomor BR
 - Kalender akademik resmi: hari libur nasional dan cuti bersama dari SKB 3 Menteri (2026 dan 2027) terisi otomatis per tahun (`calendar:sync-holidays`, harian 01:00, sekali per tahun), bertanda `source=resmi`, dan tetap bisa diubah atau dihapus Staf Akademik seperti kegiatan lain. Tahun baru ditambahkan dengan mengisi `database/data/holidays.php` dari SKB resmi tahun itu.
 - KHS dan transkrip lengkap: KHS per semester memuat IPS, SKS, dan IPK kumulatif sampai semester itu; transkrip lengkap satu baris per mata kuliah dengan nilai terbaik, jumlah percobaan, dan total SKS, ditambah IPK.
 
+## Layanan mahasiswa (v1.27.0)
+- Pengumuman (sasaran semua atau satu role), pengajuan surat (nomor `NNN/SKET/ITI/MM/YYYY` urut per bulan), beranda per role.
+- Cetak PDF lewat dialog cetak browser (kartu ujian, KHS, transkrip, SKPI); server hanya menyediakan data. Kartu ujian: kelas boleh diikuti bila presensi minimal 75% atau belum ada pertemuan selesai; tagihan periode belum lunas (tanpa dispensasi) memblokir seluruh kartu.
+- Konsultasi Dosen PA: satu percakapan per mahasiswa, berlanjut bila Dosen PA berganti; Dosen lama kehilangan akses.
+- Riwayat perubahan KRS dari audit (aksi, pelaku, status, alasan).
+- Status semester: cuti (maks 2 semester, tidak saat KRS tertahan) atau berhenti studi; Dosen PA lalu Dekan. Cuti disetujui: KRS ditolak 409 `on_leave`, tagihan periode itu tidak terbit. Berhenti studi disetujui: akun nonaktif, penugasan PA diakhiri, sesi dicabut.
+- EDOM: lima pertanyaan skala 1-5 per kelas. Nilai kelas yang terkunci tertahan di tampilan nilai mahasiswa sampai EDOM diisi (IPK tampilan dihitung dari nilai yang terlihat dan ditandai sebagian); aturan server (batas SKS, prasyarat) tetap memakai data penuh. Hasil agregat tampil bila minimal 3 responden.
+- Biodata: NIK terenkripsi, tersamar saat dikirim, audit hanya nama field. Perubahan membatalkan status valid. Aktivitas dan SKPI: poin dihitung server (dasar kategori x pengali tingkat, `config/activities.php`). Kegiatan pendukung (KKN, KP, PKL, PKM): satu berjalan per jenis. Tugas akhir: proposal, pembimbing, sidang, nilai; yudisium: SKS, IPK, TA lulus, poin aktivitas, tagihan lunas (`config/graduation.php`); persetujuan menonaktifkan akun.
+
 ## Di luar kontrak v1 saat ini
 Login dengan akun Google (`google_email`) dan TOTP authenticator tidak dipakai. Registrasi ulang hanya draf. Notifikasi belum punya pengaturan preferensi per jenis.

@@ -66,6 +66,51 @@ return [
     'billing.status' => [Role::StafAkademik->value, Role::StafProdi->value],
     'billing.summary' => [Role::StafKeuangan->value, Role::Pimpinan->value],
     'report.view' => [
-        Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Pimpinan->value,
+        Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Pimpinan->value, Role::Dekan->value,
     ],
+
+    // ---- v1.26: modul dari rancangan SIAKAD ----
+    // Beranda ringkas per role dan pengumuman kampus (baca semua; tulis Staf Akademik, Admin, Pimpinan).
+    'dashboard.read' => $semua,
+    'announcement.read' => $semua,
+    'announcement.manage' => [Role::StafAkademik->value, Role::Admin->value, Role::Pimpinan->value],
+    // Pengajuan surat: Mahasiswa mengajukan, Staf Akademik dan Admin memproses.
+    'letter.own' => [Role::Mahasiswa->value],
+    'letter.manage' => [Role::StafAkademik->value, Role::Admin->value],
+    // Kartu ujian (hanya Mahasiswa, dihitung server dari presensi dan tagihan).
+    'exam_card.own' => [Role::Mahasiswa->value],
+    // Konsultasi Dosen PA: thread per mahasiswa; Dosen hanya mahasiswa bimbingan aktifnya (relasi dicek di controller).
+    'advisory.own' => [Role::Mahasiswa->value],
+    'advisory.advisor' => [Role::Dosen->value],
+    // Status semester (cuti, berhenti studi): Dosen PA memutuskan tahap 1, Dekan tahap 2.
+    'status_request.own' => [Role::Mahasiswa->value],
+    'status_request.read' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value, Role::Dekan->value],
+    'status_request.decide_pa' => [Role::Dosen->value],
+    'status_request.decide_dean' => [Role::Dekan->value],
+    // Kuesioner EDOM: Mahasiswa mengisi; hasil agregat dibaca Dosen (kelasnya) dan pimpinan akademik.
+    'evaluation.own' => [Role::Mahasiswa->value],
+    'evaluation.read' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value, Role::Pimpinan->value, Role::Dekan->value],
+    // Biodata mahasiswa (data pribadi): Admin sengaja tidak termasuk (minimisasi data).
+    'biodata.own' => [Role::Mahasiswa->value],
+    'biodata.read' => [Role::StafAkademik->value, Role::StafProdi->value],
+    'biodata.validate' => [Role::StafAkademik->value],
+    // Aktivitas, prestasi, SKPI.
+    'activity.own' => [Role::Mahasiswa->value],
+    'activity.read' => [Role::StafAkademik->value, Role::StafProdi->value],
+    'activity.validate' => [Role::StafAkademik->value, Role::StafProdi->value],
+    // Kegiatan pendukung (KKN, KP, PKL, PKM).
+    'support.own' => [Role::Mahasiswa->value],
+    'support.manage' => [Role::StafProdi->value, Role::StafAkademik->value],
+    'support.read' => [Role::Dosen->value, Role::StafProdi->value, Role::StafAkademik->value],
+    // Tugas akhir dan yudisium.
+    'final.own' => [Role::Mahasiswa->value],
+    'final.manage' => [Role::StafProdi->value],
+    'final.read' => [Role::StafProdi->value, Role::StafAkademik->value, Role::Admin->value, Role::Dekan->value],
+    'final.advise' => [Role::Dosen->value],
+    // Lihat detail satu TA (dosen hanya yang ditugaskan, dicek di controller) dan tulis catatan bimbingan.
+    'final.view' => [Role::StafProdi->value, Role::StafAkademik->value, Role::Admin->value, Role::Dekan->value, Role::Dosen->value],
+    'final.note' => [Role::Mahasiswa->value, Role::Dosen->value],
+    'graduation.own' => [Role::Mahasiswa->value],
+    'graduation.read' => [Role::StafAkademik->value, Role::StafProdi->value, Role::Dekan->value, Role::Admin->value],
+    'graduation.decide' => [Role::StafAkademik->value],
 ];

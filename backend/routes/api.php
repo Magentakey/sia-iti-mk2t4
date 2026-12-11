@@ -2,19 +2,29 @@
 
 use App\Http\Controllers\AcademicEventController;
 use App\Http\Controllers\AcademicPeriodController;
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AdvisorAssignmentController;
+use App\Http\Controllers\AdvisoryController;
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\BiodataController;
 use App\Http\Controllers\ClassOfferingController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CurriculumController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EvaluationController;
+use App\Http\Controllers\ExamCardController;
+use App\Http\Controllers\FinalProjectController;
 use App\Http\Controllers\GradeController;
 use App\Http\Controllers\GradeCorrectionController;
+use App\Http\Controllers\GraduationController;
 use App\Http\Controllers\KrsController;
 use App\Http\Controllers\LearningMeetingController;
 use App\Http\Controllers\LecturerController;
+use App\Http\Controllers\LetterController;
 use App\Http\Controllers\LoginVerificationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetController;
@@ -23,9 +33,11 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SessionController;
+use App\Http\Controllers\StatusRequestController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudyProgramController;
 use App\Http\Controllers\StudyProgramHeadController;
+use App\Http\Controllers\SupportActivityController;
 use App\Http\Controllers\UserController;
 use App\Support\ApiResponse;
 use Illuminate\Support\Facades\Route;
@@ -75,6 +87,46 @@ Route::prefix('v1')->group(function () {
             Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
             Route::post('/notifications/{id}/read', [NotificationController::class, 'read']);
         });
+
+        // Beranda, pengumuman, pengajuan surat, kartu ujian (v1.26.0).
+        Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('permission:dashboard.read');
+        Route::get('/announcements', [AnnouncementController::class, 'index'])->middleware('permission:announcement.read');
+        Route::middleware('permission:announcement.manage')->group(function () {
+            Route::post('/announcements', [AnnouncementController::class, 'store'])->middleware('throttle:20,1');
+            Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
+            Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
+        });
+        Route::middleware('permission:letter.own')->group(function () {
+            Route::get('/letters/mine', [LetterController::class, 'mine']);
+            Route::post('/letters', [LetterController::class, 'store'])->middleware('throttle:10,1');
+        });
+        Route::middleware('permission:letter.manage')->group(function () {
+            Route::get('/letters', [LetterController::class, 'index']);
+            Route::post('/letters/{id}/decision', [LetterController::class, 'decision']);
+        });
+        Route::middleware('permission:advisory.own')->group(function () {
+            Route::get('/advisory/mine', [AdvisoryController::class, 'mine']);
+            Route::post('/advisory/mine/messages', [AdvisoryController::class, 'sendMine'])->middleware('throttle:30,1');
+        });
+        Route::middleware('permission:advisory.advisor')->group(function () {
+            Route::get('/advisory/students', [AdvisoryController::class, 'students']);
+            Route::get('/advisory/students/{id}', [AdvisoryController::class, 'show']);
+            Route::post('/advisory/students/{id}/messages', [AdvisoryController::class, 'sendAdvisor'])->middleware('throttle:30,1');
+        });
+        Route::middleware('permission:status_request.own')->group(function () {
+            Route::get('/status-requests/mine', [StatusRequestController::class, 'mine']);
+            Route::post('/status-requests/mine', [StatusRequestController::class, 'store'])->middleware('throttle:10,1');
+            Route::post('/status-requests/mine/cancel', [StatusRequestController::class, 'cancel']);
+        });
+        Route::get('/status-requests', [StatusRequestController::class, 'index'])->middleware('permission:status_request.read');
+        Route::post('/status-requests/{id}/pa-decision', [StatusRequestController::class, 'paDecision'])->middleware('permission:status_request.decide_pa');
+        Route::post('/status-requests/{id}/dean-decision', [StatusRequestController::class, 'deanDecision'])->middleware('permission:status_request.decide_dean');
+        Route::middleware('permission:evaluation.own')->group(function () {
+            Route::get('/evaluations/mine', [EvaluationController::class, 'mine']);
+            Route::post('/evaluations/{classId}', [EvaluationController::class, 'submit'])->middleware('throttle:30,1');
+        });
+        Route::get('/class-offerings/{id}/evaluation', [EvaluationController::class, 'result'])->middleware('permission:evaluation.read');
+        Route::get('/exam-card/mine', [ExamCardController::class, 'mine'])->middleware('permission:exam_card.own');
 
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('permission:audit.read');
 
@@ -184,6 +236,7 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('permission:krs.own')->group(function () {
             Route::get('/krs/mine', [KrsController::class, 'mine']);
+            Route::get('/krs/mine/history', [KrsController::class, 'historyMine']);
             Route::get('/krs/mine/options', [KrsController::class, 'options']);
             Route::put('/krs/mine/classes', [KrsController::class, 'saveClasses']);
             Route::post('/krs/mine/submit', [KrsController::class, 'submit']);
@@ -193,6 +246,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:krs.read')->group(function () {
             Route::get('/krs', [KrsController::class, 'index']);
             Route::get('/krs/{id}', [KrsController::class, 'show']);
+            Route::get('/krs/{id}/history', [KrsController::class, 'history']);
         });
         Route::post('/krs/{id}/override', [KrsController::class, 'override'])->middleware('permission:krs.override');
         Route::post('/krs/{id}/decision', [KrsController::class, 'decision'])->middleware('permission:krs.decide');
@@ -202,5 +256,60 @@ Route::prefix('v1')->group(function () {
             Route::patch('/class-offerings/{id}', [ClassOfferingController::class, 'update']);
             Route::put('/class-offerings/{id}/schedules', [ScheduleController::class, 'replace']);
         });
+        // Biodata, aktivitas/SKPI, kegiatan pendukung, tugas akhir, yudisium
+        Route::middleware('permission:biodata.own')->group(function () {
+            Route::get('/biodata/mine', [BiodataController::class, 'mine']);
+            Route::put('/biodata/mine', [BiodataController::class, 'update']);
+            Route::get('/biodata/mine/log', [BiodataController::class, 'log']);
+        });
+        Route::middleware('permission:biodata.read')->group(function () {
+            Route::get('/biodata', [BiodataController::class, 'index']);
+            Route::get('/biodata/{id}', [BiodataController::class, 'show']);
+        });
+        Route::post('/biodata/{id}/validate', [BiodataController::class, 'validateProfile'])->middleware('permission:biodata.validate');
+
+        Route::middleware('permission:activity.own')->group(function () {
+            Route::get('/activities/mine', [ActivityController::class, 'mine']);
+            Route::post('/activities', [ActivityController::class, 'store']);
+            Route::put('/activities/{id}', [ActivityController::class, 'update']);
+            Route::delete('/activities/{id}', [ActivityController::class, 'destroy']);
+            Route::get('/skpi/mine', [ActivityController::class, 'skpiMine']);
+        });
+        Route::middleware('permission:activity.read')->group(function () {
+            Route::get('/activities', [ActivityController::class, 'index']);
+            Route::get('/skpi/{id}', [ActivityController::class, 'skpiOf']);
+        });
+        Route::post('/activities/{id}/decision', [ActivityController::class, 'decision'])->middleware('permission:activity.validate');
+
+        Route::middleware('permission:support.own')->group(function () {
+            Route::get('/support-activities/mine', [SupportActivityController::class, 'mine']);
+            Route::post('/support-activities', [SupportActivityController::class, 'store']);
+            Route::post('/support-activities/{id}/cancel', [SupportActivityController::class, 'cancel']);
+        });
+        Route::middleware('permission:support.read')->get('/support-activities', [SupportActivityController::class, 'index']);
+        Route::middleware('permission:support.manage')->group(function () {
+            Route::post('/support-activities/{id}/decision', [SupportActivityController::class, 'decision']);
+            Route::post('/support-activities/{id}/complete', [SupportActivityController::class, 'complete']);
+        });
+
+        Route::middleware('permission:final.own')->group(function () {
+            Route::get('/final-project/mine', [FinalProjectController::class, 'mine']);
+            Route::post('/final-project', [FinalProjectController::class, 'store']);
+        });
+        Route::get('/final-projects', [FinalProjectController::class, 'index'])->middleware('permission:final.read');
+        Route::middleware('permission:final.manage')->group(function () {
+            Route::post('/final-projects/{id}/decision', [FinalProjectController::class, 'decision']);
+            Route::post('/final-projects/{id}/schedule', [FinalProjectController::class, 'schedule']);
+            Route::post('/final-projects/{id}/result', [FinalProjectController::class, 'result']);
+        });
+        Route::get('/final-projects/{id}', [FinalProjectController::class, 'show'])->middleware('permission:final.view');
+        Route::post('/final-projects/{id}/notes', [FinalProjectController::class, 'addNote'])->middleware('permission:final.note');
+
+        Route::middleware('permission:graduation.own')->group(function () {
+            Route::get('/graduation/mine', [GraduationController::class, 'mine']);
+            Route::post('/graduation', [GraduationController::class, 'store']);
+        });
+        Route::get('/graduation', [GraduationController::class, 'index'])->middleware('permission:graduation.read');
+        Route::post('/graduation/{id}/decision', [GraduationController::class, 'decision'])->middleware('permission:graduation.decide');
     });
 });

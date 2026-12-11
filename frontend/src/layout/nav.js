@@ -1,6 +1,7 @@
 import {
   Buildings, CurrencyCircleDollar, CalendarBlank, ChalkboardTeacher, ChartBar, ClipboardText,
   DoorOpen, GraduationCap, House, ListChecks, BookOpen, Books, UserCheck, UsersThree,
+  Megaphone, Envelope, ChatsCircle, IdentificationCard, Trophy, Briefcase, Student, Certificate, CalendarCheck, Printer,
 } from '@phosphor-icons/react';
 
 export const ROLE_LABEL = {
@@ -11,10 +12,20 @@ export const ROLE_LABEL = {
   admin: 'Admin',
   pimpinan: 'Pimpinan',
   staf_keuangan: 'Staf Keuangan',
+  dekan: 'Dekan',
 };
 
 const home = { label: 'Beranda', to: '/', icon: House };
+const announcements = { label: 'Pengumuman', to: '/pengumuman', icon: Megaphone };
+const statusSem = { label: 'Status semester', to: '/akademik/status-semester', icon: CalendarCheck };
+const letters = { label: 'Pengajuan surat', to: '/akademik/surat', icon: Envelope };
+const biodataM = { label: 'Biodata mahasiswa', to: '/akademik/biodata', icon: IdentificationCard };
+const activitiesM = { label: 'Validasi aktivitas', to: '/akademik/aktivitas', icon: Trophy };
+const supportM = { label: 'Kegiatan pendukung', to: '/akademik/kegiatan', icon: Briefcase };
+const finalM = { label: 'Tugas akhir', to: '/akademik/tugas-akhir', icon: Student };
+const graduationM = { label: 'Yudisium', to: '/akademik/yudisium', icon: Certificate };
 const calendar = { label: 'Kalender akademik', to: '/kalender', icon: CalendarBlank };
+const common = [home, calendar, announcements];
 
 const master = {
   studyPrograms: { label: 'Program studi', to: '/master/program-studi', icon: GraduationCap },
@@ -37,18 +48,32 @@ const payStatus = { label: 'Status pembayaran', to: '/akademik/status-pembayaran
 
 export const NAV = {
   mahasiswa: [
-    { items: [home, calendar] },
+    { items: common },
     { title: 'Akademik', items: [
       { label: 'KRS', to: '/krs', icon: ClipboardText },
       { label: 'Jadwal', to: '/jadwal', icon: CalendarBlank },
       { label: 'Presensi', to: '/presensi', icon: ClipboardText },
       { label: 'KHS dan transkrip', to: '/nilai', icon: ListChecks },
+      { label: 'Riwayat KRS', to: '/krs/riwayat', icon: ClipboardText },
+      { label: 'Evaluasi dosen (EDOM)', to: '/evaluasi', icon: ListChecks },
+      { label: 'Kartu ujian', to: '/kartu-ujian', icon: Printer },
+      { label: 'Status semester', to: '/status-semester', icon: CalendarCheck },
+      { label: 'Konsultasi Dosen PA', to: '/konsultasi', icon: ChatsCircle },
+    ] },
+    { title: 'Kemahasiswaan', items: [
+      { label: 'Biodata', to: '/biodata', icon: IdentificationCard },
+      { label: 'Aktivitas dan prestasi', to: '/aktivitas', icon: Trophy },
+      { label: 'SKPI', to: '/skpi', icon: Certificate },
+      { label: 'Kegiatan pendukung', to: '/kegiatan', icon: Briefcase },
+      { label: 'Tugas akhir', to: '/tugas-akhir', icon: Student },
+      { label: 'Yudisium', to: '/yudisium', icon: Certificate },
+      { label: 'Pengajuan surat', to: '/surat', icon: Envelope },
     ] },
     { title: 'Keuangan', items: [{ label: 'Tagihan saya', to: '/tagihan', icon: CurrencyCircleDollar }] },
   ],
   dosen: [
-    { items: [home, calendar] },
-    { title: 'Akademik', items: [krsReview('Persetujuan KRS')] },
+    { items: common },
+    { title: 'Akademik', items: [krsReview('Persetujuan KRS'), { label: 'Konsultasi mahasiswa PA', to: '/konsultasi', icon: ChatsCircle }, statusSem, supportM, finalM] },
     { title: 'Mengajar', items: [
       { label: 'Jadwal mengajar', to: '/jadwal', icon: CalendarBlank },
       { label: 'Kelas saya', to: '/kelas-saya', icon: ChalkboardTeacher, soon: true },
@@ -57,27 +82,34 @@ export const NAV = {
     ] },
   ],
   staf_akademik: [
-    { items: [home, calendar] },
+    { items: common },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, payStatus, report] },
+    { title: 'Layanan mahasiswa', items: [letters, statusSem, biodataM, activitiesM, supportM, finalM, graduationM] },
   ],
   staf_prodi: [
-    { items: [home, calendar] },
+    { items: common },
     { title: 'Master data', items: [master.courses, master.rooms, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('Persetujuan KRS'), gradeCorrection, attendanceMonitor, payStatus, report] },
+    { title: 'Layanan mahasiswa', items: [statusSem, biodataM, activitiesM, supportM, finalM, graduationM] },
   ],
   admin: [
-    { items: [home, calendar] },
+    { items: common },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, report] },
+    { title: 'Layanan mahasiswa', items: [letters, statusSem, finalM, graduationM] },
     { title: 'Administrasi', items: [{ label: 'Akun pengguna', to: '/master/akun', icon: UsersThree }] },
   ],
   pimpinan: [
-    { items: [home, calendar] },
+    { items: common },
     { title: 'Laporan', items: [report, { label: 'Ringkasan tagihan', to: '/laporan/tagihan', icon: CurrencyCircleDollar }] },
   ],
+  dekan: [
+    { items: common },
+    { title: 'Akademik', items: [statusSem, finalM, graduationM, report] },
+  ],
   staf_keuangan: [
-    { items: [home, calendar] },
+    { items: common },
     { title: 'Keuangan', items: [{ label: 'Tagihan dan pembayaran', to: '/keuangan/tagihan', icon: CurrencyCircleDollar }] },
   ],
 };

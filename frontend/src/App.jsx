@@ -2,6 +2,17 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import AppShell from './layout/AppShell';
 import { NAV } from './layout/nav';
+import { ActivitiesManagePage, ActivitiesMinePage, SkpiPage } from './pages/ActivitiesPage';
+import AdvisoryPage from './pages/AdvisoryPage';
+import AnnouncementsPage from './pages/AnnouncementsPage';
+import { BiodataManagePage, BiodataMinePage } from './pages/BiodataPage';
+import { EvaluationMinePage, EvaluationResultPage } from './pages/EvaluationPage';
+import { FinalProjectMinePage, FinalProjectsManagePage } from './pages/FinalProjectPages';
+import { GraduationManagePage, GraduationMinePage } from './pages/GraduationPages';
+import { LettersManagePage, LettersMinePage } from './pages/LettersPage';
+import { ExamCardPage, KrsHistoryPage } from './pages/PrintPages';
+import { StatusRequestsPage, StatusSemesterMinePage } from './pages/StatusSemesterPage';
+import { SupportManagePage, SupportMinePage } from './pages/SupportPages';
 import AdvisorPage from './pages/AdvisorPage';
 import AttendanceClassPage from './pages/AttendanceClassPage';
 import AttendanceClassesPage from './pages/AttendanceClassesPage';
@@ -38,7 +49,7 @@ const KRS_REVIEW_ROLES = ['dosen', 'staf_akademik', 'staf_prodi', 'admin'];
 const CORRECTION_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
 const ATTENDANCE_STAFF_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
 const ATTENDANCE_READ_ROLES = ['dosen', ...ATTENDANCE_STAFF_ROLES];
-const REPORT_ROLES = ['staf_akademik', 'staf_prodi', 'admin', 'pimpinan'];
+const REPORT_ROLES = ['staf_akademik', 'staf_prodi', 'admin', 'pimpinan', 'dekan'];
 const CURRICULUM_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
 
 function RequireAuth({ children }) {
@@ -52,6 +63,8 @@ export default function App() {
   const soonPaths = user
     ? [...new Set((NAV[user.role] || []).flatMap((g) => g.items).filter((i) => i.soon).map((i) => i.to))]
     : [];
+
+  const only = (roles, el) => (roles.includes(user?.role) ? el : <Navigate to="/" replace />);
 
   return (
     <Routes>
@@ -107,6 +120,27 @@ export default function App() {
         <Route path="akademik/status-pembayaran" element={['staf_akademik', 'staf_prodi'].includes(user?.role) ? <BillingStatusPage /> : <Navigate to="/" replace />} />
         <Route path="laporan/tagihan" element={user?.role === 'pimpinan' ? <BillingSummaryPage /> : <Navigate to="/" replace />} />
         <Route path="laporan" element={REPORT_ROLES.includes(user?.role) ? <ReportPage /> : <Navigate to="/" replace />} />
+        <Route path="pengumuman" element={<AnnouncementsPage />} />
+        <Route path="surat" element={only(['mahasiswa'], <LettersMinePage />)} />
+        <Route path="akademik/surat" element={only(['staf_akademik', 'admin'], <LettersManagePage />)} />
+        <Route path="konsultasi" element={only(['mahasiswa', 'dosen'], <AdvisoryPage />)} />
+        <Route path="status-semester" element={only(['mahasiswa'], <StatusSemesterMinePage />)} />
+        <Route path="akademik/status-semester" element={only(['dosen', 'dekan', 'staf_akademik', 'staf_prodi', 'admin'], <StatusRequestsPage />)} />
+        <Route path="evaluasi" element={only(['mahasiswa'], <EvaluationMinePage />)} />
+        <Route path="evaluasi/kelas/:classId" element={only(['dosen', 'staf_akademik', 'staf_prodi', 'admin', 'pimpinan', 'dekan'], <EvaluationResultPage />)} />
+        <Route path="kartu-ujian" element={only(['mahasiswa'], <ExamCardPage />)} />
+        <Route path="krs/riwayat" element={only(['mahasiswa'], <KrsHistoryPage />)} />
+        <Route path="biodata" element={only(['mahasiswa'], <BiodataMinePage />)} />
+        <Route path="akademik/biodata" element={only(['staf_akademik', 'staf_prodi'], <BiodataManagePage canValidate={user?.role === 'staf_akademik'} />)} />
+        <Route path="aktivitas" element={only(['mahasiswa'], <ActivitiesMinePage />)} />
+        <Route path="skpi" element={only(['mahasiswa'], <SkpiPage />)} />
+        <Route path="akademik/aktivitas" element={only(['staf_akademik', 'staf_prodi'], <ActivitiesManagePage />)} />
+        <Route path="kegiatan" element={only(['mahasiswa'], <SupportMinePage />)} />
+        <Route path="akademik/kegiatan" element={only(['dosen', 'staf_akademik', 'staf_prodi'], <SupportManagePage />)} />
+        <Route path="tugas-akhir" element={only(['mahasiswa'], <FinalProjectMinePage />)} />
+        <Route path="akademik/tugas-akhir" element={only(['dosen', 'staf_akademik', 'staf_prodi', 'admin', 'dekan'], <FinalProjectsManagePage />)} />
+        <Route path="yudisium" element={only(['mahasiswa'], <GraduationMinePage />)} />
+        <Route path="akademik/yudisium" element={only(['staf_akademik', 'staf_prodi', 'admin', 'dekan'], <GraduationManagePage />)} />
         {soonPaths.map((p) => <Route key={p} path={p} element={<Soon />} />)}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

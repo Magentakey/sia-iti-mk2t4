@@ -9,6 +9,7 @@ use App\Models\BillingWaiver;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\Payment;
+use App\Models\StudentStatusRequest;
 use App\Models\StudyProgram;
 use App\Models\User;
 use App\Support\ApiResponse;
@@ -116,8 +117,11 @@ class BillingController extends Controller
         $result = DB::transaction(function () use ($request, $input, $rates, $total) {
             $created = 0;
             $skipped = 0;
+            // Mahasiswa yang cuti pada periode ini tidak ditagih (cuti disetujui Dekan).
             $students = User::where('role', Role::Mahasiswa->value)->where('status', 'aktif')
-                ->where('study_program_id', $input['studyProgramId'])->orderBy('id')->pluck('id');
+                ->where('study_program_id', $input['studyProgramId'])
+                ->whereNotIn('id', StudentStatusRequest::where('period_id', $input['periodId'])->where('type', 'cuti')->where('status', 'disetujui')->select('student_id'))
+                ->orderBy('id')->pluck('id');
             $has = Invoice::where('period_id', $input['periodId'])->where('status', '!=', Invoice::DIBATALKAN)->pluck('student_id')->flip();
 
             foreach ($students as $studentId) {

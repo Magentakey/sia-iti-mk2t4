@@ -11,47 +11,77 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 - Menambah izin: tambah baris di config, pakai di route, tes matriks otomatis ikut menguji.
 
 ## Matriks saat ini
-| Izin | Mahasiswa | Dosen | Staf Akademik | Staf Prodi | Admin | Pimpinan | Staf Keuangan |
-|---|---|---|---|---|---|---|---|
-| `master.read` | ya | ya | ya | ya | ya | ya | ya |
-| `study_program.write` | | | ya | | ya | |  |
-| `study_program.head` | | | ya | | ya | |  |
-| `room.write` | | | ya | | ya | |  |
-| `advisor.read` | | | ya | ya | ya | |  |
-| `advisor.manage` | | | ya | ya | | |  |
-| `period.write` | | | ya | | | |  |
-| `course.write` | | | ya | ya | | |  |
-| `class.write` | | | ya | ya | | |  |
-| `curriculum.write` | | | ya | ya | | |  |
-| `krs.own` | ya | | | | | |  |
-| `krs.read` | | ya | ya | ya | ya | |  |
-| `krs.decide` | | ya | | ya | | |  |
-| `krs.cancel` | ya | | | | | |  |
-| `krs.override` | | | ya | | | |  |
-| `schedule.mine` | ya | ya | | | | |  |
-| `calendar.read` | ya | ya | ya | ya | ya | ya | ya |
-| `calendar.manage` |  |  | ya |  |  |  |  |
-| `grade.manage` | | ya | | | | |  |
-| `grade.class.read` | | ya | ya | ya | ya | |  |
-| `grade.own` | ya | | | | | |  |
-| `grade.student.read` | | ya | ya | ya | ya | |  |
-| `grade.correct` | | | ya | | | |  |
-| `grade.correction.read` | | | ya | ya | ya | |  |
-| `grade.correction.decide` | | | | ya | | |  |
-| `grade.unlock` | | | ya | | | |  |
-| `attendance.manage` | | ya | | | | |  |
-| `attendance.class.read` | | ya | ya | ya | ya | |  |
-| `attendance.own` | ya | | | | | |  |
-| `attendance.correct` | | | ya | | | |  |
-| `lecturer.read` | | | ya | ya | ya | |  |
-| `user.manage` | | | | | ya | |  |
-| `audit.read` | | | | | ya | |  |
-| `report.view` | | | ya | ya | ya | ya | |
-| `billing.manage` |  |  |  |  |  |  | ya |
-| `billing.own` | ya |  |  |  |  |  |  |
-| `billing.status` |  |  | ya | ya |  |  |  |
-| `billing.summary` |  |  |  |  |  | ya | ya |
-| `notification.own` | ya | ya | ya | ya | ya | ya | ya |
+| Izin | Mahasiswa | Dosen | Staf Akademik | Staf Prodi | Admin | Pimpinan | Staf Keuangan | Dekan |
+|---|---|---|---|---|---|---|---|---|
+| `master.read` | ya | ya | ya | ya | ya | ya | ya | ya |
+| `study_program.write` | | | ya | | ya | |  |  |
+| `study_program.head` | | | ya | | ya | |  |  |
+| `room.write` | | | ya | | ya | |  |  |
+| `advisor.read` | | | ya | ya | ya | |  |  |
+| `advisor.manage` | | | ya | ya | | |  |  |
+| `period.write` | | | ya | | | |  |  |
+| `course.write` | | | ya | ya | | |  |  |
+| `class.write` | | | ya | ya | | |  |  |
+| `curriculum.write` | | | ya | ya | | |  |  |
+| `krs.own` | ya | | | | | |  |  |
+| `krs.read` | | ya | ya | ya | ya | |  |  |
+| `krs.decide` | | ya | | ya | | |  |  |
+| `krs.cancel` | ya | | | | | |  |  |
+| `krs.override` | | | ya | | | |  |  |
+| `schedule.mine` | ya | ya | | | | |  |  |
+| `calendar.read` | ya | ya | ya | ya | ya | ya | ya | ya |
+| `calendar.manage` |  |  | ya |  |  |  |  |  |
+| `grade.manage` | | ya | | | | |  |  |
+| `grade.class.read` | | ya | ya | ya | ya | |  |  |
+| `grade.own` | ya | | | | | |  |  |
+| `grade.student.read` | | ya | ya | ya | ya | |  |  |
+| `grade.correct` | | | ya | | | |  |  |
+| `grade.correction.read` | | | ya | ya | ya | |  |  |
+| `grade.correction.decide` | | | | ya | | |  |  |
+| `grade.unlock` | | | ya | | | |  |  |
+| `attendance.manage` | | ya | | | | |  |  |
+| `attendance.class.read` | | ya | ya | ya | ya | |  |  |
+| `attendance.own` | ya | | | | | |  |  |
+| `attendance.correct` | | | ya | | | |  |  |
+| `lecturer.read` | | | ya | ya | ya | |  |  |
+| `user.manage` | | | | | ya | |  |  |
+| `audit.read` | | | | | ya | |  |  |
+| `report.view` | | | ya | ya | ya | ya | | ya |
+| `billing.manage` |  |  |  |  |  |  | ya |  |
+| `billing.own` | ya |  |  |  |  |  |  |  |
+| `billing.status` |  |  | ya | ya |  |  |  |  |
+| `billing.summary` |  |  |  |  |  | ya | ya |  |
+| `notification.own` | ya | ya | ya | ya | ya | ya | ya | ya |
+| `dashboard.read` | ya | ya | ya | ya | ya | ya | ya | ya |
+| `announcement.read` | ya | ya | ya | ya | ya | ya | ya | ya |
+| `announcement.manage` | | | ya | | ya | ya | | |
+| `letter.own` | ya | | | | | | | |
+| `letter.manage` | | | ya | | ya | | | |
+| `exam_card.own` | ya | | | | | | | |
+| `advisory.own` | ya | | | | | | | |
+| `advisory.advisor` | | ya | | | | | | |
+| `status_request.own` | ya | | | | | | | |
+| `status_request.read` | | ya | ya | ya | ya | | | ya |
+| `status_request.decide_pa` | | ya | | | | | | |
+| `status_request.decide_dean` | | | | | | | | ya |
+| `evaluation.own` | ya | | | | | | | |
+| `evaluation.read` | | ya | ya | ya | ya | ya | | ya |
+| `biodata.own` | ya | | | | | | | |
+| `biodata.read` | | | ya | ya | | | | |
+| `biodata.validate` | | | ya | | | | | |
+| `activity.own` | ya | | | | | | | |
+| `activity.read` / `activity.validate` | | | ya | ya | | | | |
+| `support.own` | ya | | | | | | | |
+| `support.read` | | ya | ya | ya | | | | |
+| `support.manage` | | | ya | ya | | | | |
+| `final.own` | ya | | | | | | | |
+| `final.read` | | | ya | ya | ya | | | ya |
+| `final.view` | | ya | ya | ya | ya | | | ya |
+| `final.note` | ya | ya | | | | | | |
+| `final.manage` | | | | ya | | | | |
+| `graduation.own` | ya | | | | | | | |
+| `graduation.read` | | | ya | ya | ya | | | ya |
+| `graduation.decide` | | | ya | | | | | |
 
 Catatan v1.25.0: `notification.own` untuk semua role (hanya notifikasi sendiri; milik orang lain dijawab 404). Foto profil (`/me/photo`) dan `/me` hanya butuh login (daftar `LOGIN_ONLY` di `AuthorizationTest`). Detail pertemuan dan komentar memakai `schedule.mine` (Mahasiswa dan Dosen), lalu dibatasi lagi per kelas: Dosen pengampu atau Mahasiswa dengan KRS diajukan, disetujui_pa, atau disetujui di kelas itu.
 
@@ -118,3 +148,10 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - Setiap pembukaan laporan masuk audit (`report.view`).
 - Tagihan (v1.22.0, role baru `staf_keuangan`): `billing.manage` (hanya Staf Keuangan) untuk tarif, tagihan, pembayaran, pembalikan, dan dispensasi KRS; `billing.own` (Mahasiswa) untuk `GET /billing/mine`, hanya tagihan terbit miliknya; `billing.status` (Staf Akademik, Staf Prodi) hanya status lunas atau belum tanpa nominal, Staf Prodi hanya prodinya (prodi lain 404); `billing.summary` (Staf Keuangan, Pimpinan) agregat per prodi, kelompok kurang dari 5 disamarkan untuk Pimpinan. Admin tidak punya akses data tagihan. Staf Keuangan hanya punya `master.read` selain izin tagihan, sehingga tidak melihat KRS, nilai, atau presensi. Pembayaran tidak pernah diubah atau dihapus; salah catat dikoreksi lewat pembalikan.
 - Asumsi yang perlu disetujui tim: batas kelompok minimal 5 orang untuk Pimpinan; nilai hanya dari kelas yang sudah dikunci; layak ujian memakai batas 75% yang sama dengan modul presensi.
+
+
+## v1.27.0: layanan mahasiswa dan role Dekan
+- Role baru `dekan` (satu fakultas; melihat semua prodi). Tahap 2 persetujuan cuti dan berhenti studi, baca TA, yudisium, laporan, dan hasil EDOM.
+- Cakupan di controller (selain izin): Dosen hanya mahasiswa PA aktifnya (konsultasi, tahap 1 status), kegiatan pendukung yang ia bimbing, TA yang ia bimbing atau uji; Staf Prodi hanya prodinya (biodata, aktivitas, kegiatan, TA, yudisium); di luar cakupan dijawab 404.
+- Admin sengaja tanpa `biodata.*` (minimisasi data pribadi); Dekan, Dosen, dan Pimpinan juga tidak membaca biodata.
+- Izin wave 4 yang berbeda dari rancangan awal: `final.view` dan `final.note` dipisah dari `final.read`/`final.advise` agar Dosen dan Mahasiswa bisa membuka TA miliknya tanpa izin daftar.
