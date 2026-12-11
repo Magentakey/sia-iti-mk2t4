@@ -37,6 +37,7 @@ export function StatusSemesterMinePage() {
       <PageHeader title="Status semester" subtitle={data?.period ? `Periode ${data.period.label}. Cuti terpakai ${data.leaveUsed} dari ${data.leaveMax} semester.` : 'Belum ada periode aktif.'} />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
+      {data && !data.period && <Alert tone="warning">Belum ada periode akademik aktif, pengajuan belum bisa dibuat.</Alert>}
       {data?.onLeave && <Alert tone="warning">Anda sedang cuti pada periode ini.</Alert>}
       {data && !data.open && data.period && (
         <form className="panel form-grid" onSubmit={submit}>

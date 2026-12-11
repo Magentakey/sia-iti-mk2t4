@@ -75,7 +75,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `support.read` | | ya | ya | ya | | | | |
 | `support.manage` | | | ya | ya | | | | |
 | `final.own` | ya | | | | | | | |
-| `final.read` | | | ya | ya | ya | | | ya |
+| `final.read` | | ya | ya | ya | ya | | | ya |
 | `final.view` | | ya | ya | ya | ya | | | ya |
 | `final.note` | ya | ya | | | | | | |
 | `final.manage` | | | | ya | | | | |

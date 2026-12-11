@@ -252,10 +252,12 @@ class StudentRecordsTest extends TestCase
         $this->postJson("/api/v1/final-projects/$id/decision", ['decision' => 'setuju', 'supervisor_1' => $this->dosen->id])->assertOk()->assertJsonPath('data.status', 'disetujui');
 
         $this->masuk($this->dosen);
+        $this->assertSame([$id], collect($this->getJson('/api/v1/final-projects')->assertOk()->json('data'))->pluck('id')->all());
         $this->postJson("/api/v1/final-projects/$id/notes", ['body' => 'Perbaiki bab 2'])->assertCreated();
         $this->getJson("/api/v1/final-projects/$id")->assertOk()->assertJsonCount(1, 'data.notes');
         $this->masuk($penguji);
-        $this->getJson("/api/v1/final-projects/$id")->assertStatus(404);   // belum ditugaskan
+        $this->assertSame([], $this->getJson('/api/v1/final-projects')->assertOk()->json('data'));   // belum ditugaskan
+        $this->getJson("/api/v1/final-projects/$id")->assertStatus(404);
 
         $this->masuk('stafprodi');
         $this->postJson("/api/v1/final-projects/$id/schedule", ['defense_at' => now()->addDay()->format('Y-m-d H:i'), 'defense_room' => 'R1', 'examiner_1' => $this->dosen->id])->assertStatus(422);   // penguji = pembimbing

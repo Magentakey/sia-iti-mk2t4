@@ -105,7 +105,7 @@ return [
     // Tugas akhir dan yudisium.
     'final.own' => [Role::Mahasiswa->value],
     'final.manage' => [Role::StafProdi->value],
-    'final.read' => [Role::StafProdi->value, Role::StafAkademik->value, Role::Admin->value, Role::Dekan->value],
+    'final.read' => [Role::StafProdi->value, Role::StafAkademik->value, Role::Admin->value, Role::Dekan->value, Role::Dosen->value],
     'final.advise' => [Role::Dosen->value],
     // Lihat detail satu TA (dosen hanya yang ditugaskan, dicek di controller) dan tulis catatan bimbingan.
     'final.view' => [Role::StafProdi->value, Role::StafAkademik->value, Role::Admin->value, Role::Dekan->value, Role::Dosen->value],
