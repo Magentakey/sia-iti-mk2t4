@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 12:00 12/12/2026 · v1.27.2 · Tes pengaman data demo dan perbaikan dokumen demo
+- Tes baru `DemoSeedTest` (tanpa perubahan kode produksi): seeder demo idempoten, prodi dan angkatan, Dosen PA dan Kaprodi (BR-16), status KRS, kursi terpakai, tagihan dan blokir KRS, pembalikan pembayaran mahasiswa01, riwayat nilai (IPK mahasiswa04, mengulang mahasiswa02), jadwal satu slot tanpa bentrok, dan cakupan Staf Prodi.
+- `docs/demo-data.md`: mahasiswa07 berprodi SI (sesuai `DemoSeeder` dan Dosen PA dosen05), sebelumnya tertulis TI. Akibatnya Staf Prodi SI melihat mahasiswa07 dan mahasiswa08.
+- Status: belum diuji tim di lokal atau CI.
+
 ### 08:30 12/12/2026 · v1.27.0 · Layanan mahasiswa: beranda, pengumuman, surat, cetak, konsultasi PA, status semester, EDOM, biodata, SKPI, kegiatan pendukung, tugas akhir, yudisium, role Dekan (STRIDE T-01, I-01, E-01, E-02, R-01)
 - Role baru `dekan` (akun demo `dekan`). Seluruh frontend dan backend modul di bawah dibangun sekaligus; tidak lewat PR, langsung ke `main` atas permintaan tim.
 - Beranda per role (`GET /dashboard`): tugas yang menunggu, jadwal hari ini, pengumuman, ringkasan mahasiswa (KRS, IPK, tagihan, presensi rendah, EDOM tertunda).
