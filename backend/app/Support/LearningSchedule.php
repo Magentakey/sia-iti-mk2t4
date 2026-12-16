@@ -52,10 +52,10 @@ class LearningSchedule
      *
      * @return array<int,array{0:string,1:int,2:ClassSchedule}>
      */
-    public static function occurrences(AcademicPeriod $period, iterable $slots): array
+    public static function occurrences(AcademicPeriod $period, iterable $slots, ?array $off = null): array
     {
         $end = $period->class_end_at->copy()->startOfDay();
-        $off = self::offDates($period);
+        $off ??= self::offDates($period);
         $occurrences = [];
         for ($d = $period->class_start_at->copy()->startOfDay(); $d->lte($end); $d->addDay()) {
             if (isset($off[$d->toDateString()])) {

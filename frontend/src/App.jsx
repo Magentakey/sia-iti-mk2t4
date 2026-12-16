@@ -26,6 +26,7 @@ import BillingSummaryPage from './pages/BillingSummary';
 import CurriculumPage from './pages/CurriculumPage';
 import ClassSchedulePage from './pages/ClassSchedulePage';
 import JadwalPage from './pages/JadwalPage';
+import AcademicSchedulePage from './pages/AcademicSchedulePage';
 import GradeClassesPage from './pages/GradeClassesPage';
 import GradeCorrectionPage from './pages/GradeCorrectionPage';
 import GradeEntryPage from './pages/GradeEntryPage';
@@ -91,6 +92,7 @@ export default function App() {
           element={CURRICULUM_ROLES.includes(user?.role) ? <CurriculumPage /> : <Navigate to="/" replace />}
         />
         <Route path="jadwal" element={['mahasiswa', 'dosen'].includes(user?.role) ? <JadwalPage /> : <Navigate to="/" replace />} />
+        <Route path="akademik/jadwal-akademik" element={user?.role === 'staf_akademik' ? <AcademicSchedulePage /> : <Navigate to="/" replace />} />
         <Route
           path="akademik/jadwal-kelas"
           element={SCHEDULE_ROLES.includes(user?.role) ? <ClassSchedulePage /> : <Navigate to="/" replace />}

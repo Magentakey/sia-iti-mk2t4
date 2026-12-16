@@ -28,6 +28,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `krs.decide` | | ya | | ya | | |  |  |
 | `krs.cancel` | ya | | | | | |  |  |
 | `krs.override` | | | ya | | | |  |  |
+| `schedule.academic.read` | | | ya | | | |  |  |
 | `schedule.mine` | ya | ya | | | | |  |  |
 | `calendar.read` | ya | ya | ya | ya | ya | ya | ya | ya |
 | `calendar.manage` |  |  | ya |  |  |  |  |  |

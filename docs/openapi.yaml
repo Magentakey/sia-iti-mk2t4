@@ -1288,6 +1288,27 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /schedule/academic:
+    get:
+      tags: [Jadwal]
+      operationId: getAcademicSchedule
+      summary: Jadwal seluruh akademik (Staf Akademik)
+      description: >
+        Satu minggu pada periode aktif, atau seluruh bentrok periode bila `onlyClashes=1`. Bentrok (ruang atau dosen sama,
+        waktu beririsan) dihitung dari semua kelas sebelum difilter. Hanya membaca.
+      parameters:
+        - { name: week, in: query, schema: { type: string, format: date } }
+        - { name: day, in: query, schema: { type: integer, minimum: 1, maximum: 7 } }
+        - { name: programId, in: query, schema: { type: string } }
+        - { name: roomId, in: query, schema: { type: string } }
+        - { name: lecturerId, in: query, schema: { type: string } }
+        - { name: onlyClashes, in: query, schema: { type: boolean } }
+      responses:
+        '200': { description: 'period, week, items (dengan clashes), clashCount, options' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /schedule/mine:
     get:
       tags: [Akademik]

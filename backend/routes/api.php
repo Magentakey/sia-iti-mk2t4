@@ -225,6 +225,7 @@ Route::prefix('v1')->group(function () {
         });
         Route::post('/class-meetings/{id}/attendance/correction', [AttendanceController::class, 'correct'])->middleware('permission:attendance.correct');
         Route::get('/attendance/mine', [AttendanceController::class, 'mine'])->middleware('permission:attendance.own');
+        Route::get('/schedule/academic', [ScheduleController::class, 'academic'])->middleware('permission:schedule.academic.read');
         Route::get('/schedule/learning', [ScheduleController::class, 'learning'])->middleware('permission:schedule.mine');
         Route::get('/schedule/learning/{classId}/{number}', [LearningMeetingController::class, 'show'])->whereNumber('number')->middleware('permission:schedule.mine');
         Route::post('/schedule/learning/{classId}/{number}/comments', [LearningMeetingController::class, 'comment'])->whereNumber('number')->middleware(['permission:schedule.mine', 'throttle:20,1']);

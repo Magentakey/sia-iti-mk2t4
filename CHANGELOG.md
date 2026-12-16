@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 23:30 16/12/2026 · v1.32.0 · Jadwal seluruh akademik untuk Staf Akademik
+- **Halaman baru** `Akademik → Jadwal akademik`: seluruh pertemuan lintas prodi per minggu pada periode aktif, filter prodi, hari, ruang, dan dosen. Nama mata kuliah menuju halaman kelas untuk mengganti jadwal.
+- **Penanda bentrok:** ruang atau dosen sama pada waktu beririsan. Dihitung dari semua kelas, jadi tetap terlihat saat difilter. Ada jumlah bentrok seperiode dan pilihan "Hanya bentrok".
+- API baru `GET /schedule/academic`, izin `schedule.academic.read` (hanya Staf Akademik). Hanya membaca, tanpa migrasi.
+- Tes: `AcademicScheduleTest` (baru, 5). Sandbox PHP 8.4, PostgreSQL 16: 773 lulus, 11 gagal (`ProfileTest`, ekstensi GD tidak ada, sama dengan sebelumnya). Pint bersih, lint 21 peringatan lama 0 error, build lulus. **Belum diuji di browser.**
+
 ### 23:00 16/12/2026 · v1.31.1 · Presensi mahasiswa langsung terbarui, notifikasi dan peringatan bentrok
 - **Perbaikan:** presensi yang sudah disimpan dosen tidak muncul di halaman mahasiswa sampai pertemuan ditutup atau jam kuliah lewat. Kini catatan langsung tampil (diberi tanda "berlangsung") dan ikut dihitung di rekap, beranda, kartu ujian, dan laporan. Mahasiswa yang belum dicatat tidak dihitung alpa sebelum pertemuan selesai. Halaman memuat ulang saat tab dibuka kembali.
 - **Notifikasi:** mahasiswa kelas diberi tahu saat pertemuan diganti jadwalnya atau dibatalkan, dan saat jadwal mingguan berubah. Dosen pengampu diberi tahu bila staf yang mengganti.

@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\AcademicPeriod;
+use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\ClassSchedule;
 use App\Models\Krs;
 use App\Models\MeetingComment;
 use App\Models\Room;
+use App\Support\AcademicTimetable;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\LearningSchedule;
@@ -16,6 +18,7 @@ use App\Support\MeetingChange;
 use App\Support\MeetingPlanner;
 use App\Support\ProgramScope;
 use App\Support\ScheduleRules;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -171,6 +174,56 @@ class ScheduleController extends Controller
         usort($entries, fn ($a, $b) => [$a['day'], $a['startTime']] <=> [$b['day'], $b['startTime']]);
 
         return ApiResponse::success(['period' => ['id' => $period->id, 'label' => "{$period->academic_year} {$period->semester}"], 'entries' => $entries]);
+    }
+
+    /**
+     * Jadwal seluruh akademik (Staf Akademik): satu minggu, atau seluruh bentrok satu periode (onlyClashes=1).
+     * Bentrok selalu dihitung dari semua kelas, filter hanya menyaring yang ditampilkan.
+     */
+    public function academic(Request $request): JsonResponse
+    {
+        $q = $request->validate([
+            'week' => ['sometimes', 'date_format:Y-m-d'],
+            'day' => ['sometimes', 'integer', 'between:1,7'],
+            'programId' => ['sometimes', 'string', 'ulid'],
+            'roomId' => ['sometimes', 'string', 'ulid'],
+            'lecturerId' => ['sometimes', 'string', 'ulid'],
+            'onlyClashes' => ['sometimes', 'boolean'],
+        ]);
+        $period = AcademicPeriod::where('status', 'aktif')->first();
+        if ($period === null) {
+            return ApiResponse::success(['period' => null, 'week' => null, 'items' => [], 'clashCount' => 0, 'options' => ['programs' => [], 'rooms' => [], 'lecturers' => []]]);
+        }
+
+        $all = collect(AcademicTimetable::build($period));
+        $today = ClassMeeting::now()->toDateString();
+        $anchor = $q['week'] ?? max($today, $period->class_start_at?->toDateString() ?? $today);
+        $from = CarbonImmutable::parse($anchor)->startOfWeek(CarbonImmutable::MONDAY);
+        $to = $from->addDays(6);
+        $only = (bool) ($q['onlyClashes'] ?? false);
+
+        $items = $all
+            ->when($only, fn ($c) => $c->filter(fn ($i) => $i['clashes'] !== []), fn ($c) => $c->whereBetween('date', [$from->toDateString(), $to->toDateString()]))
+            ->when(isset($q['day']), fn ($c) => $c->filter(fn ($i) => CarbonImmutable::parse($i['date'])->dayOfWeekIso === (int) $q['day']))
+            ->when(isset($q['programId']), fn ($c) => $c->where('programId', $q['programId']))
+            ->when(isset($q['roomId']), fn ($c) => $c->where('roomId', $q['roomId']))
+            ->when(isset($q['lecturerId']), fn ($c) => $c->where('lecturerId', $q['lecturerId']))
+            ->values();
+        $options = fn (string $id, string $label) => $all->whereNotNull($id)->unique($id)->sortBy($label)
+            ->map(fn ($i) => ['id' => $i[$id], 'label' => $i[$label]])->values();
+
+        return ApiResponse::success([
+            'period' => ['id' => $period->id, 'label' => "{$period->academic_year} {$period->semester}"],
+            'week' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
+            'items' => $items,
+            // Jumlah pertemuan yang bentrok sepanjang periode, tanpa filter.
+            'clashCount' => $all->filter(fn ($i) => $i['clashes'] !== [])->count(),
+            'options' => [
+                'programs' => $options('programId', 'programCode'),
+                'rooms' => $options('roomId', 'roomCode'),
+                'lecturers' => $options('lecturerId', 'lecturerName'),
+            ],
+        ]);
     }
 
     /**

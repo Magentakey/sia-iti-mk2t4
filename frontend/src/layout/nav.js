@@ -84,7 +84,7 @@ export const NAV = {
   staf_akademik: [
     { items: common },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
-    { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, payStatus, report] },
+    { title: 'Akademik', items: [curricula, classSchedule, { label: 'Jadwal akademik', to: '/akademik/jadwal-akademik', icon: CalendarBlank }, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, payStatus, report] },
     { title: 'Layanan mahasiswa', items: [letters, statusSem, biodataM, activitiesM, supportM, finalM, graduationM] },
   ],
   staf_prodi: [
