@@ -88,6 +88,7 @@ class DemoSeeder extends Seeder
         $this->pastKrs($periods, $people);
         $this->billing($ti, $si, $periods['aktif'], $people);
         $this->events();
+        $this->call(DemoGraduationSeeder::class);
     }
 
     // ---- Orang ----

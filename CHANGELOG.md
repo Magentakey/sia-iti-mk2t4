@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 05:10 17/12/2026 · v1.34.1 · Data demo tugas akhir dan yudisium, dokumen demo dirapikan
+- **Data demo baru** (`DemoGraduationSeeder`, dipanggil dari `DemoSeeder`): `mahasiswa09` sampai `mahasiswa13` (TI, angkatan 2023, Dosen PA `dosen03`) dengan riwayat nilai terkunci enam semester dan KRS disetujui per semester. `mahasiswa09` siap yudisium dan belum mengajukan (144 SKS, TA lulus, poin 11, tagihan lunas); `mahasiswa13` sudah mengajukan yudisium dan menunggu Staf Akademik; `mahasiswa10` sidang sudah lewat dan menunggu hasil; `mahasiswa11` proposal diajukan; `mahasiswa12` proposal disetujui dengan pembimbing dan catatan bimbingan. Penguji tidak sama dengan pembimbing. Semua lolos syarat server (100 SKS untuk proposal; 144 SKS, IPK 2,00, poin 10 untuk yudisium), jadi alurnya bisa dijalankan sungguhan di browser tanpa mengisi dari nol.
+- **Mata kuliah pilihan pengisi** `IFP01` sampai `IFP31` (kelas periode lampau tanpa jadwal) dibuat hanya agar SKS riwayat mencukupi; tidak masuk kurikulum, jadi tidak muncul di pilihan KRS. `mahasiswa01` sampai `mahasiswa08` tidak berubah.
+- **Pindah akun demo:** lima akun baru ditambahkan ke `config/demo.php` (daftar menjadi 25).
+- **Dokumen:** `docs/demo-data.md` memuat skenario tugas akhir, yudisium, registrasi ulang, dan QRIS demo; baris yang usang diperbaiki (mahasiswa tidak lagi menarik atau membatalkan KRS sejak v1.33.0, kini Staf Akademik yang membatalkan). `docs/domain.md` dan `docs/README.md` tidak lagi menyebut registrasi ulang hanya draf, karena versi ringan sudah ada sejak v1.34.0.
+- Tanpa migrasi, tanpa perubahan API atau frontend. Database demo yang sudah ada: `php artisan migrate:fresh --seed` (atau `php artisan db:seed --class=DemoSeeder`, aman diulang).
+- Tes: `DemoGraduationSeedTest` (baru, 13: idempoten, SKS dan IPK, riwayat KRS, status TA dan penugasan, alur setuju, jadwal, dan hasil sidang lewat API, yudisium diajukan, diputuskan, dan ditolak, registrasi Terdaftar); `DemoSwitchTest` disesuaikan menjadi 25 akun. Belum diuji tim.
+
 ### 04:23 17/12/2026 · v1.34.0 · Registrasi ulang ringan dan QRIS demo
 - **Registrasi ulang:** tanpa tombol daftar ulang. Status periode aktif dihitung server: `terdaftar` (tagihan lunas atau dispensasi), `cuti`, atau `belum`. Pembayaran yang dibalik langsung mengubah status.
 - **Staf Akademik:** halaman `Akademik → Registrasi ulang` (default yang belum terdaftar, filter status dan prodi, cari), tanpa nominal. API `GET /registration`, izin baru `registration.read`.

@@ -23,24 +23,47 @@ php artisan migrate:fresh --seed
 | `stafkeuangan` | Staf Keuangan | tarif, tagihan, pembayaran, dispensasi |
 | `dekan` | Dekan | tahap 2 cuti dan berhenti studi, TA, yudisium, laporan (password `password`) |
 | `dosen01` sampai `dosen05` | Dosen | `dosen02` Kaprodi TI, `dosen04` Kaprodi SI; PA: dosen01 (m01 sampai m04), dosen03 (m05, m06), dosen05 (m07, m08) |
-| `mahasiswa01` sampai `mahasiswa08` | Mahasiswa | lihat skenario di bawah |
+| `mahasiswa01` sampai `mahasiswa13` | Mahasiswa | lihat skenario di bawah; `mahasiswa09` sampai `mahasiswa13` khusus tugas akhir dan yudisium (PA: dosen03) |
 
 ## Skenario mahasiswa (periode aktif 2026/2027 ganjil)
 | Akun | Prodi, angkatan, semester | KRS | Tagihan | Dipakai untuk menguji |
 |---|---|---|---|---|
 | mahasiswa01 | TI, 2024, sem 5 | draf (IF301, IF302, IF303) | lunas (ada pembayaran yang dibalik) | ajukan KRS, halaman KRS tersimpan dan Perbarui, IF401 ditolak karena mulai semester 7 |
-| mahasiswa02 | TI, 2024, sem 5 | diajukan | lunas | Dosen PA menyetujui, tarik pengajuan; punya nilai E di IF104 (mengulang) |
+| mahasiswa02 | TI, 2024, sem 5 | diajukan | lunas | Dosen PA menyetujui (mahasiswa tidak bisa menarik pengajuan sejak v1.33.0); punya nilai E di IF104 (mengulang) |
 | mahasiswa03 | TI, 2025, sem 3 | disetujui Dosen PA | lunas | validasi Staf Prodi |
-| mahasiswa04 | TI, 2023, sem 7 | disetujui (IF401) | lunas | jadwal pembelajaran 16 pertemuan, batalkan KRS |
+| mahasiswa04 | TI, 2023, sem 7 | disetujui (IF401) | lunas | jadwal pembelajaran 16 pertemuan; Staf Akademik membatalkan KRS (alasan wajib; mahasiswa tidak punya tombol batal sejak v1.33.0) |
 | mahasiswa05 | TI, 2026, sem 1 | kosong | sebagian (Rp2.000.000) | KRS diblokir `billing_unpaid`, banyak mata kuliah semester atas terkunci |
 | mahasiswa06 | TI, 2025, sem 3 | ditolak (catatan PA) | belum bayar, ada dispensasi | perbaiki dan ajukan ulang, dispensasi |
 | mahasiswa07 | SI, 2025, sem 3 | kosong | draf (belum terbit) | KRS tidak diblokir karena tagihan belum terbit |
-| mahasiswa08 | SI, 2024 | kosong | terbit, belum bayar | blokir KRS prodi lain, cakupan Staf Prodi SI |
+| mahasiswa08 | SI, 2024 | kosong | terbit, belum bayar | blokir KRS prodi lain, cakupan Staf Prodi SI; tombol "Bayar dengan QRIS (demo)" di Tagihan saya |
+| mahasiswa09 | TI, 2023, sem 7 | riwayat 6 semester | lunas | **siap yudisium** (144 SKS, TA lulus, poin 11): ajukan yudisium sendiri |
+| mahasiswa10 | TI, 2023, sem 7 | riwayat 6 semester | lunas | **sidang sudah lewat, menunggu hasil**: Staf Prodi mencatat hasil sidang |
+| mahasiswa11 | TI, 2023, sem 7 | riwayat 6 semester | lunas | **proposal TA diajukan**: Staf Prodi menyetujui dan menunjuk pembimbing |
+| mahasiswa12 | TI, 2023, sem 7 | riwayat 6 semester | lunas | **proposal disetujui**: Staf Prodi menjadwalkan sidang dan menunjuk penguji; ada catatan bimbingan |
+| mahasiswa13 | TI, 2023, sem 7 | riwayat 6 semester | lunas | **yudisium sudah diajukan**: Staf Akademik memutuskan |
 
 Tarif: TI Rp4.500.000 (komponen tetap) ditambah Rp750.000; SI Rp4.000.000 ditambah Rp500.000.
+
+## Registrasi ulang dan QRIS demo (v1.34.0)
+Status registrasi periode aktif dihitung dari tagihan, tidak disimpan. Terdaftar: `mahasiswa01` sampai `mahasiswa04`, `mahasiswa06` (dispensasi), dan `mahasiswa09` sampai `mahasiswa13`. Belum terdaftar: `mahasiswa05` (sebagian), `mahasiswa07` (tagihan draf), `mahasiswa08` (belum bayar). Login `stafakademik`, buka `Akademik → Registrasi ulang`; catat pelunasan `mahasiswa08` lewat `stafkeuangan` dan namanya pindah ke Terdaftar. QRIS demo: login `mahasiswa08`, buka Tagihan saya, tekan "Bayar dengan QRIS (demo)". QR bisa dipindai tetapi isinya teks bertanda DEMO, bukan format QRIS, jadi tidak bisa dibayar dan status tagihan tidak berubah.
+
+## Tugas akhir dan yudisium
+Lima mahasiswa angkatan 2023 (`mahasiswa09` sampai `mahasiswa13`, TI, Dosen PA `dosen03`) punya riwayat nilai terkunci enam semester, termasuk mata kuliah pilihan pengisi (`IFP01` dan seterusnya) dan KRS disetujui per semester, supaya lolos syarat yang dicek server: 100 SKS untuk proposal TA, dan untuk yudisium 144 SKS, IPK 2,00, poin aktivitas 10, TA lulus, tidak ada tagihan belum lunas. `mahasiswa09` dan `mahasiswa13` tepat 144 SKS.
+
+Tim TA demo: Pembimbing 1 `dosen01`, Pembimbing 2 `dosen03`, Penguji 1 `dosen02`, Penguji 2 `dosen05`. Penguji tidak boleh pembimbing mahasiswa yang sama, jadi memilih `dosen01` atau `dosen03` sebagai penguji akan ditolak.
+
+| Akun | Status TA | Yang bisa diuji |
+|---|---|---|
+| mahasiswa11 | diajukan | `stafprodi` membuka daftar Tugas akhir, menyetujui, memilih pembimbing (`dekan` hanya membaca) |
+| mahasiswa12 | disetujui, pembimbing sudah ada | `stafprodi` menjadwalkan sidang (tanggal masa depan) dan penguji; `dosen01` menulis catatan bimbingan |
+| mahasiswa10 | sidang terjadwal, tanggal kemarin | `stafprodi` mencatat nilai sidang; nilai di bawah 40 (huruf E) tidak lulus, lalu jadwalkan ulang |
+| mahasiswa09 | lulus (nilai A) | login `mahasiswa09`, buka Yudisium: semua syarat terpenuhi, tekan ajukan |
+| mahasiswa13 | lulus (nilai AB), yudisium diajukan | `stafakademik` membuka Yudisium, setuju atau tolak (alasan wajib). Setuju menonaktifkan akun |
+
+Poin aktivitas `mahasiswa09` dan `mahasiswa13`: lomba tingkat nasional (9) ditambah organisasi tingkat kampus (2) sama dengan 11, syarat 10. Aktivitas ini sudah disetujui. Persetujuan yudisium menonaktifkan akun, jadi untuk mengulang jalankan `php artisan migrate:fresh --seed`.
 
 ## Kalender akademik
 Libur nasional dan cuti bersama 2026 dan 2027 resmi (SKB 3 Menteri, `source=resmi`, diisi `HolidaySync`), ditambah kegiatan contoh (seminar, ujian) dan satu cuti akademik contoh (22 sampai 26 Mar 2027, bertanda "(contoh)"). Periode aktif: KRS dibuka 1 Des 2026 sampai 3 Jan 2027 23:59, perubahan KRS 4 sampai 17 Jan 2027, perkuliahan 4 Jan sampai 30 Apr 2027.
 
 ## Periode lampau
-Enam periode selesai (2023/2024 sampai 2025/2026, ganjil dan genap) dengan kelas dan nilai terkunci (UTS 30, UAS 40, Tugas 30), dipakai untuk prasyarat lulus atau belum dan untuk uji KHS serta transkrip. `mahasiswa04` punya riwayat enam semester (IPK kumulatif naik dari 2,55 ke 3,12 dengan 49 SKS); `mahasiswa02` mengulang IF104 (nilai E lalu lulus), jadi transkripnya menampilkan 2 percobaan; `mahasiswa08` (SI) punya dua semester.
+Enam periode selesai (2023/2024 sampai 2025/2026, ganjil dan genap) dengan kelas dan nilai terkunci (UTS 30, UAS 40, Tugas 30), dipakai untuk prasyarat lulus atau belum dan untuk uji KHS serta transkrip. `mahasiswa04` punya riwayat enam semester (IPK kumulatif naik dari 2,55 ke 3,12 dengan 49 SKS); `mahasiswa02` mengulang IF104 (nilai E lalu lulus), jadi transkripnya menampilkan 2 percobaan; `mahasiswa08` (SI) punya dua semester. `mahasiswa09` sampai `mahasiswa13` punya enam semester dengan 102 SKS (`mahasiswa10` sampai `mahasiswa12`) atau 144 SKS (`mahasiswa09`, `mahasiswa13`).

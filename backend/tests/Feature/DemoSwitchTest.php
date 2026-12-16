@@ -76,7 +76,7 @@ class DemoSwitchTest extends TestCase
         $this->masuk('mahasiswa01');
         $res = $this->getJson('/api/v1/demo/accounts')->assertOk();
         $rows = $res->json('data');
-        $this->assertCount(20, $rows);
+        $this->assertCount(25, $rows);
         $this->assertSame(['username', 'name', 'role', 'current'], array_keys($rows[0]));
         $this->assertSame(['mahasiswa01'], array_column(array_filter($rows, fn ($r) => $r['current']), 'username'));
         $this->assertSame('admin', $rows[0]['username']);

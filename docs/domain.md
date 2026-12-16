@@ -48,7 +48,7 @@ Ringkasan untuk kerja harian, diambil dari rancangan dan lembar STRIDE. Nomor BR
 - Profil semua role: foto (jpg, png, webp, maks 2 MB, disimpan privat sebagai JPEG 512x512), telepon, ganti password. Nama, NIM atau NIP, email, dan prodi tetap diubah Admin.
 - Kelas pembelajaran hanya jadwal pertemuan: tidak ada tugas atau materi per kelas. Setiap pertemuan punya detail (tanggal, jam, ruang, dosen, peserta) dan kolom komentar untuk Dosen pengampu dan Mahasiswa peserta (pengumuman halangan dan tanggapan). Komentar tidak bisa diubah atau dihapus lewat API.
 - Verifikasi login lewat email wajib semua role: setelah password benar, server mengirim kode 6 digit ke email akun dan hanya memberi tantangan acak; sesi baru dibuat setelah kode benar. Kode berlaku 10 menit, sekali pakai (disimpan sebagai hash), 5 salah menghanguskan tantangan, 10 kegagalan per akun dalam 5 menit dikunci, kirim ulang jeda 60 detik maksimal 3 kali. Akun tanpa email tidak bisa login sampai Admin mengisi emailnya. `LOGIN_EMAIL_VERIFICATION=false` hanya untuk pengembangan atau tes.
-- Cuti akademik adalah jenis kegiatan kalender: kegiatan belajar mengajar diliburkan, tetapi jadwal pembelajaran tidak berubah otomatis (Dosen atau staf menyesuaikan sendiri). Registrasi ulang masih draf rancangan (`registrasi-ulang-draf.md`).
+- Cuti akademik adalah jenis kegiatan kalender: kegiatan belajar mengajar diliburkan, tetapi jadwal pembelajaran tidak berubah otomatis (Dosen atau staf menyesuaikan sendiri). Registrasi ulang sejak v1.34.0 berupa versi ringan: status periode aktif dihitung dari tagihan lunas, dispensasi, atau cuti, tanpa tombol dan tanpa tabel (rancangan penuh tetap draf di `registrasi-ulang-draf.md`).
 - Kalender akademik resmi: hari libur nasional dan cuti bersama dari SKB 3 Menteri (2026 dan 2027) terisi otomatis per tahun (`calendar:sync-holidays`, harian 01:00, sekali per tahun), bertanda `source=resmi`, dan tetap bisa diubah atau dihapus Staf Akademik seperti kegiatan lain. Tahun baru ditambahkan dengan mengisi `database/data/holidays.php` dari SKB resmi tahun itu.
 - KHS dan transkrip lengkap: KHS per semester memuat IPS, SKS, dan IPK kumulatif sampai semester itu; transkrip lengkap satu baris per mata kuliah dengan nilai terbaik, jumlah percobaan, dan total SKS, ditambah IPK.
 
@@ -62,7 +62,7 @@ Ringkasan untuk kerja harian, diambil dari rancangan dan lembar STRIDE. Nomor BR
 - Biodata: NIK terenkripsi, tersamar saat dikirim, audit hanya nama field. Perubahan membatalkan status valid. Aktivitas dan SKPI: poin dihitung server (dasar kategori x pengali tingkat, `config/activities.php`). Kegiatan pendukung (KKN, KP, PKL, PKM): satu berjalan per jenis. Tugas akhir: proposal, pembimbing, sidang, nilai; yudisium: SKS, IPK, TA lulus, poin aktivitas, tagihan lunas (`config/graduation.php`); persetujuan menonaktifkan akun.
 
 ## Di luar kontrak v1 saat ini
-Login dengan akun Google (`google_email`) dan TOTP authenticator tidak dipakai. Registrasi ulang hanya draf. Notifikasi belum punya pengaturan preferensi per jenis.
+Login dengan akun Google (`google_email`) dan TOTP authenticator tidak dipakai. Registrasi ulang penuh (tombol daftar ulang, jendela) hanya draf; yang ada versi ringan. Notifikasi belum punya pengaturan preferensi per jenis.
 
 ## Pertemuan terjadwal (v1.31.0)
 
