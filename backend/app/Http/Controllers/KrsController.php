@@ -402,6 +402,28 @@ class KrsController extends Controller
         return ApiResponse::success($this->historyOf($krs));
     }
 
+    /** KRS saya di semua periode (terbaru dulu) beserta mata kuliahnya. */
+    public function semestersMine(Request $request): JsonResponse
+    {
+        $rows = Krs::with(['period', 'classes.course', 'classes.lecturer:id,name'])
+            ->where('student_id', $request->user()->id)->get()
+            ->sortByDesc(fn (Krs $k) => [$k->period?->academic_year, $k->period?->semester === 'genap' ? 2 : 1])
+            ->values()
+            ->map(function (Krs $k) {
+                $classes = $k->classes->sortBy(fn ($c) => $c->course?->code)->values()->map(fn ($c) => [
+                    'classId' => $c->id, 'courseCode' => $c->course?->code, 'courseName' => $c->course?->name, 'className' => $c->name,
+                    'credits' => (int) $c->course?->credits, 'lecturerName' => $c->lecturer?->name,
+                ]);
+
+                return [
+                    'krsId' => $k->id, 'periodLabel' => $k->period ? "{$k->period->academic_year} {$k->period->semester}" : null,
+                    'status' => $k->status, 'totalCredits' => $classes->sum('credits'), 'classes' => $classes->all(),
+                ];
+            })->all();
+
+        return ApiResponse::success($rows);
+    }
+
     /** Riwayat perubahan satu KRS untuk peninjau yang berhak (cakupan sama dengan detail KRS). */
     public function history(Request $request, string $id): JsonResponse
     {

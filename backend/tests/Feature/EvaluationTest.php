@@ -242,4 +242,13 @@ class EvaluationTest extends TestCase
         $this->getJson('/api/v1/evaluations/mine')->assertOk()->assertJsonPath('data.krsStatus', null)->assertJsonCount(0, 'data.items');
         $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpaPartial', false)->assertJsonCount(1, 'data.transcript');
     }
+
+    public function test_pertanyaan_dikirim_sebagai_daftar_bukan_objek(): void
+    {
+        $this->masuk($this->mhs);
+        $questions = $this->getJson('/api/v1/evaluations/mine')->assertOk()->json('data.questions');
+        $this->assertTrue(array_is_list($questions), 'frontend memakai questions.map()');
+        $this->assertSame(array_keys(config('edom.questions')), array_column($questions, 'key'));
+        $this->assertSame(array_values(config('edom.questions')), array_column($questions, 'text'));
+    }
 }

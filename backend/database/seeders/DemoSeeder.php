@@ -25,6 +25,7 @@ use App\Models\User;
 use App\Support\GradeScale;
 use App\Support\HolidaySync;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -84,6 +85,7 @@ class DemoSeeder extends Seeder
         $this->classes($ti, $si, $courses, $rooms, $periods, $people);
         $this->pastGrades($courses, $periods, $people);
         $this->krs($periods['aktif'], $people);
+        $this->pastKrs($periods, $people);
         $this->billing($ti, $si, $periods['aktif'], $people);
         $this->events();
     }
@@ -350,6 +352,35 @@ class DemoSeeder extends Seeder
 
         // Kursi terpakai harus sama dengan jumlah KRS yang menahan kursi.
         DB::statement("UPDATE class_offerings c SET filled = (SELECT COUNT(*) FROM krs_items i JOIN krs k ON k.id = i.krs_id WHERE i.class_id = c.id AND k.status IN ('diajukan','disetujui_pa','disetujui')) WHERE c.period_id = ?", [$period->id]);
+    }
+
+    // ---- KRS periode lalu ----
+
+    /** Setiap semester yang sudah bernilai punya KRS disetujui, supaya Riwayat KRS cocok dengan KHS. */
+    private function pastKrs(array $periods, array $people): void
+    {
+        $byId = collect($periods)->except('aktif')->keyBy('id');
+        $rows = DB::table('class_grades as g')->join('class_offerings as c', 'c.id', '=', 'g.class_id')
+            ->whereIn('c.period_id', $byId->keys())->whereIn('g.student_id', collect($people)->pluck('id'))
+            ->get(['g.student_id', 'g.class_id', 'c.period_id']);
+
+        foreach ($rows->groupBy(fn ($r) => $r->student_id.'|'.$r->period_id) as $items) {
+            $studentId = $items->first()->student_id;
+            $at = Carbon::parse($byId[$items->first()->period_id]->class_start_at)->subWeeks(2);
+            $advisorId = AdvisorAssignment::where('student_id', $studentId)->whereNull('ended_at')->value('lecturer_id');
+            $headId = User::where('role', Role::StafProdi->value)->where('study_program_id', User::whereKey($studentId)->value('study_program_id'))->value('id');
+            $krs = Krs::firstOrCreate(['student_id' => $studentId, 'period_id' => $items->first()->period_id], [
+                'status' => Krs::DISETUJUI, 'submitted_at' => $at, 'pa_decided_by' => $advisorId, 'pa_decided_at' => $at,
+                'head_decided_by' => $headId, 'head_decided_at' => $at,
+            ]);
+            if ($krs->wasRecentlyCreated) {
+                $krs->classes()->sync($items->pluck('class_id')->all());
+            }
+        }
+
+        DB::table('class_offerings')->whereIn('period_id', $byId->keys())->update(['filled' => DB::raw(
+            '(SELECT COUNT(*) FROM krs_items i WHERE i.class_id = class_offerings.id)'
+        )]);
     }
 
     // ---- Tagihan ----

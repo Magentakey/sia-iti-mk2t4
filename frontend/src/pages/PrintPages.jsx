@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, DataTable, PageHeader, Select } from '../components/ui';
 import { fmtDay, PrintButton } from './recordsShared';
 
 /** Kartu ujian UTS/UAS (cetak lewat browser). Kelas dengan presensi di bawah batas tidak dicetak. Kontrak: GET /exam-card/mine?kind=. */
@@ -41,17 +41,38 @@ export function ExamCardPage() {
   );
 }
 
-/** Riwayat perubahan KRS. Kontrak: GET /krs/mine/history. */
+const KRS_STATUS = {
+  draf: ['Draf', 'neutral'], diajukan: ['Menunggu Dosen PA', 'warning'], disetujui_pa: ['Menunggu Staf Prodi', 'warning'],
+  disetujui: ['Disetujui', 'success'], ditolak: ['Ditolak', 'danger'],
+};
+
+/** Riwayat KRS per semester dan catatan perubahan periode aktif. Kontrak: GET /krs/mine/semesters, /krs/mine/history. */
 export function KrsHistoryPage() {
   const { user } = useAuth();
+  const [semesters, setSemesters] = useState(null);
   const [rows, setRows] = useState([]);
   const [error, setError] = useState('');
-  useEffect(() => { if (user.role === 'mahasiswa') api('/krs/mine/history').then((r) => setRows(r.data)).catch((e) => setError(e.message)); }, [user.role]);
+  useEffect(() => {
+    if (user.role !== 'mahasiswa') return;
+    api('/krs/mine/semesters').then((r) => setSemesters(r.data)).catch((e) => setError(e.message));
+    api('/krs/mine/history').then((r) => setRows(r.data)).catch((e) => setError(e.message));
+  }, [user.role]);
   return (
     <>
-      <PageHeader title="Riwayat perubahan KRS" subtitle="Catatan setiap perubahan pada KRS Anda." />
+      <PageHeader title="Riwayat KRS" subtitle="Mata kuliah yang Anda ambil tiap semester." />
       {error && <Alert>{error}</Alert>}
-      {rows.length === 0 && !error && <p className="muted">Belum ada riwayat.</p>}
+      {!semesters && !error && <p className="muted">Memuat...</p>}
+      {semesters?.length === 0 && <p className="muted">Belum ada KRS.</p>}
+      {semesters?.map((s) => (
+        <section key={s.krsId} style={{ marginBottom: 'var(--space-16)' }}>
+          <h2 className="t-h20">{s.periodLabel} <Badge tone={KRS_STATUS[s.status]?.[1]}>{KRS_STATUS[s.status]?.[0] || s.status}</Badge></h2>
+          <p className="t-caption muted">{s.classes.length} mata kuliah, {s.totalCredits} SKS</p>
+          <DataTable columns={[{ key: 'courseCode', header: 'Kode', mono: true }, { key: 'courseName', header: 'Mata kuliah' }, { key: 'className', header: 'Kelas' }, { key: 'credits', header: 'SKS', num: true }, { key: 'lecturerName', header: 'Dosen' }]}
+            rows={s.classes.map((c) => ({ ...c, id: c.classId }))} empty="Belum ada mata kuliah." />
+        </section>
+      ))}
+      <h2 className="t-h20">Catatan perubahan periode aktif</h2>
+      {rows.length === 0 && <p className="muted">Belum ada catatan perubahan.</p>}
       <ol>{rows.map((r, i) => <li key={r.id || i}><strong>{r.label}</strong> · {new Date(r.at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}{r.actorName ? ` · ${r.actorName}` : ''}{r.fromStatus || r.toStatus ? ` · ${r.fromStatus || '-'} → ${r.toStatus || '-'}` : ''}{r.classCount !== null && r.classCount !== undefined ? ` · ${r.classCount} kelas` : ''}{r.reason ? ` · ${r.reason}` : ''}</li>)}</ol>
     </>
   );

@@ -245,4 +245,22 @@ class DemoSeedTest extends TestCase
             $this->assertContains($this->user(sprintf('mahasiswa%02d', $n))->id, $ti);
         }
     }
+
+    public function test_riwayat_krs_demo_cocok_dengan_nilai_dan_bisa_dibuka(): void
+    {
+        $m01 = $this->user('mahasiswa01');
+        $this->app['auth']->forgetGuards();
+        Sanctum::actingAs($m01);
+        $res = $this->getJson('/api/v1/krs/mine/semesters')->assertOk()->assertJsonCount(5, 'data')
+            ->assertJsonPath('data.0.periodLabel', '2026/2027 ganjil')->assertJsonPath('data.0.status', Krs::DRAF)
+            ->assertJsonPath('data.1.periodLabel', '2025/2026 genap')->assertJsonPath('data.1.status', Krs::DISETUJUI)
+            ->assertJsonPath('data.4.periodLabel', '2024/2025 ganjil');
+
+        $diKrs = collect($res->json('data'))->slice(1)->flatMap(fn ($s) => array_column($s['classes'], 'classId'))->sort()->values()->all();
+        $bernilai = DB::table('class_grades')->where('student_id', $m01->id)->pluck('class_id')->sort()->values()->all();
+        $this->assertSame($bernilai, $diKrs);
+        foreach ($res->json('data') as $s) {
+            $this->assertLessThanOrEqual(24, $s['totalCredits']);
+        }
+    }
 }

@@ -256,6 +256,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:krs.own')->group(function () {
             Route::get('/krs/mine', [KrsController::class, 'mine']);
             Route::get('/krs/mine/history', [KrsController::class, 'historyMine']);
+            Route::get('/krs/mine/semesters', [KrsController::class, 'semestersMine']);
             Route::get('/krs/mine/options', [KrsController::class, 'options']);
             Route::put('/krs/mine/classes', [KrsController::class, 'saveClasses']);
             Route::post('/krs/mine/submit', [KrsController::class, 'submit']);

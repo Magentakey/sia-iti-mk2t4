@@ -40,7 +40,9 @@ class EvaluationController extends Controller
             ])->all();
 
         return ApiResponse::success([
-            'questions' => config('edom.questions'), 'scale' => [1, 5], 'items' => $rows,
+            // Dikirim sebagai daftar {key, text}: frontend memakai questions.map().
+            'questions' => collect(config('edom.questions'))->map(fn (string $text, string $key) => ['key' => $key, 'text' => $text])->values()->all(),
+            'scale' => [1, 5], 'items' => $rows,
             'krsStatus' => EvaluationRules::krsStatus($me->id),
         ]);
     }

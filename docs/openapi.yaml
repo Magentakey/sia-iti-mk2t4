@@ -2723,6 +2723,16 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /krs/mine/semesters:
+    get:
+      tags: ['KRS']
+      operationId: getMyKrsSemesters
+      summary: "KRS saya di semua periode beserta mata kuliahnya, terbaru dulu"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /krs/mine/history:
     get:
       tags: ['KRS']

@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 19:00 16/12/2026 · v1.30.3 · Riwayat KRS per semester dan formulir EDOM
+- **Perbaikan EDOM:** menekan "Isi" membuat halaman putih kosong (`data.questions.map is not a function`) karena pertanyaan dikirim sebagai objek. `GET /evaluations/mine` kini mengirim `questions` sebagai daftar `{key, text}`. Bug ada sejak v1.27.0.
+- **Riwayat KRS:** halaman kini menampilkan KRS semua semester beserta mata kuliah, SKS, dosen, dan status, lewat `GET /krs/mine/semesters`. Sebelumnya hanya catatan perubahan periode aktif (tetap ada di bagian bawah).
+- **Data demo:** `DemoSeeder` membuat KRS disetujui untuk setiap semester lampau yang sudah bernilai. Database demo yang sudah ada: `php artisan db:seed --class=DemoSeeder`. Tanpa migrasi.
+- Tes: `KrsHistoryTest` (baru, 2), tambahan di `EvaluationTest` (1) dan `DemoSeedTest` (1).
+
 ### 17:00 16/12/2026 · v1.30.2 · EDOM hanya untuk KRS periode aktif yang disetujui
 - **Perbaikan:** halaman Evaluasi dosen hanya memuat kelas di KRS periode aktif. Sebelumnya kelas dari semua periode dan semua kelas yang sudah bernilai ikut muncul.
 - **Syarat KRS:** kuesioner baru bisa dibuka dan diisi setelah KRS berstatus `disetujui` (tahap Dosen PA dan Staf Prodi selesai). Selain itu halaman menampilkan peringatan, dan pengiriman dijawab 409 `krs_not_approved`. Kelas di luar KRS periode aktif dijawab 404.
