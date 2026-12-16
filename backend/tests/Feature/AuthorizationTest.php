@@ -19,7 +19,7 @@ class AuthorizationTest extends TestCase
     use RefreshDatabase;
 
     /** Route terautentikasi yang sengaja tanpa izin khusus (cukup login). */
-    private const LOGIN_ONLY = ['GET api/v1/me', 'PATCH api/v1/me', 'POST api/v1/auth/logout-all', 'GET api/v1/me/photo', 'POST api/v1/me/photo', 'DELETE api/v1/me/photo'];
+    private const LOGIN_ONLY = ['GET api/v1/me', 'PATCH api/v1/me', 'POST api/v1/auth/logout-all', 'GET api/v1/me/photo', 'POST api/v1/me/photo', 'DELETE api/v1/me/photo', 'GET api/v1/demo/accounts', 'POST api/v1/demo/switch'];   // dua terakhir: fitur sementara demo, hapus bersama DemoSwitchController
 
     private function userDenganRole(Role $role): User
     {

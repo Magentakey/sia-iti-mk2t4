@@ -15,6 +15,7 @@ use App\Http\Controllers\ClassOfferingController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CurriculumController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DemoSwitchController;
 use App\Http\Controllers\EvaluationController;
 use App\Http\Controllers\ExamCardController;
 use App\Http\Controllers\FinalProjectController;
@@ -64,6 +65,9 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1');
 
     Route::middleware('auth:sanctum')->group(function () {
+        // FITUR SEMENTARA DEMO (docs/demo-switch.md): hapus tiga baris ini beserta DemoSwitchController.
+        Route::get('/demo/accounts', [DemoSwitchController::class, 'accounts']);
+        Route::post('/demo/switch', [DemoSwitchController::class, 'switch'])->middleware('throttle:30,1');
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/auth/logout-all', [SessionController::class, 'logoutAll']);
         // Ganti password butuh password lama: dibatasi 5 per menit per akun (S-01).

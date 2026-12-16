@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { List, SignOut } from '@phosphor-icons/react';
 import { useAuth } from '../auth/AuthContext';
 import Avatar from '../components/Avatar';
+import DemoSwitcher from '../components/DemoSwitcher';
 import NotificationBell from '../components/NotificationBell';
 import { NAV, ROLE_LABEL } from './nav';
 
@@ -25,6 +26,7 @@ export default function AppShell() {
         </button>
         <span className="brand t-h16">SIA ITI</span>
         <div className="topbar-right">
+          <DemoSwitcher />
           <NotificationBell />
           <NavLink to="/profil" className="who" title="Profil saya" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-8)', color: 'inherit', textDecoration: 'none' }}>
             <Avatar size={32} />

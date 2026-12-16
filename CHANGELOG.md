@@ -6,6 +6,21 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 09:30 16/12/2026 · v1.29.1 · Pengaman lingkungan tes dan perbaikan tes pindah akun demo
+- Penyebab 300 tes gagal di lokal: `php artisan config:cache` sempat dijalankan, sehingga config ter-cache dan nilai `phpunit.xml` diabaikan. Tes berjalan di database pengembangan `sia` (bukan `sia_test`) dan membaca `.env` (termasuk `DEMO_ACCOUNT_SWITCH=true`). Bukan bug kode produksi. Pemulihan: `php artisan config:clear`, lalu `php artisan migrate:fresh --seed` bila data demo `sia` ikut berubah.
+- `phpunit.xml`: `DEMO_ACCOUNT_SWITCH=false` dikunci untuk tes, sehingga `.env` lokal yang bernilai `true` tidak lagi memengaruhi tes.
+- `DemoSwitchTest`: tes bawaan-mati tidak lagi bergantung pada `.env`; bawaan `false` diperiksa dari berkas `config/demo.php`, lalu config dipaksa `false` untuk menguji jawaban 404.
+- Tes baru `TestEnvironmentGuardTest` (3 tes, tanpa menyentuh database): config tidak ter-cache, database tes berakhiran `_test`, lingkungan `testing` dengan pindah akun demo mati. Gagal dengan pesan yang menyebut perbaikannya.
+- Catatan operasional: jangan menjalankan `config:cache` di mesin yang juga dipakai menjalankan tes. Di server demo boleh, lalu `config:clear` sebelum tes.
+- Tanpa perubahan kode produksi. Diuji: belum dijalankan (sandbox tanpa PHP), jalankan `php artisan test` di lokal. Belum diuji di browser.
+
+### 14:00 12/12/2026 · v1.29.0 · Pindah akun demo (fitur sementara)
+- Ikon pindah akun di topbar (sebelah lonceng) untuk berpindah antar 20 akun demo tanpa login ulang. Berguna untuk demo di server production.
+- Pengaman: mati bawaan (`DEMO_ACCOUNT_SWITCH=false`, jawabannya 404), daftar putih akun demo di `config/demo.php` untuk pemanggil dan tujuan, sesi akun asal dicabut, audit `demo.switch`, dibatasi 30 per menit.
+- Kode terpisah dan mudah dihapus: `DemoSwitchController`, `config/demo.php`, `DemoSwitcher.jsx`, `DemoSwitchTest`, tiga baris rute, satu baris di `AppShell`. Cara menyalakan, mematikan, dan menghapus ada di `docs/demo-switch.md`.
+- Dua rute baru dikecualikan dari tes matriks izin (`LOGIN_ONLY`) karena sengaja tanpa izin khusus.
+- Diuji: 10 tes baru di `DemoSwitchTest`, termasuk pencabutan sesi dengan token sungguhan. Belum diuji di browser.
+
 ### 13:00 12/12/2026 · v1.28.0 · Modul surat dilengkapi
 - Templat surat untuk dicetak lewat dialog cetak browser (seperti KHS): kop, nomor, identitas, isi per jenis, kolom tanda tangan manual. Isi dibekukan saat surat diterbitkan sehingga cetak ulang sama. `GET /letters/mine/{id}/document` (mahasiswa) dan `GET /letters/{id}/document` (staf), hanya untuk status selesai atau diambil.
 - Perbaikan bug nomor surat: urutan kini dari nomor tertinggi pada tahun itu, bukan jumlah surat menurut `decided_at` (yang berubah saat ditandai diambil dan bisa membuat nomor bentrok).

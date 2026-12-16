@@ -2447,6 +2447,28 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /demo/accounts:
+    get:
+      tags: ['Demo']
+      operationId: listDemoAccounts
+      summary: "FITUR SEMENTARA DEMO (docs/demo-switch.md): akun demo yang bisa dituju. 404 bila `DEMO_ACCOUNT_SWITCH` mati atau pemanggil bukan akun demo"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /demo/switch:
+    post:
+      tags: ['Demo']
+      operationId: switchDemoAccount
+      summary: "FITUR SEMENTARA DEMO: berpindah ke akun demo lain tanpa login ulang (sesi akun asal dicabut, audit `demo.switch`). Melewati password dan kode login, karena itu dikunci env, daftar putih, dan 404 bila mati. Respons sama dengan login"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { username: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /letters/mine:
     get:
       tags: ['Surat']
