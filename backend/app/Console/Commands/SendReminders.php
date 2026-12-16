@@ -60,7 +60,7 @@ class SendReminders extends Command
 
         $total = 0;
         foreach (LearningSchedule::entries($classes, $period) as $m) {
-            if ($m['date'] !== $today) {
+            if ($m['date'] !== $today || $m['cancelled']) {
                 continue;
             }
             [$h, $min] = array_map('intval', explode(':', $m['startTime']));

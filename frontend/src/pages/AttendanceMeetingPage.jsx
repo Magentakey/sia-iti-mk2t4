@@ -64,6 +64,9 @@ export default function AttendanceMeetingPage() {
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       {data.state === 'terkunci' && <Alert tone="info">Jam kuliah sudah lewat, presensi terkunci. Perubahan hanya lewat koreksi Staf Akademik dan tercatat di audit.</Alert>}
+      {data.state === 'terlewat' && <Alert tone="warning">Jam kuliah lewat tanpa presensi, jadi tidak dihitung di rekap. Ganti jadwalnya dari halaman kelas bila perlu.</Alert>}
+      {data.state === 'dibatalkan' && <Alert tone="warning">Pertemuan dibatalkan. Ganti jadwalnya untuk mengaktifkan lagi.</Alert>}
+      {data.movedFrom && <Alert tone="info">Dipindah dari {fmtDay(data.movedFrom.date)} pukul {data.movedFrom.startTime}.</Alert>}
       {data.state === 'ditutup' && <Alert tone="info">Pertemuan ditutup. Buka lagi selama jam kuliah belum lewat bila perlu mengubah presensi.</Alert>}
 
       <div className="table-card">

@@ -12,6 +12,7 @@ use App\Models\Room;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\LearningSchedule;
+use App\Support\MeetingPlanner;
 use App\Support\ProgramScope;
 use App\Support\ScheduleRules;
 use Illuminate\Http\JsonResponse;
@@ -98,6 +99,8 @@ class ScheduleController extends Controller
             foreach ($slots as $s) {
                 ClassSchedule::create(['class_id' => $class->id, 'day' => $s['day'], 'start_minute' => $s['start'], 'end_minute' => $s['end'], 'room_id' => $s['room']->id]);
             }
+            // Pertemuan yang belum tersentuh mengikuti jadwal baru; yang sudah dipindah atau diisi tetap.
+            MeetingPlanner::sync($class);
             $fresh = ClassSchedule::with('room')->where('class_id', $class->id)->orderBy('day')->orderBy('start_minute')->get();
 
             Audit::record(

@@ -50,6 +50,7 @@ return [
     // Presensi: dosen pengampu membuka pertemuan dan mengisi (relasi dicek di controller, kunci menurut jam server);
     // koreksi setelah terkunci hanya Staf Akademik; Mahasiswa melihat kehadirannya sendiri.
     'attendance.manage' => [Role::Dosen->value],
+    'attendance.reschedule' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value],
     'attendance.class.read' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
     'attendance.own' => [Role::Mahasiswa->value],
     'attendance.correct' => [Role::StafAkademik->value],

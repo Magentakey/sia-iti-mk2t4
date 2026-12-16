@@ -63,3 +63,10 @@ Ringkasan untuk kerja harian, diambil dari rancangan dan lembar STRIDE. Nomor BR
 
 ## Di luar kontrak v1 saat ini
 Login dengan akun Google (`google_email`) dan TOTP authenticator tidak dipakai. Registrasi ulang hanya draf. Notifikasi belum punya pengaturan preferensi per jenis.
+
+## Pertemuan terjadwal (v1.31.0)
+
+- Jadwal mingguan hanya patokan awal. Server membuat pertemuan 1 sampai 16 dari slot kelas (libur dilewati), lalu tiap pertemuan berdiri sendiri.
+- Mengganti satu pertemuan tidak menggeser yang lain. Mengubah jadwal mingguan hanya memengaruhi pertemuan yang belum mulai, belum diisi, belum dipindah, dan tidak dibatalkan.
+- Pertemuan terjadwal yang lewat tanpa presensi berstatus `terlewat` dan tidak dihitung di rekap.
+- UTS (awalnya pertemuan 8) dan UAS (awalnya 16) adalah penanda yang bisa dipindah.

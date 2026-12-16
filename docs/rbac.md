@@ -40,6 +40,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `grade.correction.decide` | | | | ya | | |  |  |
 | `grade.unlock` | | | ya | | | |  |  |
 | `attendance.manage` | | ya | | | | |  |  |
+| `attendance.reschedule` | | ya | ya | ya | | |  |  |
 | `attendance.class.read` | | ya | ya | ya | ya | |  |  |
 | `attendance.own` | ya | | | | | |  |  |
 | `attendance.correct` | | | ya | | | |  |  |

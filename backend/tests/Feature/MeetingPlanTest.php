@@ -1,0 +1,290 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Role;
+use App\Models\AcademicEvent;
+use App\Models\AcademicPeriod;
+use App\Models\ClassMeeting;
+use App\Models\ClassOffering;
+use App\Models\ClassSchedule;
+use App\Models\Course;
+use App\Models\Krs;
+use App\Models\Room;
+use App\Models\StudyProgram;
+use App\Models\User;
+use App\Support\AttendanceStats;
+use App\Support\LearningSchedule;
+use App\Support\MeetingPlanner;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\Group;
+use Tests\TestCase;
+
+/** Pertemuan terjadwal 1-16: dibuat dari slot, dipindah satu per satu, bentrok dosen dan ruang, penanda UTS/UAS. */
+#[Group('stride')]
+class MeetingPlanTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private AcademicPeriod $period;
+
+    private User $dosen;
+
+    private User $mhs;
+
+    private ClassOffering $kelas;
+
+    private Room $ruang;
+
+    private int $seq = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+        AcademicEvent::query()->delete();
+        $this->jam('2026-12-10 09:00');   // Kamis, sebelum perkuliahan mulai
+        $this->period = AcademicPeriod::create([
+            'academic_year' => '2026/2027', 'semester' => 'ganjil', 'status' => 'aktif',
+            'krs_open_at' => now()->subDay(), 'krs_close_at' => now()->addDay(),
+            'class_start_at' => '2026-12-14', 'class_end_at' => '2027-05-28',
+        ]);
+        $this->dosen = User::where('username', 'dosen01')->firstOrFail();
+        $this->mhs = User::where('username', 'mahasiswa01')->firstOrFail();
+        $this->ruang = $this->ruang('T-901');
+        $this->kelas = $this->buatKelas($this->dosen, 1, 480, 600, $this->ruang);
+        $krs = Krs::create(['student_id' => $this->mhs->id, 'period_id' => $this->period->id, 'status' => 'disetujui']);
+        DB::table('krs_items')->insert(['krs_id' => $krs->id, 'class_id' => $this->kelas->id]);
+    }
+
+    private function jam(string $waktu): void
+    {
+        $this->travelTo(CarbonImmutable::parse($waktu, 'Asia/Jakarta'));
+    }
+
+    private function masuk(string|User $user): void
+    {
+        $this->app['auth']->forgetGuards();
+        Sanctum::actingAs(is_string($user) ? User::where('username', $user)->firstOrFail() : $user);
+    }
+
+    private function ruang(string $kode): Room
+    {
+        return Room::create(['code' => $kode, 'name' => $kode, 'capacity' => 60]);
+    }
+
+    private function buatKelas(User $dosen, int $hari, int $mulai, int $selesai, Room $room): ClassOffering
+    {
+        $ti = StudyProgram::where('code', 'TI')->firstOrFail();
+        $mk = Course::create(['code' => 'R'.(++$this->seq), 'name' => 'MK R'.$this->seq, 'credits' => 3, 'study_program_id' => $ti->id]);
+        $k = ClassOffering::create(['course_id' => $mk->id, 'period_id' => $this->period->id, 'lecturer_id' => $dosen->id, 'study_program_id' => $ti->id, 'name' => 'A', 'quota' => 40]);
+        ClassSchedule::create(['class_id' => $k->id, 'day' => $hari, 'start_minute' => $mulai, 'end_minute' => $selesai, 'room_id' => $room->id]);
+
+        return $k;
+    }
+
+    private function ke(int $nomor, ?ClassOffering $k = null): ClassMeeting
+    {
+        return ClassMeeting::where('class_id', ($k ?? $this->kelas)->id)->where('number', $nomor)->firstOrFail();
+    }
+
+    private function tanggal(int $nomor): string
+    {
+        return $this->ke($nomor)->meeting_date->format('Y-m-d');
+    }
+
+    private function pindah(ClassMeeting $m, string $tanggal, string $mulai = '08:00', string $selesai = '10:00', array $lain = [])
+    {
+        return $this->patchJson("/api/v1/class-meetings/{$m->id}", ['date' => $tanggal, 'startTime' => $mulai, 'endTime' => $selesai] + $lain);
+    }
+
+    public function test_daftar_pertemuan_membuat_16_pertemuan_mingguan_dengan_uts_dan_uas(): void
+    {
+        $this->masuk($this->dosen);
+        $this->getJson("/api/v1/class-offerings/{$this->kelas->id}/meetings")->assertOk()
+            ->assertJsonCount(16, 'data.meetings')->assertJsonPath('data.planned', true)
+            ->assertJsonPath('data.meetings.0.date', '2026-12-14')->assertJsonPath('data.meetings.1.date', '2026-12-21')
+            ->assertJsonPath('data.meetings.0.roomCode', 'T-901')
+            ->assertJsonPath('data.meetings.7.examType', 'uts')->assertJsonPath('data.meetings.15.examType', 'uas');
+        $this->assertSame(0, MeetingPlanner::sync($this->kelas));
+        $this->assertSame(16, ClassMeeting::count());
+    }
+
+    public function test_libur_dilewati_tanpa_menghabiskan_nomor(): void
+    {
+        AcademicEvent::create(['title' => 'Libur uji', 'kind' => AcademicEvent::NO_CLASS[0], 'start_date' => '2026-12-21', 'end_date' => '2026-12-21']);
+        MeetingPlanner::sync($this->kelas);
+        $this->assertSame('2026-12-28', $this->tanggal(2));
+    }
+
+    public function test_memindah_satu_pertemuan_ke_minggu_depan_tidak_menggeser_yang_lain(): void
+    {
+        MeetingPlanner::sync($this->kelas);
+        $this->masuk($this->dosen);
+        // Pertemuan 2 (Senin 21) pindah ke Selasa 29, melewati pertemuan 3 (Senin 28).
+        $this->pindah($this->ke(2), '2026-12-29')->assertOk()
+            ->assertJsonPath('data.movedFrom.date', '2026-12-21')->assertJsonPath('data.number', 2);
+        MeetingPlanner::sync($this->kelas);
+        $this->assertSame('2026-12-29', $this->tanggal(2));
+        $this->assertSame('2026-12-28', $this->tanggal(3));
+        $this->assertSame('2027-01-04', $this->tanggal(4));
+
+        $entri = collect(LearningSchedule::entries(collect([$this->kelas->load(['schedules.room', 'course', 'lecturer'])]), $this->period))->firstWhere('number', 2);
+        $this->assertSame(['2026-12-29', '2026-12-21'], [$entri['date'], $entri['movedFromDate']]);
+
+        // Dikembalikan ke jadwal asal: penanda pindah hilang.
+        $this->pindah($this->ke(2), '2026-12-21')->assertOk()->assertJsonPath('data.movedFrom', null);
+    }
+
+    public function test_jadwal_mingguan_berubah_hanya_menggeser_pertemuan_yang_belum_tersentuh(): void
+    {
+        MeetingPlanner::sync($this->kelas);
+        $this->masuk($this->dosen);
+        $this->pindah($this->ke(3), '2026-12-30')->assertOk();
+        $this->masuk('stafakademik');
+        $this->putJson("/api/v1/class-offerings/{$this->kelas->id}/schedules", ['slots' => [['day' => 5, 'startTime' => '08:00', 'endTime' => '10:00', 'roomId' => $this->ruang->id]]])->assertOk();
+        $this->assertSame('2026-12-18', $this->tanggal(1));   // Jumat
+        $this->assertSame('2026-12-30', $this->tanggal(3));   // yang dipindah tetap
+        $this->assertSame('uts', $this->ke(8)->exam_type);
+        $this->assertSame(16, ClassMeeting::count());
+    }
+
+    public function test_bentrok_ruang_atau_dosen_ditolak_tetapi_waktu_sama_ruang_beda_boleh(): void
+    {
+        $lain = User::factory()->create(['role' => Role::Dosen, 'username' => 'dosen-lain']);
+        $b = $this->buatKelas($lain, 2, 480, 600, $this->ruang);   // Selasa, ruang sama
+        MeetingPlanner::sync($this->kelas);
+        MeetingPlanner::sync($b);
+        $this->masuk($this->dosen);
+        $this->pindah($this->ke(1), '2026-12-15')->assertStatus(422)->assertJsonPath('error.details.roomId.0', 'Ruang sudah dipakai pada tanggal dan jam itu.');
+        $this->pindah($this->ke(1), '2026-12-15', '08:00', '10:00', ['roomId' => $this->ruang('T-902')->id])->assertOk()->assertJsonPath('data.roomCode', 'T-902');
+
+        $c = $this->buatKelas($this->dosen, 3, 480, 600, $this->ruang('T-903'));
+        MeetingPlanner::sync($c);
+        $this->pindah($this->ke(2), '2026-12-23')->assertStatus(422)->assertJsonValidationErrorFor('startTime', 'error.details');
+    }
+
+    public function test_slot_yang_ditinggalkan_pertemuan_lain_bisa_dipakai(): void
+    {
+        $lain = User::factory()->create(['role' => Role::Dosen, 'username' => 'dosen-lain']);
+        $b = $this->buatKelas($lain, 2, 480, 600, $this->ruang);
+        MeetingPlanner::sync($this->kelas);
+        MeetingPlanner::sync($b);
+        $this->masuk($lain);
+        $this->pindah($this->ke(1, $b), '2026-12-17')->assertOk();
+        $this->masuk($this->dosen);
+        $this->pindah($this->ke(1), '2026-12-15')->assertOk();
+    }
+
+    public function test_tidak_bisa_dipindah_ke_hari_libur(): void
+    {
+        MeetingPlanner::sync($this->kelas);
+        AcademicEvent::create(['title' => 'Libur uji', 'kind' => AcademicEvent::NO_CLASS[0], 'start_date' => '2026-12-16', 'end_date' => '2026-12-16']);
+        $this->masuk($this->dosen);
+        $this->pindah($this->ke(1), '2026-12-16')->assertStatus(422);
+    }
+
+    public function test_staf_boleh_mengganti_jadwal_sesuai_cakupan_dan_tidak_bila_sudah_ada_presensi(): void
+    {
+        MeetingPlanner::sync($this->kelas);
+        $this->masuk('stafakademik');
+        $this->pindah($this->ke(1), '2026-12-15')->assertOk();
+        $this->masuk('stafprodi');
+        $this->pindah($this->ke(1), '2026-12-16')->assertOk();
+        $si = StudyProgram::where('code', 'SI')->firstOrFail();
+        $this->masuk(User::factory()->create(['role' => Role::StafProdi, 'username' => 'staf-si', 'study_program_id' => $si->id]));
+        $this->pindah($this->ke(1), '2026-12-17')->assertStatus(404);
+        $this->masuk('mahasiswa01');
+        $this->pindah($this->ke(1), '2026-12-17')->assertStatus(403);
+
+        $this->jam('2026-12-21 08:30');
+        $this->masuk($this->dosen);
+        $this->putJson("/api/v1/class-meetings/{$this->ke(2)->id}/attendance", ['entries' => [['studentId' => $this->mhs->id, 'status' => 'hadir']]])->assertOk();
+        $this->masuk('stafakademik');
+        $this->pindah($this->ke(2), '2026-12-22')->assertStatus(409)->assertJsonPath('error.type', 'meeting_started');
+    }
+
+    public function test_pertemuan_tanpa_presensi_terlewat_dan_tidak_dihitung_alpa(): void
+    {
+        MeetingPlanner::sync($this->kelas);
+        $this->jam('2026-12-21 11:00');
+        $this->assertSame('terlewat', $this->ke(1)->state());
+        $rekap = AttendanceStats::summarize(ClassMeeting::where('class_id', $this->kelas->id)->get(), [$this->mhs->id])[$this->mhs->id];
+        $this->assertSame([0, 0], [$rekap['total'], $rekap['alpa']]);
+        $this->masuk('stafakademik');
+        $this->postJson("/api/v1/class-meetings/{$this->ke(1)->id}/attendance/correction", ['studentId' => $this->mhs->id, 'status' => 'hadir', 'reason' => 'Surat tugas'])
+            ->assertStatus(409)->assertJsonPath('error.type', 'meeting_not_held');
+    }
+
+    public function test_presensi_diisi_saat_jam_mulai_lalu_terhitung(): void
+    {
+        MeetingPlanner::sync($this->kelas);
+        $this->masuk($this->dosen);
+        $isi = fn () => $this->putJson("/api/v1/class-meetings/{$this->ke(1)->id}/attendance", ['entries' => [['studentId' => $this->mhs->id, 'status' => 'hadir']]]);
+        $isi()->assertStatus(409)->assertJsonPath('error.type', 'meeting_not_started');
+        $this->jam('2026-12-14 08:05');
+        $isi()->assertOk();
+        $this->jam('2026-12-14 11:00');
+        $this->assertSame('terkunci', $this->ke(1)->state());
+        $this->assertTrue($this->ke(1)->isFinished());
+    }
+
+    public function test_tombol_slot_membuka_pertemuan_terjadwal_tanpa_membuat_baru(): void
+    {
+        MeetingPlanner::sync($this->kelas);
+        $this->jam('2026-12-14 08:05');
+        $this->masuk($this->dosen);
+        $slot = ClassSchedule::where('class_id', $this->kelas->id)->value('id');
+        $this->postJson("/api/v1/class-offerings/{$this->kelas->id}/meetings", ['slotId' => $slot])->assertStatus(201)->assertJsonPath('data.number', 1);
+        $this->assertSame(16, ClassMeeting::count());
+    }
+
+    public function test_batal_hanya_menandai_nomor_tetap_dan_bisa_diaktifkan_lagi(): void
+    {
+        MeetingPlanner::sync($this->kelas);
+        $this->masuk($this->dosen);
+        $id = $this->ke(1)->id;
+        $this->deleteJson("/api/v1/class-meetings/{$id}")->assertOk();
+        $this->assertSame('dibatalkan', $this->ke(1)->state());
+        $this->assertSame('2026-12-21', $this->tanggal(2));
+        $this->jam('2026-12-14 08:05');
+        $this->putJson("/api/v1/class-meetings/{$id}/attendance", ['entries' => [['studentId' => $this->mhs->id, 'status' => 'hadir']]])
+            ->assertStatus(409)->assertJsonPath('error.type', 'meeting_cancelled');
+        $this->pindah($this->ke(1), '2026-12-17')->assertOk()->assertJsonPath('data.state', 'dijadwalkan');
+    }
+
+    public function test_penanda_uts_bisa_dipindah_ke_pertemuan_lain(): void
+    {
+        MeetingPlanner::sync($this->kelas);
+        $this->masuk($this->dosen);
+        $this->patchJson("/api/v1/class-meetings/{$this->ke(9)->id}/exam", ['examType' => 'uts'])->assertOk()->assertJsonPath('data.examType', 'uts');
+        $this->assertNull($this->ke(8)->exam_type);
+        $this->patchJson("/api/v1/class-meetings/{$this->ke(9)->id}/exam", ['examType' => null])->assertOk();
+        $this->assertSame(0, ClassMeeting::where('exam_type', 'uts')->count());
+        MeetingPlanner::sync($this->kelas);
+        $this->assertNull($this->ke(8)->exam_type);
+        $this->patchJson("/api/v1/class-meetings/{$this->ke(9)->id}/exam", ['examType' => 'kuis'])->assertStatus(422);
+        $this->masuk('mahasiswa01');
+        $this->patchJson("/api/v1/class-meetings/{$this->ke(9)->id}/exam", ['examType' => 'uts'])->assertStatus(403);
+    }
+
+    public function test_perintah_generate_dry_run_tidak_menulis(): void
+    {
+        $this->artisan('meetings:generate', ['--dry-run' => true])->expectsOutputToContain('16 pertemuan pada 1 kelas')->assertSuccessful();
+        $this->assertSame(0, ClassMeeting::count());
+        $this->artisan('meetings:generate')->assertSuccessful();
+        $this->artisan('meetings:generate')->expectsOutputToContain('0 pertemuan')->assertSuccessful();
+        $this->assertSame(16, ClassMeeting::count());
+    }
+
+    public function test_dibuat_di_tengah_semester_pertemuan_lampau_tidak_dihitung(): void
+    {
+        $this->jam('2027-01-05 09:00');
+        MeetingPlanner::sync($this->kelas);
+        $this->assertSame(16, ClassMeeting::count());
+        $this->assertSame(0, ClassMeeting::all()->filter->isFinished()->count());
+    }
+}

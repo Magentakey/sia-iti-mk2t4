@@ -10,6 +10,8 @@ export const MEETING_STATE = {
   terbuka: ['Terbuka', 'success'],
   ditutup: ['Ditutup', 'warning'],
   terkunci: ['Terkunci', 'neutral'],
+  terlewat: ['Terlewat', 'warning'],
+  dibatalkan: ['Dibatalkan', 'danger'],
 };
 
 export const fmtDay = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }) : '-');

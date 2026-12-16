@@ -3,15 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Models\AcademicEvent;
 use App\Models\AcademicPeriod;
 use App\Models\Attendance;
 use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\ClassSchedule;
+use App\Models\Room;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\AttendanceStats;
 use App\Support\Audit;
+use App\Support\MeetingPlanner;
 use App\Support\ProgramScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -35,6 +38,7 @@ class AttendanceController extends Controller
     {
         $class = ClassOffering::with('course')->findOrFail($id);
         $this->assertCanSee($request->user(), $class);
+        MeetingPlanner::sync($class);
 
         return ApiResponse::success($this->classPayload($class, $request->user()));
     }
@@ -90,6 +94,21 @@ class AttendanceController extends Controller
                 $label = $slot->label();
             }
 
+            // Pertemuan terjadwal hari ini pada jam slot: dibuka, bukan dibuat baru.
+            $planned = $custom ? null : ClassMeeting::where('class_id', $class->id)->where('is_planned', true)->whereDate('meeting_date', $date)->where('start_minute', $start)->first();
+            if ($planned && $planned->opened_at === null && $planned->closed_at === null) {
+                if ($planned->cancelled_at !== null) {
+                    return $this->cancelled();
+                }
+                $planned->forceFill(['opened_at' => $now])->save();
+                Audit::record(
+                    'attendance.meeting.open', actor: $request->user(), request: $request, objectType: 'class_meeting', objectId: $planned->id,
+                    new: ['classId' => $class->id, 'number' => $planned->number, 'date' => $date, 'slot' => $label, 'extra' => false, 'time' => ClassSchedule::clock($planned->start_minute).'-'.ClassSchedule::clock($planned->end_minute)],
+                );
+
+                return ApiResponse::success($this->meetingPayload($planned->load('classOffering.course'), $request->user()), 'Pertemuan dibuka.', 201);
+            }
+
             $key = $custom ? 'startTime' : 'slotId';
             if (ClassMeeting::where('class_id', $class->id)->whereDate('meeting_date', $date)->where('start_minute', $start)->exists()) {
                 return ApiResponse::error('Pertemuan pada tanggal dan jam ini sudah ada.', 409, 'meeting_exists');
@@ -98,12 +117,15 @@ class AttendanceController extends Controller
             if ($number > ClassMeeting::MAX_PER_CLASS) {
                 throw ValidationException::withMessages([$key => 'Pertemuan sudah mencapai maksimal '.ClassMeeting::MAX_PER_CLASS.'.']);
             }
-            $this->assertOrder($class->id, $number, $date, $start, $end, $key);
-            $this->assertLecturerFree($class, $date, $start, $end, null, $key);
+            if (! $this->hasPlan($class->id)) {
+                $this->assertOrder($class->id, $number, $date, $start, $end, $key);
+            }
+            $room = $custom ? null : $slot->room_id;
+            $this->assertFree($class, $date, $start, $end, $room, null, $key);
 
             $meeting = ClassMeeting::create([
                 'class_id' => $class->id, 'number' => $number, 'meeting_date' => $date,
-                'start_minute' => $start, 'end_minute' => $end, 'is_extra' => $custom,
+                'start_minute' => $start, 'end_minute' => $end, 'is_extra' => $custom, 'room_id' => $room, 'opened_at' => $now,
                 'topic' => isset($input['topic']) ? trim($input['topic']) ?: null : null,
                 'created_by' => $request->user()->id,
             ]);
@@ -116,26 +138,37 @@ class AttendanceController extends Controller
         });
     }
 
-    /** Pindahkan tanggal dan jam pertemuan (kelas pengganti). Boleh juga untuk pertemuan terlewat yang belum punya presensi. Urutan dijaga. */
+    /**
+     * Pindahkan tanggal, jam, dan ruang satu pertemuan. Pertemuan lain tidak ikut bergeser. Dosen pengampu juga boleh
+     * memindah pertemuan terlewat atau yang sudah mulai (presensinya dihapus); Staf Akademik dan Staf Prodi (prodinya)
+     * hanya yang belum punya presensi dan belum ditutup. Memindah pertemuan yang dibatalkan mengaktifkannya lagi.
+     */
     public function reschedule(Request $request, string $id): JsonResponse
     {
         $input = $request->validate([
             'date' => ['required', 'date_format:Y-m-d'],
             'startTime' => ['required', 'date_format:H:i'],
             'endTime' => ['required', 'date_format:H:i'],
+            'roomId' => ['nullable', 'string', 'ulid'],
             'topic' => ['nullable', 'string', 'max:200'],
             'reason' => ['nullable', 'string', 'min:5', 'max:500'],
         ]);
 
         return DB::transaction(function () use ($request, $id, $input) {
             $meeting = ClassMeeting::whereKey($id)->lockForUpdate()->firstOrFail();
-            $class = ClassOffering::with('course')->findOrFail($meeting->class_id);
-            $this->assertOwner($request->user(), $class);
+            $class = ClassOffering::with(['course', 'period'])->findOrFail($meeting->class_id);
+            $this->assertCanSchedule($request->user(), $class);
+            if ($class->period?->status === 'selesai') {
+                return ApiResponse::error('Periode sudah selesai, pertemuan tidak bisa diubah.', 409, 'period_closed');
+            }
             // Pertemuan yang sudah mulai atau lewat (mis. kelas Selasa tidak jadi berlangsung karena dosen sakit) boleh
             // dipindah. Status kembali ke semula (dijadwalkan) dan seluruh catatan presensinya dihapus. Bila ada catatan
             // hadir, izin, sakit, atau koreksi, alasan wajib dan ringkasan yang terhapus masuk audit log (R-01).
             $begun = $meeting->closed_at !== null || ClassMeeting::now()->greaterThanOrEqualTo($meeting->startsAt());
-            $removed = $begun ? Attendance::where('meeting_id', $meeting->id)->get() : collect();
+            $removed = Attendance::where('meeting_id', $meeting->id)->get();
+            if ($request->user()->role !== Role::Dosen && ($meeting->closed_at !== null || $removed->isNotEmpty())) {
+                return ApiResponse::error('Pertemuan sudah punya presensi. Hanya dosen pengampu yang bisa memindahkannya.', 409, 'meeting_started');
+            }
             $real = $removed->contains(fn (Attendance $a) => $a->status !== 'alpa' || $a->correction_reason !== null);
             if ($real && trim((string) ($input['reason'] ?? '')) === '') {
                 throw ValidationException::withMessages(['reason' => 'Pertemuan sudah punya presensi tercatat, alasan pemindahan wajib diisi (5-500 karakter).']);
@@ -148,28 +181,78 @@ class AttendanceController extends Controller
             if ($dup) {
                 return ApiResponse::error('Pertemuan pada tanggal dan jam ini sudah ada.', 409, 'meeting_exists');
             }
-            $this->assertOrder($class->id, $meeting->number, $input['date'], $start, $end, 'startTime', $meeting->id);
-            $this->assertLecturerFree($class, $input['date'], $start, $end, $meeting->id, 'startTime');
-
-            $old = ['date' => $meeting->meeting_date->format('Y-m-d'), 'time' => ClassSchedule::clock($meeting->start_minute).'-'.ClassSchedule::clock($meeting->end_minute)];
-            if ($begun) {
-                Attendance::where('meeting_id', $meeting->id)->delete();
+            $roomId = $input['roomId'] ?? $meeting->room_id;
+            if (! empty($input['roomId'])) {
+                $room = Room::find($input['roomId']);
+                if (! $room || $room->status !== 'aktif' || $room->capacity < $class->quota) {
+                    throw ValidationException::withMessages(['roomId' => 'Ruang tidak ditemukan, tidak aktif, atau kapasitasnya kurang dari kuota kelas.']);
+                }
             }
+            // Kelas dengan pertemuan terjadwal: nomor tidak harus urut waktu (mis. Senin pindah ke Selasa minggu depan).
+            $planned = $this->hasPlan($class->id);
+            if (! $planned) {
+                $this->assertOrder($class->id, $meeting->number, $input['date'], $start, $end, 'startTime', $meeting->id);
+            } elseif (AcademicEvent::whereIn('kind', AcademicEvent::NO_CLASS)->where('start_date', '<=', $input['date'])->where('end_date', '>=', $input['date'])->exists()) {
+                throw ValidationException::withMessages(['date' => 'Tanggal itu libur, tidak ada perkuliahan.']);
+            }
+            $this->assertFree($class, $input['date'], $start, $end, $roomId, $meeting->id, 'startTime');
+
+            $oldDate = $meeting->meeting_date->format('Y-m-d');
+            $old = ['date' => $oldDate, 'time' => ClassSchedule::clock($meeting->start_minute).'-'.ClassSchedule::clock($meeting->end_minute), 'roomId' => $meeting->room_id];
+            $originalDate = $meeting->original_date?->format('Y-m-d') ?? $oldDate;
+            $originalStart = $meeting->original_start_minute ?? $meeting->start_minute;
+            $back = $originalDate === $input['date'] && $originalStart === $start;
+            Attendance::where('meeting_id', $meeting->id)->delete();
             $meeting->forceFill([
-                'closed_at' => null,
-                'meeting_date' => $input['date'], 'start_minute' => $start, 'end_minute' => $end, 'is_extra' => true,
+                'closed_at' => null, 'opened_at' => null, 'cancelled_at' => null,
+                'meeting_date' => $input['date'], 'start_minute' => $start, 'end_minute' => $end, 'room_id' => $roomId,
+                'original_date' => $back ? null : $originalDate, 'original_start_minute' => $back ? null : $originalStart,
+                'is_extra' => $meeting->is_planned ? false : true,
                 'topic' => array_key_exists('topic', $input) ? (isset($input['topic']) ? trim($input['topic']) ?: null : null) : $meeting->topic,
             ])->save();
             Audit::record(
                 'attendance.meeting.reschedule', actor: $request->user(), request: $request, objectType: 'class_meeting', objectId: $meeting->id,
-                old: $old + ['wasBegun' => $begun, 'removedAttendance' => $removed->countBy('status')->all(), 'reason' => $input['reason'] ?? null], new: ['date' => $input['date'], 'time' => ClassSchedule::clock($start).'-'.ClassSchedule::clock($end)],
+                old: $old + ['wasBegun' => $begun, 'removedAttendance' => $removed->countBy('status')->all(), 'reason' => $input['reason'] ?? null],
+                new: ['date' => $input['date'], 'time' => ClassSchedule::clock($start).'-'.ClassSchedule::clock($end), 'roomId' => $roomId],
             );
 
             return ApiResponse::success($this->meetingPayload($meeting->load('classOffering.course'), $request->user()), 'Jadwal pertemuan diubah.');
         });
     }
 
-    /** Batalkan pertemuan yang belum mulai. Nomor pertemuan sesudahnya turun satu agar tetap berurutan. */
+    /** Tandai satu pertemuan sebagai UTS atau UAS (atau lepas). Tiap kelas punya paling banyak satu UTS dan satu UAS. */
+    public function exam(Request $request, string $id): JsonResponse
+    {
+        $input = $request->validate(['examType' => ['present', 'nullable', Rule::in(['uts', 'uas'])]]);
+
+        return DB::transaction(function () use ($request, $id, $input) {
+            $meeting = ClassMeeting::whereKey($id)->firstOrFail();
+            $class = ClassOffering::with(['course', 'period'])->whereKey($meeting->class_id)->lockForUpdate()->firstOrFail();
+            $this->assertCanSchedule($request->user(), $class);
+            if ($class->period?->status === 'selesai') {
+                return ApiResponse::error('Periode sudah selesai, pertemuan tidak bisa diubah.', 409, 'period_closed');
+            }
+            $type = $input['examType'];
+            $old = $meeting->exam_type;
+            $from = null;
+            if ($type !== null) {
+                $from = ClassMeeting::where('class_id', $class->id)->where('exam_type', $type)->where('id', '!=', $meeting->id)->first();
+                $from?->forceFill(['exam_type' => null])->save();
+            }
+            $meeting->forceFill(['exam_type' => $type])->save();
+            Audit::record(
+                'attendance.meeting.exam', actor: $request->user(), request: $request, objectType: 'class_meeting', objectId: $meeting->id,
+                old: ['examType' => $old, 'fromNumber' => $from?->number], new: ['examType' => $type, 'number' => $meeting->number],
+            );
+
+            return ApiResponse::success($this->meetingPayload($meeting->load('classOffering.course'), $request->user()), 'Penanda ujian disimpan.');
+        });
+    }
+
+    /**
+     * Batalkan pertemuan yang belum mulai. Pertemuan terjadwal hanya ditandai dibatalkan (nomor 1-16 tetap utuh).
+     * Pertemuan yang dibuka manual dihapus dan nomor sesudahnya turun satu.
+     */
     public function cancel(Request $request, string $id): JsonResponse
     {
         return DB::transaction(function () use ($request, $id) {
@@ -179,12 +262,21 @@ class AttendanceController extends Controller
             if (ClassMeeting::now()->greaterThanOrEqualTo($meeting->startsAt()) || $meeting->closed_at !== null) {
                 return ApiResponse::error('Pertemuan sudah dimulai, tidak bisa dibatalkan.', 409, 'meeting_started');
             }
+            if ($meeting->cancelled_at !== null) {
+                return $this->cancelled();
+            }
 
             $number = $meeting->number;
             $info = ['classId' => $class->id, 'number' => $number, 'date' => $meeting->meeting_date->format('Y-m-d')];
-            $meeting->delete();
-            foreach (ClassMeeting::where('class_id', $class->id)->where('number', '>', $number)->orderBy('number')->get() as $m) {
-                $m->forceFill(['number' => $m->number - 1])->save();
+            if ($meeting->is_planned) {
+                $meeting->forceFill(['cancelled_at' => ClassMeeting::now()])->save();
+            } else {
+                $meeting->delete();
+                if (! $this->hasPlan($class->id)) {
+                    foreach (ClassMeeting::where('class_id', $class->id)->where('number', '>', $number)->orderBy('number')->get() as $m) {
+                        $m->forceFill(['number' => $m->number - 1])->save();
+                    }
+                }
             }
             Audit::record('attendance.meeting.cancel', actor: $request->user(), request: $request, objectType: 'class_meeting', objectId: $id, old: $info);
 
@@ -239,6 +331,7 @@ class AttendanceController extends Controller
                     ['status' => $e['status'], 'recorded_by' => $request->user()->id],
                 );
             }
+            $meeting->forceFill(['opened_at' => $meeting->opened_at ?? ClassMeeting::now()])->save();
             Audit::record(
                 'attendance.save', actor: $request->user(), request: $request, objectType: 'class_meeting', objectId: $meeting->id,
                 new: ['entries' => count($input['entries'])],
@@ -267,7 +360,7 @@ class AttendanceController extends Controller
                     $filled++;
                 }
             }
-            $meeting->forceFill(['closed_at' => ClassMeeting::now()])->save();
+            $meeting->forceFill(['closed_at' => ClassMeeting::now(), 'opened_at' => $meeting->opened_at ?? ClassMeeting::now()])->save();
             Audit::record(
                 'attendance.close', actor: $request->user(), request: $request, objectType: 'class_meeting', objectId: $meeting->id,
                 new: ['markedAlpa' => $filled],
@@ -284,6 +377,9 @@ class AttendanceController extends Controller
             $meeting = ClassMeeting::whereKey($id)->lockForUpdate()->firstOrFail();
             $class = ClassOffering::with('course')->findOrFail($meeting->class_id);
             $this->assertOwner($request->user(), $class);
+            if ($meeting->cancelled_at !== null) {
+                return $this->cancelled();
+            }
             if ($meeting->isLocked()) {
                 return $this->locked();
             }
@@ -314,6 +410,12 @@ class AttendanceController extends Controller
         return DB::transaction(function () use ($request, $id, $input, $reason) {
             $meeting = ClassMeeting::whereKey($id)->lockForUpdate()->firstOrFail();
             $class = ClassOffering::with('course')->findOrFail($meeting->class_id);
+            if ($meeting->cancelled_at !== null) {
+                return $this->cancelled();
+            }
+            if ($meeting->isLocked() && ! $meeting->isHeld()) {
+                return ApiResponse::error('Pertemuan tidak terlaksana (tanpa presensi), tidak ada yang bisa dikoreksi.', 409, 'meeting_not_held');
+            }
             if (! $meeting->isLocked()) {
                 return ApiResponse::error('Pertemuan belum selesai. Presensi diubah dosen pengampu, bukan lewat koreksi.', 409, 'meeting_open');
             }
@@ -411,6 +513,9 @@ class AttendanceController extends Controller
     /** Null bila pertemuan boleh diisi (terbuka dan jam belum lewat), kalau tidak respons 409. */
     private function blockIfNotOpen(ClassMeeting $meeting): ?JsonResponse
     {
+        if ($meeting->cancelled_at !== null) {
+            return $this->cancelled();
+        }
         if ($meeting->isLocked()) {
             return $this->locked();
         }
@@ -460,18 +565,68 @@ class AttendanceController extends Controller
         }
     }
 
-    /** Dosen tidak boleh punya dua pertemuan atau kelas terjadwal yang beririsan pada waktu itu. */
-    private function assertLecturerFree(ClassOffering $class, string $date, int $start, int $end, ?string $exceptId, string $key): void
+    /**
+     * Bentrok dinilai dari dosen dan ruang: waktu sama dengan ruang dan dosen berbeda boleh. Pertemuan nyata selalu
+     * diperiksa; slot mingguan hanya untuk kelas lain yang belum punya pertemuan terjadwal.
+     */
+    private function assertFree(ClassOffering $class, string $date, int $start, int $end, ?string $roomId, ?string $exceptId, string $key): void
     {
-        $meetingClash = ClassMeeting::whereIn('class_id', ClassOffering::where('lecturer_id', $class->lecturer_id)->select('id'))
-            ->whereDate('meeting_date', $date)->where('start_minute', '<', $end)->where('end_minute', '>', $start)
-            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))->exists();
-        $weekday = CarbonImmutable::parse($date, ClassMeeting::tz())->dayOfWeekIso;
-        $slotClash = ClassSchedule::whereIn('class_id', ClassOffering::where('lecturer_id', $class->lecturer_id)->where('period_id', $class->period_id)->where('id', '!=', $class->id)->select('id'))
-            ->where('day', $weekday)->where('start_minute', '<', $end)->where('end_minute', '>', $start)->exists();
-        if ($meetingClash || $slotClash) {
-            throw ValidationException::withMessages([$key => 'Dosen sudah punya pertemuan atau kelas lain pada tanggal dan jam itu.']);
+        $lecturerMsg = 'Dosen sudah punya pertemuan atau kelas lain pada tanggal dan jam itu.';
+        $roomMsg = 'Ruang sudah dipakai pada tanggal dan jam itu.';
+
+        $meetings = ClassMeeting::query()
+            ->join('class_offerings as c', 'c.id', '=', 'class_meetings.class_id')
+            ->whereDate('meeting_date', $date)->whereNull('cancelled_at')
+            ->where('start_minute', '<', $end)->where('end_minute', '>', $start)
+            ->when($exceptId, fn ($q) => $q->where('class_meetings.id', '!=', $exceptId))
+            ->get(['class_meetings.room_id', 'c.lecturer_id']);
+
+        $slots = ClassSchedule::query()
+            ->join('class_offerings as c', 'c.id', '=', 'class_schedules.class_id')
+            ->where('c.period_id', $class->period_id)->where('c.id', '!=', $class->id)
+            ->where('day', CarbonImmutable::parse($date, ClassMeeting::tz())->dayOfWeekIso)
+            ->where('start_minute', '<', $end)->where('end_minute', '>', $start)
+            ->whereNotIn('c.id', ClassMeeting::where('is_planned', true)->select('class_id'))
+            ->get(['class_schedules.room_id', 'c.lecturer_id']);
+
+        foreach ($meetings->toBase()->merge($slots->toBase()) as $other) {
+            if ($other->lecturer_id === $class->lecturer_id) {
+                throw ValidationException::withMessages([$key => $lecturerMsg]);
+            }
+            if ($roomId !== null && $other->room_id === $roomId) {
+                throw ValidationException::withMessages(['roomId' => $roomMsg]);
+            }
         }
+    }
+
+    private function hasPlan(string $classId): bool
+    {
+        return ClassMeeting::where('class_id', $classId)->where('is_planned', true)->exists();
+    }
+
+    private function cancelled(): JsonResponse
+    {
+        return ApiResponse::error('Pertemuan dibatalkan. Ganti jadwalnya untuk mengaktifkan lagi.', 409, 'meeting_cancelled');
+    }
+
+    /** Siapa yang boleh mengubah jadwal pertemuan: dosen pengampu, Staf Akademik, Staf Prodi prodinya. */
+    private function assertCanSchedule(User $user, ClassOffering $class): void
+    {
+        match ($user->role) {
+            Role::Dosen => $this->assertOwner($user, $class),
+            Role::StafProdi => ProgramScope::hideUnlessManageable($user, $class->study_program_id),
+            Role::StafAkademik => null,
+            default => abort(403),
+        };
+    }
+
+    private function canSchedule(User $user, ClassOffering $class): bool
+    {
+        return match ($user->role) {
+            Role::Dosen => $class->lecturer_id === $user->id,
+            Role::StafAkademik, Role::StafProdi => true,   // cakupan prodi sudah diperiksa saat membaca
+            default => false,
+        };
     }
 
     private function assertOwner(User $user, ClassOffering $class): void
@@ -503,6 +658,8 @@ class AttendanceController extends Controller
             'id' => $m->id, 'number' => $m->number, 'date' => $m->meeting_date->format('Y-m-d'),
             'startTime' => ClassSchedule::clock($m->start_minute), 'endTime' => ClassSchedule::clock($m->end_minute),
             'topic' => $m->topic, 'extra' => (bool) $m->is_extra, 'state' => $m->state(), 'counts' => $this->counts($m),
+            'planned' => (bool) $m->is_planned, 'examType' => $m->exam_type, 'roomId' => $m->room_id, 'roomCode' => $m->room?->code,
+            'movedFrom' => $m->original_date === null ? null : ['date' => $m->original_date->format('Y-m-d'), 'startTime' => ClassSchedule::clock($m->original_start_minute)],
         ];
     }
 
@@ -515,13 +672,15 @@ class AttendanceController extends Controller
         return [
             'classId' => $class->id, 'courseCode' => $class->course?->code, 'courseName' => $class->course?->name, 'className' => $class->name,
             'canManage' => $viewer->role === Role::Dosen && $class->lecturer_id === $viewer->id,
+            'canReschedule' => $this->canSchedule($viewer, $class),
+            'planned' => $this->hasPlan($class->id),
             'serverTime' => $now->toIso8601String(),
             'slots' => $slots->map(fn (ClassSchedule $s) => [
                 'id' => $s->id, 'label' => $s->label(),
                 // Slot yang bisa dibuka sekarang: hari dan jam cocok menurut jam server.
                 'openNow' => $s->day === $now->dayOfWeekIso && $minute >= $s->start_minute && $minute < $s->end_minute,
             ])->all(),
-            'meetings' => ClassMeeting::where('class_id', $class->id)->orderBy('number')->get()->map(fn (ClassMeeting $m) => $this->item($m))->all(),
+            'meetings' => ClassMeeting::with('room')->where('class_id', $class->id)->orderBy('number')->get()->map(fn (ClassMeeting $m) => $this->item($m))->all(),
         ];
     }
 
@@ -542,7 +701,7 @@ class AttendanceController extends Controller
         return $this->item($m) + [
             'classId' => $class->id, 'courseCode' => $class->course?->code, 'courseName' => $class->course?->name, 'className' => $class->name,
             'canEdit' => $own && $state === 'terbuka',
-            'canReschedule' => $own && $state === 'dijadwalkan',
+            'canReschedule' => $this->canSchedule($viewer, $class) && in_array($state, ['dijadwalkan', 'terlewat', 'dibatalkan'], true),
             'canClose' => $own && $state === 'terbuka',
             'canReopen' => $own && $state === 'ditutup',
             'canCorrect' => $viewer->role === Role::StafAkademik && $state === 'terkunci',

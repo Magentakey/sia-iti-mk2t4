@@ -6,6 +6,16 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 22:00 16/12/2026 · v1.31.0 · Pertemuan 1-16 terjadwal dan ganti jadwal per pertemuan
+- **Pertemuan otomatis:** pertemuan 1 sampai 16 dibuat dari slot jadwal kelas (mulai `class_start_at`, libur dilewati). Dibuat saat jadwal disimpan, saat daftar pertemuan dibuka, atau lewat `php artisan meetings:generate` (opsi `--dry-run`). Jadwal mingguan hanya patokan awal.
+- **Ganti jadwal per pertemuan:** tombol di tiap baris halaman presensi kelas (tanggal, jam, ruang). Pertemuan lain tidak bergeser; nomor tidak harus urut waktu. Dosen pengampu, Staf Akademik, dan Staf Prodi prodinya (izin baru `attendance.reschedule`); staf hanya selama belum ada presensi. Bentrok dicek berdasarkan dosen dan ruang.
+- **UTS dan UAS:** penanda, awalnya pertemuan 8 dan 16, bisa dipindah (`PATCH /class-meetings/{id}/exam`).
+- **Perubahan perilaku:** pertemuan terjadwal yang lewat tanpa presensi berstatus `terlewat` dan tidak dihitung alpa. Membatalkan pertemuan terjadwal hanya menandainya `dibatalkan` (nomor 1-16 tetap). Tombol slot membuka pertemuan terjadwal hari itu, bukan membuat baru.
+- Kalender pembelajaran, detail pertemuan, dan pengingat kuliah mengikuti tanggal, jam, dan ruang hasil pindahan; pertemuan batal tidak diingatkan.
+- Data lama: pertemuan yang sudah ada tidak diubah. Migrasi `add_plan_to_class_meetings` (tujuh kolom di `class_meetings`).
+- Belum ada (v1.31.1): notifikasi ke mahasiswa saat jadwal diganti dan peringatan bentrok dengan kelas lain di KRS mahasiswa. Menyimpan jadwal mingguan juga belum memeriksa pertemuan kelas lain yang sudah dipindah.
+- Tes: `MeetingPlanTest` (baru, 15); satu tes izin di `AttendanceTest` disesuaikan karena staf kini boleh mengganti jadwal. Uji mutasi empat kerusakan sengaja membuat tes gagal. Sandbox PHP 8.4, PostgreSQL 16: 764 lulus, 11 gagal (`ProfileTest`, ekstensi GD tidak ada, sama dengan sebelum perubahan). Pint bersih, lint 21 peringatan lama 0 error, build lulus. **Belum diuji di browser.**
+
 ### 20:00 16/12/2026 · v1.30.4 · KRS menunggu keputusan milik mahasiswa nonaktif
 - **Celah yang ditutup:** KRS yang sedang `diajukan` atau `disetujui_pa` tetap hidup setelah mahasiswanya dinonaktifkan. Kursi kelas tertahan selamanya, Dosen PA sudah tidak berwenang (penugasan diakhiri) sehingga KRS macet, dan Staf Prodi masih bisa menyetujuinya menjadi `disetujui` untuk akun yang sudah nonaktif.
 - **Otomatis saat nonaktif:** menonaktifkan akun mahasiswa (Admin), mengganti rolenya, berhenti studi yang disetujui Dekan, dan yudisium yang disetujui kini menarik KRS yang menunggu menjadi `draf`, melepas kursi, dan membersihkan keputusan tahap sebelumnya. Audit baru `krs.auto_withdraw` (pelaku, status asal, alasan "Akun mahasiswa tidak aktif"), tampil di riwayat KRS. KRS `disetujui`, `draf`, dan `ditolak` tidak diubah.

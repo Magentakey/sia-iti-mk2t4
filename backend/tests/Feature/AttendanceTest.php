@@ -594,7 +594,12 @@ class AttendanceTest extends TestCase
         $this->masuk($lain);
         $this->patchJson("/api/v1/class-meetings/{$id}", ['date' => '2026-12-18', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(404);
         $this->deleteJson("/api/v1/class-meetings/{$id}")->assertStatus(404);
-        foreach (['stafakademik', 'stafprodi', 'admin', 'mahasiswa01'] as $u) {
+        // Sejak v1.31.0 Staf Akademik dan Staf Prodi boleh mengganti jadwal (MeetingPlanTest), tetapi tidak membatalkan.
+        foreach (['stafakademik', 'stafprodi'] as $u) {
+            $this->masuk($u);
+            $this->deleteJson("/api/v1/class-meetings/{$id}")->assertStatus(403);
+        }
+        foreach (['admin', 'mahasiswa01'] as $u) {
             $this->masuk($u);
             $this->patchJson("/api/v1/class-meetings/{$id}", ['date' => '2026-12-18', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(403);
             $this->deleteJson("/api/v1/class-meetings/{$id}")->assertStatus(403);
