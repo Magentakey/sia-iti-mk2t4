@@ -22,6 +22,7 @@ import AttendanceMinePage from './pages/AttendanceMinePage';
 import BillingMinePage from './pages/BillingMinePage';
 import BillingPage from './pages/BillingPage';
 import BillingStatusPage from './pages/BillingStatusPage';
+import RegistrationPage from './pages/RegistrationPage';
 import BillingSummaryPage from './pages/BillingSummary';
 import CurriculumPage from './pages/CurriculumPage';
 import ClassSchedulePage from './pages/ClassSchedulePage';
@@ -122,6 +123,7 @@ export default function App() {
         <Route path="tagihan" element={user?.role === 'mahasiswa' ? <BillingMinePage /> : <Navigate to="/" replace />} />
         <Route path="keuangan/tagihan" element={user?.role === 'staf_keuangan' ? <BillingPage /> : <Navigate to="/" replace />} />
         <Route path="akademik/status-pembayaran" element={['staf_akademik', 'staf_prodi'].includes(user?.role) ? <BillingStatusPage /> : <Navigate to="/" replace />} />
+        <Route path="akademik/registrasi-ulang" element={user?.role === 'staf_akademik' ? <RegistrationPage /> : <Navigate to="/" replace />} />
         <Route path="laporan/tagihan" element={user?.role === 'pimpinan' ? <BillingSummaryPage /> : <Navigate to="/" replace />} />
         <Route path="laporan" element={REPORT_ROLES.includes(user?.role) ? <ReportPage /> : <Navigate to="/" replace />} />
         <Route path="pengumuman" element={<AnnouncementsPage />} />

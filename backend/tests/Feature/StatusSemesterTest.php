@@ -250,5 +250,13 @@ class StatusSemesterTest extends TestCase
         $this->setujui($id);
         $this->assertSame('draf', $krs->fresh()->status);
         $this->assertSame(1, AuditLog::where('action', 'krs.cancel')->where('object_id', $krs->id)->count());
+        $this->assertTrue(UserNotification::where('user_id', $this->mhs->id)->where('body', 'like', '%KRS Anda pada semester ini ikut dibatalkan%')->exists());
+    }
+
+    public function test_notifikasi_cuti_tanpa_krs_tidak_menyebut_pembatalan(): void
+    {
+        $this->setujui($this->ajukan());
+        $this->assertTrue(UserNotification::where('user_id', $this->mhs->id)->where('body', 'like', '%disetujui.%')->exists());
+        $this->assertFalse(UserNotification::where('user_id', $this->mhs->id)->where('body', 'like', '%ikut dibatalkan%')->exists());
     }
 }

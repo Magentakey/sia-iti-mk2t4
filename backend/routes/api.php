@@ -32,6 +32,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PublicLetterVerifyController;
+use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\ScheduleController;
@@ -253,6 +254,9 @@ Route::prefix('v1')->group(function () {
             Route::delete('/billing/waivers/{id}', [BillingController::class, 'revokeWaiver']);
         });
         Route::get('/billing/mine', [BillingController::class, 'mine'])->middleware('permission:billing.own');
+        Route::get('/billing/mine/{id}/qris', [BillingController::class, 'qris'])->middleware('permission:billing.own');
+        Route::get('/registration/mine', [RegistrationController::class, 'mine'])->middleware('permission:billing.own');
+        Route::get('/registration', [RegistrationController::class, 'index'])->middleware('permission:registration.read');
         Route::get('/billing/status', [BillingController::class, 'status'])->middleware('permission:billing.status');
         Route::get('/billing/summary', [BillingController::class, 'summary'])->middleware('permission:billing.summary');
         Route::get('/reports/overview', [ReportController::class, 'overview'])->middleware('permission:report.view');

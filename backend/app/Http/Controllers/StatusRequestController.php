@@ -145,7 +145,8 @@ class StatusRequestController extends Controller
             throw ValidationException::withMessages(['note' => 'Alasan penolakan wajib diisi.']);
         }
 
-        $r = DB::transaction(function () use ($request, $user, $id, $input, $needs, $approvedStatus, $stage) {
+        $krsCancelled = false;
+        $r = DB::transaction(function () use ($request, $user, $id, $input, $needs, $approvedStatus, $stage, &$krsCancelled) {
             $r = StudentStatusRequest::whereKey($id)->lockForUpdate()->firstOrFail();
             if ($stage === 'pa' && ! AcademicRelations::isAdvisorOf($user, $r->student_id)) {
                 throw new ModelNotFoundException;   // bukan Dosen PA mahasiswa ini
@@ -161,7 +162,7 @@ class StatusRequestController extends Controller
                 $this->applyResignation($r);
             }
             if ($to === 'disetujui' && $r->type === 'cuti') {
-                $this->applyLeave($r);
+                $krsCancelled = $this->applyLeave($r);
             }
             Audit::record("status_request.{$stage}_decision", actor: $user, request: $request, objectType: 'status_request', objectId: $r->id,
                 old: ['status' => $needs], new: ['status' => $to, 'type' => $r->type], reason: $input['note'] ?? null);
@@ -169,11 +170,11 @@ class StatusRequestController extends Controller
             return $r;
         });
 
-        Notifier::safely(function () use ($r, $stage) {
+        Notifier::safely(function () use ($r, $stage, $krsCancelled) {
             $label = StudentStatusRequest::TYPES[$r->type];
             $msg = match ($r->status) {
                 'disetujui_dosen' => "{$label} disetujui Dosen PA dan menunggu Dekan.",
-                'disetujui' => "{$label} disetujui.",
+                'disetujui' => "{$label} disetujui.".($krsCancelled ? ' KRS Anda pada semester ini ikut dibatalkan.' : ''),
                 default => "{$label} ditolak: ".($stage === 'pa' ? $r->pa_note : $r->dean_note),
             };
             Notifier::send($r->student_id, 'status', 'Status pengajuan semester', $msg, '/status-semester');
@@ -186,12 +187,14 @@ class StatusRequestController extends Controller
     }
 
     /** Cuti yang disetujui Dekan: KRS periode itu yang sudah diajukan atau disetujui dibatalkan otomatis. */
-    private function applyLeave(StudentStatusRequest $r): void
+    private function applyLeave(StudentStatusRequest $r): bool
     {
         $krs = Krs::where('student_id', $r->student_id)->where('period_id', $r->period_id)->whereIn('status', Krs::HOLDING)->lockForUpdate()->first();
         if ($krs !== null) {
             KrsCancellation::cancel($krs, request()->user(), request(), 'Cuti akademik disetujui');
         }
+
+        return $krs !== null;
     }
 
     /** Berhenti studi yang disetujui Dekan: akun dinonaktifkan, Dosen PA diakhiri, semua sesi dicabut. */

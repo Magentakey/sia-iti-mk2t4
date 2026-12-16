@@ -6,6 +6,17 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 04:23 17/12/2026 · v1.34.0 · Registrasi ulang ringan dan QRIS demo
+- **Registrasi ulang:** tanpa tombol daftar ulang. Status periode aktif dihitung server: `terdaftar` (tagihan lunas atau dispensasi), `cuti`, atau `belum`. Pembayaran yang dibalik langsung mengubah status.
+- **Staf Akademik:** halaman `Akademik → Registrasi ulang` (default yang belum terdaftar, filter status dan prodi, cari), tanpa nominal. API `GET /registration`, izin baru `registration.read`.
+- **Mahasiswa:** status registrasi tampil di Tagihan saya (`GET /registration/mine`).
+- **QRIS demo:** tombol "Bayar dengan QRIS (demo)" pada tagihan yang belum lunas (`GET /billing/mine/{id}/qris`). QR berisi teks bertanda DEMO, bukan format QRIS, jadi tidak bisa dibayar dan tidak mengubah tagihan.
+- Tanpa migrasi. Tes: `RegistrationTest` (baru, 6). PHP 8.5, PostgreSQL 16: 780 lulus, 11 gagal (`ProfileTest`, ekstensi GD tidak ada di sandbox). Pint bersih, lint 21 peringatan lama 0 error, build lulus. Dicoba di Chromium pada data demo: modal QRIS (QR terbaca pemindai) dan halaman Registrasi ulang. Belum diuji tim.
+
+### 04:23 17/12/2026 · v1.33.1 · Notifikasi cuti menyebut pembatalan KRS
+- Notifikasi cuti yang disetujui Dekan kini menyebut bahwa KRS semester itu ikut dibatalkan, hanya bila memang ada KRS yang dibatalkan.
+- Tes: 1 tambahan dan 1 diperluas di `StatusSemesterTest`.
+
 ### 01:00 17/12/2026 · v1.33.0 · Mahasiswa tidak bisa membatalkan KRS
 - **Aturan baru:** KRS yang sudah diajukan tidak bisa ditarik atau dibatalkan mahasiswa. Endpoint `/krs/mine/withdraw`, `/krs/mine/cancel`, izin `krs.cancel`, dan tombolnya dihapus. Konfirmasi saat mengajukan mengingatkan hal ini.
 - **Staf Akademik:** tombol "Batalkan KRS" (`POST /krs/{id}/cancel`, alasan wajib) untuk KRS diajukan, disetujui_pa, atau disetujui pada periode aktif. Ditolak bila sudah ada nilai.

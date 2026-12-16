@@ -2224,6 +2224,66 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /billing/mine/{id}/qris:
+    get:
+      tags: [Tagihan]
+      operationId: getMyInvoiceDemoQris
+      summary: QRIS demo untuk sisa tagihan sendiri (Mahasiswa)
+      description: >
+        Mengembalikan `demo`, `amount` (sisa), `reference`, dan `payload` berupa teks biasa bertanda DEMO, bukan format QRIS, sehingga tidak bisa dibayar. Hanya tagihan `terbit` milik sendiri (lainnya 404). Sudah lunas 409 `already_paid`. Tidak mengubah data.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Ulid' } }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`already_paid`"
+
+  /registration/mine:
+    get:
+      tags: [Tagihan]
+      operationId: getMyRegistration
+      summary: Status registrasi ulang saya pada periode aktif (Mahasiswa)
+      description: >
+        `status` (`terdaftar`, `belum`, `cuti`), `reason` (`lunas`, `dispensasi`, `tagihan_belum_lunas`, `tagihan_belum_terbit`, `cuti`), dan `periodLabel`. `data` null bila tidak ada periode aktif. Dihitung server, tidak disimpan.
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /registration:
+    get:
+      tags: [Tagihan]
+      operationId: listRegistrations
+      summary: Daftar registrasi ulang periode aktif (Staf Akademik)
+      description: >
+        Mahasiswa aktif menurut `status` (default `belum`), tanpa nominal.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [belum, terdaftar, cuti] } }
+        - { name: studyProgramId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: perPage, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /billing/status:
     get:
       tags: [Tagihan]

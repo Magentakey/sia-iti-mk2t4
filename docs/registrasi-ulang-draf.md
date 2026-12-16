@@ -1,6 +1,8 @@
-# Registrasi ulang (draf rancangan, belum dibangun)
+# Registrasi ulang (draf rancangan penuh)
 
-Status: draf untuk dibahas. Belum ada kode, tabel, atau endpoint. Isi di bawah adalah usulan, bukan keputusan tim.
+**v1.34.0 membangun versi ringan:** tanpa tombol daftar ulang, jendela, atau tabel baru. Status "Terdaftar" dihitung dari tagihan lunas atau dispensasi, dan Staf Akademik punya daftar yang belum registrasi. Isi di bawah adalah rancangan penuh yang tidak dipakai kecuali tim memutuskan lain.
+
+Status: draf untuk dibahas. Rancangan di bawah belum ada kodenya. Isi di bawah adalah usulan, bukan keputusan tim.
 
 ## Tujuan
 Mahasiswa aktif menyatakan akan melanjutkan studi pada periode berikutnya sebelum KRS dibuka. Yang tidak registrasi ulang dan tidak cuti akademik tidak bisa mengajukan KRS periode itu.

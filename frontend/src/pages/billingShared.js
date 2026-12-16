@@ -6,6 +6,20 @@ export const PAY_STATE = {
   lunas: ['Lunas', 'success'],
 };
 
+export const REGISTRATION_STATUS = {
+  terdaftar: ['Terdaftar', 'success'],
+  belum: ['Belum terdaftar', 'danger'],
+  cuti: ['Cuti', 'neutral'],
+};
+
+export const REGISTRATION_REASON = {
+  lunas: 'Tagihan lunas',
+  dispensasi: 'Mendapat dispensasi',
+  tagihan_belum_lunas: 'Tagihan belum lunas',
+  tagihan_belum_terbit: 'Tagihan belum terbit',
+  cuti: 'Cuti disetujui',
+};
+
 export const INVOICE_STATUS = {
   draf: ['Draf', 'neutral'],
   terbit: ['Terbit', 'info'],

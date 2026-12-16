@@ -401,6 +401,34 @@ class BillingController extends Controller
         })->values()->all());
     }
 
+    /**
+     * QRIS demo untuk sisa tagihan sendiri. Isinya teks biasa, bukan format QRIS (EMVCo), sehingga aplikasi bank atau
+     * e-wallet tidak bisa memprosesnya. Hanya membaca: pembayaran tetap dicatat Staf Keuangan.
+     */
+    public function qris(Request $request, string $id): JsonResponse
+    {
+        $invoice = Invoice::with(['period', 'payments'])->where('student_id', $request->user()->id)
+            ->where('status', Invoice::TERBIT)->findOrFail($id);
+        $amount = $invoice->total - $this->netPaid($invoice);
+        if ($amount <= 0) {
+            return ApiResponse::error('Tagihan ini sudah lunas.', 409, 'already_paid');
+        }
+        $reference = Str::upper(substr($invoice->id, -8));
+
+        return ApiResponse::success([
+            'demo' => true,
+            'amount' => $amount,
+            'reference' => $reference,
+            'payload' => implode("\n", [
+                'SIA ITI - QRIS DEMO',
+                'BUKAN QRIS ASLI, TIDAK BISA DIBAYAR',
+                "Tagihan: {$reference}",
+                "Periode: {$invoice->period?->academic_year} {$invoice->period?->semester}",
+                'Nominal: Rp '.number_format($amount, 0, ',', '.'),
+            ]),
+        ]);
+    }
+
     // ---- Staf Akademik dan Staf Prodi: hanya lunas atau belum ----
 
     public function status(Request $request): JsonResponse

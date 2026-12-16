@@ -64,6 +64,8 @@ return [
     'billing.manage' => [Role::StafKeuangan->value],
     'billing.own' => [Role::Mahasiswa->value],
     'billing.status' => [Role::StafAkademik->value, Role::StafProdi->value],
+    // Registrasi ulang (v1.34.0): daftar status per mahasiswa untuk ditindaklanjuti, tanpa nominal.
+    'registration.read' => [Role::StafAkademik->value],
     'billing.summary' => [Role::StafKeuangan->value, Role::Pimpinan->value],
     'report.view' => [
         Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Pimpinan->value, Role::Dekan->value,

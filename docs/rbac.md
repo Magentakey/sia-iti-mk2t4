@@ -52,6 +52,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `billing.own` | ya |  |  |  |  |  |  |  |
 | `billing.status` |  |  | ya | ya |  |  |  |  |
 | `billing.summary` |  |  |  |  |  | ya | ya |  |
+| `registration.read` |  |  | ya |  |  |  |  |  |
 | `notification.own` | ya | ya | ya | ya | ya | ya | ya | ya |
 | `dashboard.read` | ya | ya | ya | ya | ya | ya | ya | ya |
 | `announcement.read` | ya | ya | ya | ya | ya | ya | ya | ya |
@@ -155,6 +156,7 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - Pimpinan hanya agregat: rata-rata, kelulusan, sebaran nilai, jumlah KRS, dan kelayakan ujian dari kelompok kurang dari 5 orang disamarkan (`suppressed`), supaya angka tidak dipakai mengenali individu. Staf dan Admin sudah berhak melihat data per orang lewat modulnya, jadi tidak disamarkan.
 - Setiap pembukaan laporan masuk audit (`report.view`).
 - Tagihan (v1.22.0, role baru `staf_keuangan`): `billing.manage` (hanya Staf Keuangan) untuk tarif, tagihan, pembayaran, pembalikan, dan dispensasi KRS; `billing.own` (Mahasiswa) untuk `GET /billing/mine`, hanya tagihan terbit miliknya; `billing.status` (Staf Akademik, Staf Prodi) hanya status lunas atau belum tanpa nominal, Staf Prodi hanya prodinya (prodi lain 404); `billing.summary` (Staf Keuangan, Pimpinan) agregat per prodi, kelompok kurang dari 5 disamarkan untuk Pimpinan. Admin tidak punya akses data tagihan. Staf Keuangan hanya punya `master.read` selain izin tagihan, sehingga tidak melihat KRS, nilai, atau presensi. Pembayaran tidak pernah diubah atau dihapus; salah catat dikoreksi lewat pembalikan.
+- Registrasi ulang dan QRIS demo (v1.34.0): `registration.read` (Staf Akademik) daftar status registrasi periode aktif tanpa nominal; Mahasiswa melihat statusnya lewat `GET /registration/mine` (`billing.own`). `GET /billing/mine/{id}/qris` (`billing.own`) hanya untuk tagihan terbit milik sendiri (milik orang lain 404) dan tidak mengubah status bayar.
 - Asumsi yang perlu disetujui tim: batas kelompok minimal 5 orang untuk Pimpinan; nilai hanya dari kelas yang sudah dikunci; layak ujian memakai batas 75% yang sama dengan modul presensi.
 
 
