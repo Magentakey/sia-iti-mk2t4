@@ -877,54 +877,6 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
-  /krs/mine/withdraw:
-    post:
-      tags: [Akademik]
-      operationId: withdrawMyKrs
-      summary: Tarik pengajuan, kembali ke draf dan kursi dilepas (Mahasiswa)
-      description: Hanya saat status diajukan. Setelah Dosen PA menyetujui gunakan pembatalan (`/krs/mine/cancel`).
-      responses:
-        '200': { $ref: '#/components/responses/KrsOne' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: Status bukan diajukan (`invalid_status`) atau jendela KRS tertutup
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
-
-  /krs/mine/cancel:
-    post:
-      tags: [Akademik]
-      operationId: cancelMyKrs
-      summary: Batalkan KRS yang sudah disetujui (Mahasiswa)
-      description: >
-        Untuk status `disetujui_pa` atau `disetujui`, hanya pada jendela KRS atau jendela perubahan KRS menurut jam
-        server (409 `krs_closed`). `reason` wajib 5-500 karakter. Kursi dilepas, persetujuan dihapus, KRS kembali
-        `draf` (pilihan kelas tetap). Ditolak bila sudah ada presensi atau nilai pada salah satu kelasnya (409
-        `krs_in_use`). Audit `krs.cancel`.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason]
-              properties:
-                reason: { type: string, minLength: 5, maxLength: 500 }
-      responses:
-        '200': { $ref: '#/components/responses/KrsOne' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: Status tidak sesuai (`invalid_status`), jendela tertutup (`krs_closed`), atau kelas sudah berjalan (`krs_in_use`)
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
-        '422': { $ref: '#/components/responses/ValidationError' }
-
   /krs:
     get:
       tags: [Akademik]
@@ -1287,6 +1239,33 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /krs/{id}/cancel:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Akademik]
+      operationId: cancelKrs
+      summary: Batalkan seluruh KRS yang sudah diajukan (Staf Akademik)
+      description: >
+        Status `diajukan`, `disetujui_pa`, atau `disetujui` pada periode aktif. Kursi dilepas dan KRS kembali `draf`.
+        Ditolak bila sudah ada nilai (409 `krs_in_use`). Audit `krs.cancel`. Mahasiswa tidak punya aksi batal.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200': { description: KRS dibatalkan }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'invalid_status, period_closed, atau krs_in_use' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /schedule/academic:
     get:

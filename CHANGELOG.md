@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 01:00 17/12/2026 · v1.33.0 · Mahasiswa tidak bisa membatalkan KRS
+- **Aturan baru:** KRS yang sudah diajukan tidak bisa ditarik atau dibatalkan mahasiswa. Endpoint `/krs/mine/withdraw`, `/krs/mine/cancel`, izin `krs.cancel`, dan tombolnya dihapus. Konfirmasi saat mengajukan mengingatkan hal ini.
+- **Staf Akademik:** tombol "Batalkan KRS" (`POST /krs/{id}/cancel`, alasan wajib) untuk KRS diajukan, disetujui_pa, atau disetujui pada periode aktif. Ditolak bila sudah ada nilai.
+- **Cuti:** pengajuan cuti tidak lagi ditolak karena KRS aktif. Saat Dekan menyetujui, KRS periode itu dibatalkan otomatis; bila sudah ada nilai, persetujuan ditolak (409 `krs_in_use`). Kehadiran yang sudah tercatat tidak dihapus.
+- Tanpa migrasi. Tes KRS, override, dan status semester disesuaikan. Sandbox PHP 8.4, PostgreSQL 16: 773 lulus, 11 gagal (`ProfileTest`, ekstensi GD tidak ada, sama dengan sebelumnya). Pint bersih, lint 21 peringatan lama 0 error, build lulus. **Belum diuji di browser.**
+
 ### 23:30 16/12/2026 · v1.32.0 · Jadwal seluruh akademik untuk Staf Akademik
 - **Halaman baru** `Akademik → Jadwal akademik`: seluruh pertemuan lintas prodi per minggu pada periode aktif, filter prodi, hari, ruang, dan dosen. Nama mata kuliah menuju halaman kelas untuk mengganti jadwal.
 - **Penanda bentrok:** ruang atau dosen sama pada waktu beririsan. Dihitung dari semua kelas, jadi tetap terlihat saat difilter. Ada jumlah bentrok seperiode dan pilihan "Hanya bentrok".

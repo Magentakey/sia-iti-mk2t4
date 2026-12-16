@@ -16,6 +16,7 @@ use App\Support\Audit;
 use App\Support\BillingRules;
 use App\Support\CreditLimit;
 use App\Support\InactiveStudentKrs;
+use App\Support\KrsCancellation;
 use App\Support\KrsRules;
 use App\Support\Listing;
 use App\Support\Notifier;
@@ -204,66 +205,6 @@ class KrsController extends Controller
         return ApiResponse::success($this->detail($krs->fresh()), 'KRS diajukan ke Dosen PA.');
     }
 
-    /** Tarik KRS selama belum diputuskan Dosen PA: kursi dilepas dan KRS kembali menjadi draf. */
-    public function withdraw(Request $request): JsonResponse
-    {
-        $student = $request->user();
-        $period = $this->activePeriodOrFail();
-        $krs = Krs::where('student_id', $student->id)->where('period_id', $period->id)->firstOrFail();
-
-        DB::transaction(function () use ($request, $student, $krs) {
-            $locked = $this->lock($krs);
-            $this->assertStatus($locked, [Krs::DIAJUKAN]);
-
-            $this->releaseSeats($locked);
-            $locked->update(['status' => Krs::DRAF, 'submitted_at' => null]);
-
-            Audit::record('krs.withdraw', actor: $student, request: $request, objectType: 'krs', objectId: $locked->id,
-                old: ['status' => Krs::DIAJUKAN], new: ['status' => Krs::DRAF]);
-        });
-
-        return ApiResponse::success($this->detail($krs->fresh()), 'KRS ditarik.');
-    }
-
-    /**
-     * Batalkan KRS yang sudah disetujui (Mahasiswa sendiri). Hanya pada jendela KRS atau jendela perubahan KRS, dengan
-     * alasan. Kursi dilepas, persetujuan dihapus, KRS kembali menjadi draf supaya bisa disusun dan diajukan ulang.
-     * Ditolak bila sudah ada presensi atau nilai pada salah satu kelasnya (kelas sudah berjalan).
-     */
-    public function cancel(Request $request): JsonResponse
-    {
-        $input = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
-        $student = $request->user();
-        $period = $this->activePeriodOrFail();
-        if (! KrsRules::isOpen($period) && ! KrsRules::isChangeOpen($period)) {
-            return ApiResponse::error('Pembatalan KRS hanya pada jendela KRS atau jendela perubahan KRS.', 409, 'krs_closed');
-        }
-        $krs = Krs::where('student_id', $student->id)->where('period_id', $period->id)->firstOrFail();
-
-        DB::transaction(function () use ($request, $student, $krs, $input) {
-            $locked = $this->lock($krs);
-            $this->assertStatus($locked, [Krs::DISETUJUI_PA, Krs::DISETUJUI]);
-            $ids = $locked->classes()->pluck('class_offerings.id')->sort()->values()->all();
-            foreach ($ids as $classId) {
-                if (KrsRules::classInUse($student->id, $classId)) {
-                    throw new HttpResponseException(ApiResponse::error('Salah satu kelas sudah berjalan (ada presensi atau nilai), KRS tidak bisa dibatalkan. Hubungi Staf Akademik.', 409, 'krs_in_use'));
-                }
-            }
-
-            $this->releaseSeats($locked);
-            $old = ['status' => $locked->status, 'classIds' => $ids];
-            $locked->update([
-                'status' => Krs::DRAF, 'submitted_at' => null,
-                'pa_decided_by' => null, 'pa_decided_at' => null, 'pa_note' => null,
-                'head_decided_by' => null, 'head_decided_at' => null, 'head_note' => null,
-            ]);
-            Audit::record('krs.cancel', actor: $student, request: $request, objectType: 'krs', objectId: $locked->id, old: $old,
-                new: ['status' => Krs::DRAF], reason: $input['reason']);
-        });
-
-        return ApiResponse::success($this->detail($krs->fresh()), 'KRS dibatalkan. Susun dan ajukan lagi bila perlu.');
-    }
-
     /**
      * Override Staf Akademik pada KRS yang sudah disetujui: tambah atau lepas satu kelas, alasan wajib dan tercatat.
      * Menambah boleh melewati jendela KRS, prasyarat, dan kuota penuh (kuota kelas naik satu), tetapi tidak pernah melewati 24 SKS, bentrok
@@ -350,6 +291,31 @@ class KrsController extends Controller
     }
 
     // ---- Dosen, Staf, Admin ----
+
+    /**
+     * Batalkan seluruh KRS yang sudah diajukan (Staf Akademik saja), dengan alasan, mis. nomor surat halangan.
+     * Mahasiswa tidak punya aksi batal atau tarik.
+     */
+    public function cancel(Request $request, string $id): JsonResponse
+    {
+        $input = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+
+        $krs = DB::transaction(function () use ($request, $id, $input) {
+            $krs = Krs::whereKey($id)->where('status', '!=', Krs::DRAF)->lockForUpdate()->firstOrFail();
+            $this->assertStatus($krs, Krs::HOLDING);
+            if (AcademicPeriod::whereKey($krs->period_id)->value('status') !== 'aktif') {
+                throw new HttpResponseException(ApiResponse::error('Periode tidak aktif, KRS tidak bisa diubah.', 409, 'period_closed'));
+            }
+            KrsCancellation::cancel($krs, $request->user(), $request, $input['reason']);
+
+            return $krs;
+        });
+
+        Notifier::safely(fn () => Notifier::send($krs->student_id, 'krs', 'KRS dibatalkan Staf Akademik', "Alasan: {$input['reason']}.", '/krs'));
+
+        // KRS sekarang draf (milik mahasiswa), jadi tidak ada detail yang dikembalikan kepada staf.
+        return ApiResponse::success(null, 'KRS dibatalkan.');
+    }
 
     public function index(Request $request): JsonResponse
     {
@@ -442,7 +408,7 @@ class KrsController extends Controller
         if ($krs === null) {
             return [];
         }
-        $labels = ['krs.save' => 'Pilihan kelas disimpan', 'krs.submit' => 'KRS diajukan', 'krs.withdraw' => 'Pengajuan ditarik', 'krs.cancel' => 'KRS dibatalkan setelah disetujui',
+        $labels = ['krs.save' => 'Pilihan kelas disimpan', 'krs.submit' => 'KRS diajukan', 'krs.withdraw' => 'Pengajuan ditarik', 'krs.cancel' => 'KRS dibatalkan',
             'krs.override' => 'Diubah Staf Akademik', 'krs.pa_decision' => 'Keputusan Dosen PA', 'krs.head_decision' => 'Keputusan Staf Prodi',
             'krs.auto_withdraw' => 'Ditarik otomatis (akun tidak aktif)'];
         $logs = AuditLog::where('object_type', 'krs')->where('object_id', $krs->id)->whereIn('action', array_keys($labels))->orderBy('created_at')->orderBy('id')->get();

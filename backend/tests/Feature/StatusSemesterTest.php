@@ -100,9 +100,8 @@ class StatusSemesterTest extends TestCase
         $this->postJson('/api/v1/status-requests/mine', ['type' => 'cuti', 'reason' => self::ALASAN])->assertStatus(409)->assertJsonPath('error.type', 'no_active_period');
         $this->period->update(['status' => 'aktif']);
 
-        $krs = Krs::create(['student_id' => $this->mhs->id, 'period_id' => $this->period->id, 'status' => 'diajukan']);
-        $this->postJson('/api/v1/status-requests/mine', ['type' => 'cuti', 'reason' => self::ALASAN])->assertStatus(409)->assertJsonPath('error.type', 'krs_active');
-        $krs->update(['status' => 'draf']);
+        // KRS yang sudah diajukan tidak menghalangi pengajuan cuti: mahasiswa tidak bisa membatalkannya sendiri.
+        Krs::create(['student_id' => $this->mhs->id, 'period_id' => $this->period->id, 'status' => 'diajukan']);
         $this->postJson('/api/v1/status-requests/mine', ['type' => 'cuti', 'reason' => self::ALASAN, 'status' => 'disetujui', 'student_id' => 'x'])->assertCreated()->assertJsonPath('data.status', 'diajukan');
         $this->postJson('/api/v1/status-requests/mine', ['type' => 'berhenti_studi', 'reason' => self::ALASAN])->assertStatus(409)->assertJsonPath('error.type', 'open_request');
         $this->assertSame(1, UserNotification::where('user_id', $this->dosen->id)->where('kind', 'status')->count());
@@ -241,5 +240,15 @@ class StatusSemesterTest extends TestCase
         $this->masuk('stafakademik');
         $this->getJson('/api/v1/status-requests?status=ditolak')->assertOk()->assertJsonCount(0, 'data');
         $this->assertNotNull($p);
+    }
+
+    public function test_cuti_disetujui_membatalkan_krs_periode_itu(): void
+    {
+        $krs = Krs::create(['student_id' => $this->mhs->id, 'period_id' => $this->period->id, 'status' => 'disetujui']);
+        $id = $this->ajukan();
+        $this->assertSame('disetujui', $krs->fresh()->status);   // belum berubah selama cuti masih menunggu
+        $this->setujui($id);
+        $this->assertSame('draf', $krs->fresh()->status);
+        $this->assertSame(1, AuditLog::where('action', 'krs.cancel')->where('object_id', $krs->id)->count());
     }
 }

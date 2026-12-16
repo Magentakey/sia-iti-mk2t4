@@ -76,6 +76,21 @@ export default function KrsReviewPage() {
     }
   }
 
+  async function cancelKrs() {
+    const reason = window.prompt('Batalkan seluruh KRS ini? Tulis alasan atau nomor surat (min. 5 karakter). Kursi dilepas dan KRS kembali menjadi draf.');
+    if (!reason) return;
+    setDetail((x) => ({ ...x, saving: true, error: '' }));
+    try {
+      await api(`/krs/${detail.krs.id}/cancel`, { method: 'POST', body: { reason } });
+      setDetail(null);
+      setNotice('KRS dibatalkan.');
+      load();
+    } catch (err) {
+      const d = err.payload?.error?.details;
+      setDetail((x) => ({ ...x, saving: false, error: d?.reason?.[0] || err.message }));
+    }
+  }
+
   useEffect(() => {
     const k0 = detail?.krs;
     if (!k0 || user.role !== 'staf_akademik' || k0.status !== 'disetujui') return;
@@ -203,6 +218,11 @@ export default function KrsReviewPage() {
                     <Button key={c.id} type="button" variant="secondary" disabled={detail.saving} onClick={() => override('remove', c.id)}>Lepas {c.courseCode}</Button>
                   ))}
                 </div>
+              </div>
+            )}
+            {user.role === 'staf_akademik' && ['diajukan', 'disetujui_pa', 'disetujui'].includes(k.status) && (
+              <div>
+                <Button type="button" variant="secondary" disabled={detail.saving} onClick={cancelKrs}>Batalkan KRS</Button>
               </div>
             )}
             {k.myStage && (

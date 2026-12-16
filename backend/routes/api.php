@@ -264,14 +264,13 @@ Route::prefix('v1')->group(function () {
             Route::get('/krs/mine/options', [KrsController::class, 'options']);
             Route::put('/krs/mine/classes', [KrsController::class, 'saveClasses']);
             Route::post('/krs/mine/submit', [KrsController::class, 'submit']);
-            Route::post('/krs/mine/withdraw', [KrsController::class, 'withdraw']);
-            Route::post('/krs/mine/cancel', [KrsController::class, 'cancel'])->middleware('permission:krs.cancel');
         });
         Route::middleware('permission:krs.read')->group(function () {
             Route::get('/krs', [KrsController::class, 'index']);
             Route::get('/krs/{id}', [KrsController::class, 'show']);
             Route::get('/krs/{id}/history', [KrsController::class, 'history']);
         });
+        Route::post('/krs/{id}/cancel', [KrsController::class, 'cancel'])->middleware('permission:krs.override');
         Route::post('/krs/{id}/override', [KrsController::class, 'override'])->middleware('permission:krs.override');
         Route::post('/krs/{id}/decision', [KrsController::class, 'decision'])->middleware('permission:krs.decide');
 

@@ -6,7 +6,7 @@ import { fmtDate, KRS_STATUS } from './krsShared';
 import { scheduleText } from './scheduleShared';
 
 /**
- * KRS saya: isi KRS yang sudah disimpan, status, dan aksi (perbarui, ajukan, tarik, batalkan).
+ * KRS saya: isi KRS yang sudah disimpan, status, dan aksi (perbarui, ajukan). Setelah diajukan tidak bisa dibatalkan sendiri.
  * Memilih kelas ada di halaman Pilih mata kuliah (/krs/pilih). Kontrak: /krs/mine.
  */
 export default function KrsPage() {
@@ -51,9 +51,9 @@ export default function KrsPage() {
     }
   }
 
-  const onCancel = () => {
-    const reason = window.prompt('Batalkan KRS yang sudah disetujui? Tulis alasan pembatalan (min. 5 karakter). KRS kembali menjadi draf dan kursi dilepas.');
-    if (reason) run('/krs/mine/cancel', { reason }, 'KRS dibatalkan. KRS kembali menjadi draf.');
+  const onSubmit = () => {
+    if (!window.confirm('Ajukan KRS? Setelah diajukan, KRS tidak bisa dibatalkan sendiri.')) return;
+    run('/krs/mine/submit', undefined, 'KRS diajukan dan menunggu validasi Dosen PA.');
   };
 
   const columns = [
@@ -88,6 +88,11 @@ export default function KrsPage() {
       {state?.billingBlocked && (
         <Alert tone="warning">Tagihan periode ini belum lunas, jadi KRS belum bisa diajukan. Lihat menu Tagihan saya, atau hubungi Staf Keuangan untuk dispensasi.</Alert>
       )}
+      {['diajukan', 'disetujui_pa', 'disetujui'].includes(status) && (
+        <p className="t-body muted">
+          KRS yang sudah diajukan tidak bisa dibatalkan sendiri. Bila berhalangan, ajukan cuti di menu <Link to="/status-semester">Status semester</Link> atau kirim surat ke Staf Akademik.
+        </p>
+      )}
       {status === 'diajukan' && <Alert tone="info">KRS Anda menunggu validasi Dosen PA.</Alert>}
       {status === 'disetujui_pa' && <Alert tone="info">Dosen PA sudah menyetujui. KRS menunggu validasi Staf Prodi.</Alert>}
       {status === 'ditolak' && krs && (
@@ -117,15 +122,11 @@ export default function KrsPage() {
           <>
             <Button variant="secondary" onClick={() => navigate('/krs/pilih')} disabled={busy}>{classes.length ? 'Perbarui' : 'Pilih mata kuliah'}</Button>
             {classes.length > 0 && (
-              <Button onClick={() => run('/krs/mine/submit', undefined, 'KRS diajukan dan menunggu validasi Dosen PA.')} disabled={busy || !state.hasAdvisor || state.billingBlocked}>
+              <Button onClick={onSubmit} disabled={busy || !state.hasAdvisor || state.billingBlocked}>
                 {busy ? 'Memproses...' : 'Ajukan KRS'}
               </Button>
             )}
           </>
-        )}
-        {status === 'diajukan' && <Button variant="secondary" onClick={() => run('/krs/mine/withdraw', undefined, 'Pengajuan ditarik. KRS kembali menjadi draf.')} disabled={busy}>Tarik pengajuan</Button>}
-        {(status === 'disetujui_pa' || status === 'disetujui') && (state?.krsOpen || state?.krsChangeOpen) && (
-          <Button variant="secondary" onClick={onCancel} disabled={busy}>Batalkan KRS</Button>
         )}
       </div>
       {classes.length > 0 && <p className="t-body muted" style={{ marginTop: 'var(--space-12)' }}>Jadwal pertemuan lengkap ada di menu <Link to="/jadwal">Jadwal</Link>.</p>}

@@ -154,7 +154,6 @@ class KrsTest extends TestCase
 
         $this->getJson('/api/v1/krs/mine')->assertStatus($mine ? 200 : 403);
         $this->putJson('/api/v1/krs/mine/classes', ['classIds' => []])->assertStatus($mine ? 200 : 403);
-        $this->postJson('/api/v1/krs/mine/withdraw')->assertStatus($mine ? 409 : 403); // KRS sudah ada (draf kosong): tidak bisa ditarik
         $this->getJson('/api/v1/krs')->assertStatus($baca ? 200 : 403);
         $this->getJson("/api/v1/krs/{$id}")->assertStatus($baca ? 404 : 403);
         // Dosen dan Staf Prodi lolos izin, lalu 404 karena KRS tidak ada; role lain 403.
@@ -338,32 +337,26 @@ class KrsTest extends TestCase
         $this->assertSame('draf', Krs::where('student_id', $m2->id)->firstOrFail()->status);
     }
 
-    public function test_tarik_krs_melepas_kursi_dan_hanya_saat_diajukan(): void
+    public function test_mahasiswa_tidak_bisa_menarik_atau_membatalkan_krs(): void
     {
         $a = $this->kelas('K1', 3, 1);
-        $m2 = $this->mhsBaru('mhs2');
-
-        $this->ajukan($this->mhs, [$a]);
-        $this->masuk($m2);
-        $this->pilih([$a])->assertOk();
-        $this->postJson('/api/v1/krs/mine/submit')->assertStatus(409)->assertJsonPath('error.type', 'quota_full');
-
+        $id = $this->ajukan($this->mhs, [$a]);
         $this->masuk($this->mhs);
-        $this->postJson('/api/v1/krs/mine/withdraw')->assertOk()->assertJsonPath('data.status', 'draf');
+        $this->postJson('/api/v1/krs/mine/withdraw')->assertNotFound();
+        $this->postJson('/api/v1/krs/mine/cancel', ['reason' => 'Salah pilih'])->assertForbidden();   // cocok dengan rute staf
+        $this->postJson("/api/v1/krs/{$id}/cancel", ['reason' => 'Salah pilih'])->assertStatus(403);
+        $this->pilih([])->assertStatus(409);
+        $this->assertSame(1, $this->filled($a));
+    }
+
+    public function test_staf_akademik_membatalkan_krs_menunggu_dan_melepas_kursi(): void
+    {
+        $a = $this->kelas('K1', 3, 1);
+        $id = $this->ajukan($this->mhs, [$a]);
+        $this->batalkanOlehStaf($id)->assertOk();
         $this->assertSame(0, $this->filled($a));
-        $this->postJson('/api/v1/krs/mine/withdraw')->assertStatus(409)->assertJsonPath('error.type', 'invalid_status');
-
-        // Kursi yang lepas bisa diambil mahasiswa lain.
-        $this->masuk($m2);
-        $this->postJson('/api/v1/krs/mine/submit')->assertOk();
-        $this->assertSame(1, $this->filled($a));
-
-        // Setelah disetujui PA tidak bisa ditarik (pembatalan menyusul).
-        $this->masuk($this->pa);
-        $this->postJson('/api/v1/krs/'.Krs::where('student_id', $m2->id)->value('id').'/decision', ['decision' => 'setuju'])->assertOk();
-        $this->masuk($m2);
-        $this->postJson('/api/v1/krs/mine/withdraw')->assertStatus(409);
-        $this->assertSame(1, $this->filled($a));
+        $this->assertSame('draf', Krs::findOrFail($id)->status);
+        $this->batalkanOlehStaf($id)->assertNotFound();   // sudah draf
     }
 
     // ---- Keputusan dua tahap ----
@@ -621,8 +614,9 @@ class KrsTest extends TestCase
         $b = $this->kelas('K2');
         $this->masuk($this->mhs);
         $this->pilih([$a])->assertOk();
-        $this->postJson('/api/v1/krs/mine/submit')->assertOk();
-        $this->postJson('/api/v1/krs/mine/withdraw')->assertOk();
+        $first = $this->postJson('/api/v1/krs/mine/submit')->assertOk()->json('data.id');
+        $this->batalkanOlehStaf($first)->assertOk();
+        $this->masuk($this->mhs);
         $this->pilih([$a, $b])->assertOk();
         $id = $this->postJson('/api/v1/krs/mine/submit')->assertOk()->json('data.id');
         $this->masuk($this->pa);
@@ -634,7 +628,7 @@ class KrsTest extends TestCase
 
         $this->assertCount(2, $log('krs.save'));
         $this->assertCount(2, $log('krs.submit'));
-        $this->assertCount(1, $log('krs.withdraw'));
+        $this->assertCount(1, $log('krs.cancel'));
         $this->assertSame([$this->mhs->id], $log('krs.submit')->pluck('user_id')->unique()->values()->all());
         $this->assertTrue($log('krs.submit')->contains(fn ($l) => count($l->new_values['classIds']) === 2 && $l->new_values['totalCredits'] === 6));
 
@@ -710,8 +704,7 @@ class KrsTest extends TestCase
         }
         $this->assertSame(3, $this->filled($a));
 
-        $this->masuk($mahasiswa[0]);
-        $this->postJson('/api/v1/krs/mine/withdraw')->assertOk();
+        $this->batalkanOlehStaf($ids[0])->assertOk();
         $this->masuk($this->pa);
         $this->postJson("/api/v1/krs/{$ids[1]}/decision", ['decision' => 'tolak', 'note' => 'x'])->assertOk();
         $this->assertSame(1, $this->filled($a));
@@ -747,5 +740,12 @@ class KrsTest extends TestCase
         // Mahasiswa tanpa prodi tidak melihat kelas apa pun.
         $this->masuk($this->akun(Role::Mahasiswa, null, 'mhs-kosong'));
         $this->getJson('/api/v1/class-offerings')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    private function batalkanOlehStaf(string $id)
+    {
+        $this->masuk('stafakademik');
+
+        return $this->postJson("/api/v1/krs/{$id}/cancel", ['reason' => 'Surat halangan 12/2026']);
     }
 }

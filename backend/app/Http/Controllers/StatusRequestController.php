@@ -12,6 +12,7 @@ use App\Support\AcademicRelations;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\InactiveStudentKrs;
+use App\Support\KrsCancellation;
 use App\Support\Listing;
 use App\Support\Notifier;
 use App\Support\Sessions;
@@ -73,9 +74,6 @@ class StatusRequestController extends Controller
                 if ($input['type'] === 'cuti') {
                     if (StudentStatus::leaveCount($me->id) >= StudentStatusRequest::MAX_LEAVE) {
                         throw ValidationException::withMessages(['type' => 'Batas cuti akademik '.StudentStatusRequest::MAX_LEAVE.' semester sudah terpakai.']);
-                    }
-                    if (Krs::where('student_id', $me->id)->where('period_id', $period->id)->whereIn('status', Krs::HOLDING)->exists()) {
-                        throw new HttpResponseException(ApiResponse::error('KRS periode ini sedang berjalan. Tarik atau batalkan KRS lebih dulu sebelum mengajukan cuti.', 409, 'krs_active'));
                     }
                 }
                 $r = StudentStatusRequest::create($input + ['student_id' => $me->id, 'period_id' => $period->id, 'status' => 'diajukan']);
@@ -162,6 +160,9 @@ class StatusRequestController extends Controller
             if ($to === 'disetujui' && $r->type === 'berhenti_studi') {
                 $this->applyResignation($r);
             }
+            if ($to === 'disetujui' && $r->type === 'cuti') {
+                $this->applyLeave($r);
+            }
             Audit::record("status_request.{$stage}_decision", actor: $user, request: $request, objectType: 'status_request', objectId: $r->id,
                 old: ['status' => $needs], new: ['status' => $to, 'type' => $r->type], reason: $input['note'] ?? null);
 
@@ -182,6 +183,15 @@ class StatusRequestController extends Controller
         });
 
         return ApiResponse::success(self::item($r->load(['student:id,name,identity_number', 'period']), true), 'Keputusan tersimpan.');
+    }
+
+    /** Cuti yang disetujui Dekan: KRS periode itu yang sudah diajukan atau disetujui dibatalkan otomatis. */
+    private function applyLeave(StudentStatusRequest $r): void
+    {
+        $krs = Krs::where('student_id', $r->student_id)->where('period_id', $r->period_id)->whereIn('status', Krs::HOLDING)->lockForUpdate()->first();
+        if ($krs !== null) {
+            KrsCancellation::cancel($krs, request()->user(), request(), 'Cuti akademik disetujui');
+        }
     }
 
     /** Berhenti studi yang disetujui Dekan: akun dinonaktifkan, Dosen PA diakhiri, semua sesi dicabut. */

@@ -3,9 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicPeriod;
-use App\Models\Attendance;
 use App\Models\AuditLog;
-use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\ClassSchedule;
 use App\Models\Course;
@@ -94,9 +92,11 @@ class KrsOverrideTest extends TestCase
         return (int) ClassOffering::whereKey($k->id)->value('filled');
     }
 
-    private function batal(array $body = ['reason' => 'Salah memilih kelas'])
+    private function batal(Krs $krs, array $body = ['reason' => 'Surat halangan 12/2026'])
     {
-        return $this->postJson('/api/v1/krs/mine/cancel', $body);
+        $this->masuk('stafakademik');
+
+        return $this->postJson("/api/v1/krs/{$krs->id}/cancel", $body);
     }
 
     private function override(Krs $krs, string $aksi, ClassOffering $k, string $alasan = 'Persetujuan dekan fakultas')
@@ -109,7 +109,7 @@ class KrsOverrideTest extends TestCase
     public function test_butuh_login(): void
     {
         $this->app['auth']->forgetGuards();
-        $this->postJson('/api/v1/krs/mine/cancel', [])->assertStatus(401);
+        $this->postJson('/api/v1/krs/'.Str::ulid().'/cancel', [])->assertStatus(401);
         $this->postJson('/api/v1/krs/'.Str::ulid().'/override', [])->assertStatus(401);
     }
 
@@ -118,19 +118,19 @@ class KrsOverrideTest extends TestCase
     {
         $this->masuk($username);
         // Body kosong: yang lolos izin berhenti di validasi (422) atau data (404/409); yang ditolak izin 403.
-        $this->assertSame($batal === 403, $this->postJson('/api/v1/krs/mine/cancel', [])->status() === 403);
+        $this->assertSame($batal === 403, $this->postJson('/api/v1/krs/'.Str::ulid().'/cancel', [])->status() === 403);
         $this->assertSame($override === 403, $this->postJson('/api/v1/krs/'.Str::ulid().'/override', [])->status() === 403);
     }
 
     public static function role(): array
     {
         return [
-            'mahasiswa' => ['mahasiswa01', 200, 403], 'dosen' => ['dosen01', 403, 403], 'staf akademik' => ['stafakademik', 403, 200],
+            'mahasiswa' => ['mahasiswa01', 403, 403], 'dosen' => ['dosen01', 403, 403], 'staf akademik' => ['stafakademik', 200, 200],
             'staf prodi' => ['stafprodi', 403, 403], 'admin' => ['admin', 403, 403], 'pimpinan' => ['pimpinan', 403, 403],
         ];
     }
 
-    // ---- Pembatalan oleh Mahasiswa ----
+    // ---- Pembatalan oleh Staf Akademik ----
 
     public function test_batal_krs_disetujui_melepas_kursi_dan_kembali_draf(): void
     {
@@ -139,67 +139,40 @@ class KrsOverrideTest extends TestCase
         $krs = $this->disetujui($this->mhs, [$a, $b]);
         $krs->forceFill(['pa_note' => 'oke', 'pa_decided_at' => now()])->save();
 
-        $this->masuk($this->mhs);
-        $this->batal()->assertOk()->assertJsonPath('data.status', 'draf');
+        // Berlaku juga di luar jendela KRS.
+        $this->period->update(['krs_close_at' => now()->subHour()]);
+        $this->batal($krs)->assertOk();
         $this->assertSame(0, $this->terisi($a));
         $this->assertSame(0, $this->terisi($b));
         $krs->refresh();
+        $this->assertSame('draf', $krs->status);
         $this->assertNull($krs->pa_note);
         $this->assertNull($krs->pa_decided_at);
         $this->assertSame(2, $krs->classes()->count());       // pilihan tetap ada di draf
 
         $log = AuditLog::where('action', 'krs.cancel')->sole();
-        $this->assertSame('Salah memilih kelas', $log->reason);
+        $this->assertSame('Surat halangan 12/2026', $log->reason);
         $this->assertSame('disetujui', $log->old_values['status']);
     }
 
-    public function test_batal_butuh_alasan_dan_status_disetujui(): void
+    public function test_batal_butuh_alasan_dan_periode_aktif(): void
     {
         $a = $this->kelas();
-        $krs = $this->disetujui($this->mhs, [$a], 'diajukan');
-        $this->masuk($this->mhs);
-        $this->batal([])->assertStatus(422);
-        $this->batal(['reason' => 'abc'])->assertStatus(422);
-        $this->batal()->assertStatus(409)->assertJsonPath('error.type', 'invalid_status');
-        $krs->update(['status' => 'draf']);
-        $this->batal()->assertStatus(409);
+        $krs = $this->disetujui($this->mhs, [$a], 'disetujui_pa');
+        $this->batal($krs, [])->assertStatus(422);
+        $this->batal($krs, ['reason' => 'abc'])->assertStatus(422);
+        $this->period->update(['status' => 'selesai']);
+        $this->batal($krs)->assertStatus(409)->assertJsonPath('error.type', 'period_closed');
         $this->assertSame(1, $this->terisi($a));
-    }
-
-    public function test_batal_hanya_pada_jendela_krs_atau_jendela_perubahan(): void
-    {
-        $a = $this->kelas();
-        $this->disetujui($this->mhs, [$a]);
-        $this->period->update(['krs_close_at' => now()->subHour()]);
-        $this->masuk($this->mhs);
-        $this->batal()->assertStatus(409)->assertJsonPath('error.type', 'krs_closed');
-        $this->assertSame(1, $this->terisi($a));
-
-        $this->period->update(['krs_change_open_at' => now()->subHour(), 'krs_change_close_at' => now()->addHour()]);
-        $this->batal()->assertOk();
-        $this->assertSame(0, $this->terisi($a));
-    }
-
-    public function test_batal_ditolak_bila_kelas_sudah_berjalan(): void
-    {
-        $a = $this->kelas();
-        $krs = $this->disetujui($this->mhs, [$a]);
-        $p = ClassMeeting::create(['class_id' => $a->id, 'number' => 1, 'meeting_date' => '2026-12-01', 'start_minute' => 480, 'end_minute' => 600, 'created_by' => $this->dosen->id]);
-        Attendance::create(['meeting_id' => $p->id, 'student_id' => $this->mhs->id, 'status' => 'hadir', 'recorded_by' => $this->dosen->id]);
-        $this->masuk($this->mhs);
-        $this->batal()->assertStatus(409)->assertJsonPath('error.type', 'krs_in_use');
-        $this->assertSame('disetujui', $krs->fresh()->status);
-        $this->assertSame(1, $this->terisi($a));
-        $this->assertSame(0, AuditLog::where('action', 'krs.cancel')->count());
     }
 
     public function test_batal_ditolak_bila_sudah_ada_nilai(): void
     {
         $a = $this->kelas();
-        $this->disetujui($this->mhs, [$a]);
+        $krs = $this->disetujui($this->mhs, [$a]);
         DB::table('class_grades')->insert(['id' => (string) Str::ulid(), 'class_id' => $a->id, 'student_id' => $this->mhs->id, 'final_score' => 80, 'letter' => 'AB', 'points' => 3.5, 'created_at' => now(), 'updated_at' => now()]);
         $this->masuk($this->mhs);
-        $this->batal()->assertStatus(409)->assertJsonPath('error.type', 'krs_in_use');
+        $this->batal($krs)->assertStatus(409)->assertJsonPath('error.type', 'krs_in_use');
     }
 
     // ---- Override Staf Akademik: tambah ----
