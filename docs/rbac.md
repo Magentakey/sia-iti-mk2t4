@@ -109,7 +109,7 @@ Aksi yang sudah tercatat: `auth.login_success`, `auth.login_failed`, `auth.accou
 - Admin tidak bisa mengubah role atau menonaktifkan akunnya sendiri.
 - Dosen yang masih mengampu kelas tidak bisa dipindah role.
 - Hanya field yang tervalidasi yang disimpan (E-02): `id`, `googleEmail`, `photoUrl`, `remember_token`, dan field asing diabaikan.
-- Dosen yang Kaprodi atau masih Dosen PA tidak bisa dinonaktifkan, diganti role, atau dipindah prodi (422); mahasiswa yang dinonaktifkan atau diganti role otomatis kehilangan Dosen PA aktifnya.
+- Dosen yang Kaprodi atau masih Dosen PA tidak bisa dinonaktifkan, diganti role, atau dipindah prodi (422); mahasiswa yang dinonaktifkan atau diganti role otomatis kehilangan Dosen PA aktifnya. Sejak v1.30.4 KRS-nya yang menunggu keputusan (`diajukan`, `disetujui_pa`) juga ditarik menjadi draf dan kursinya dilepas (audit `krs.auto_withdraw`); itu berlaku juga saat berhenti studi atau yudisium disetujui. KRS `disetujui` tidak diubah. Keputusan atas KRS mahasiswa nonaktif dijawab 409 `student_inactive`.
 - Belum ada: 2FA wajib untuk role berhak tinggi, penghapusan akun (sengaja tidak ada; pakai `status: nonaktif`).
 
 ## Profil sendiri (`PATCH /me`, cukup login)

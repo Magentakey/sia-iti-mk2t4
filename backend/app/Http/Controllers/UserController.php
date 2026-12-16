@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\AcademicRelations;
 use App\Support\ApiResponse;
 use App\Support\Audit;
+use App\Support\InactiveStudentKrs;
 use App\Support\Listing;
 use App\Support\Sessions;
 use Illuminate\Http\JsonResponse;
@@ -152,6 +153,8 @@ class UserController extends Controller
         // Mahasiswa yang dinonaktifkan atau berganti role tidak lagi punya Dosen PA aktif.
         if ($wasStudent && ($roleChanged || $deactivated)) {
             AdvisorAssignment::where('student_id', $user->id)->whereNull('ended_at')->update(['ended_at' => now()]);
+            // KRS yang menunggu keputusan ditarik menjadi draf: kursi dilepas dan antrean Dosen PA dan Staf Prodi bersih.
+            InactiveStudentKrs::withdrawFor($user, $request->user(), $request);
         }
 
         // Role berubah atau akun dinonaktifkan: semua token dicabut agar berlaku seketika.

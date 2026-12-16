@@ -1004,7 +1004,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Status bukan disetujui (`invalid_status`), periode tidak aktif (`period_closed`), atau kelas sudah berjalan (`krs_in_use`)
+          description: Status bukan disetujui (`invalid_status`), periode tidak aktif (`period_closed`), kelas sudah berjalan (`krs_in_use`), atau menambah kelas untuk mahasiswa yang sudah tidak aktif (`student_inactive`)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
@@ -1039,7 +1039,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Status tidak sesuai tahap (`invalid_status`)
+          description: Status tidak sesuai tahap (`invalid_status`) atau mahasiswa sudah tidak aktif (`student_inactive`)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }

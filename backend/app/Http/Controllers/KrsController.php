@@ -15,6 +15,7 @@ use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\BillingRules;
 use App\Support\CreditLimit;
+use App\Support\InactiveStudentKrs;
 use App\Support\KrsRules;
 use App\Support\Listing;
 use App\Support\Notifier;
@@ -286,6 +287,9 @@ class KrsController extends Controller
                 return ApiResponse::error('Periode tidak aktif, KRS tidak bisa diubah.', 409, 'period_closed');
             }
             $student = $krs->student;
+            if ($input['action'] === 'add' && ! InactiveStudentKrs::isActive($student)) {
+                return ApiResponse::error('Mahasiswa ini sudah tidak aktif, kelas tidak bisa ditambahkan.', 409, 'student_inactive');
+            }
             $current = $krs->classes()->with(['course', 'schedules'])->get();
             $oldIds = $current->pluck('id')->sort()->values()->all();
             $new = ['action' => $input['action'], 'classId' => $input['classId']];
@@ -371,12 +375,12 @@ class KrsController extends Controller
             ->when(in_array($user->role, [Role::Dosen, Role::StafProdi], true) && filter_var($request->query('needsAction', false), FILTER_VALIDATE_BOOLEAN), function ($q) use ($user) {
                 if ($user->role === Role::StafProdi) {
                     // Tahap kedua: KRS disetujui PA di prodi Staf Prodi (scoped() sudah membatasi prodinya).
-                    $q->where('krs.status', Krs::DISETUJUI_PA);
+                    $q->where('krs.status', Krs::DISETUJUI_PA)->whereHas('student', fn ($s) => $s->where('status', 'aktif'));
 
                     return;
                 }
                 [$advisees] = $this->dosenScope($user);
-                $q->where('krs.status', Krs::DIAJUKAN)->whereIn('krs.student_id', $advisees);
+                $q->where('krs.status', Krs::DIAJUKAN)->whereIn('krs.student_id', $advisees)->whereHas('student', fn ($s) => $s->where('status', 'aktif'));
             });
 
         if ($term = $request->query('q')) {
@@ -439,7 +443,8 @@ class KrsController extends Controller
             return [];
         }
         $labels = ['krs.save' => 'Pilihan kelas disimpan', 'krs.submit' => 'KRS diajukan', 'krs.withdraw' => 'Pengajuan ditarik', 'krs.cancel' => 'KRS dibatalkan setelah disetujui',
-            'krs.override' => 'Diubah Staf Akademik', 'krs.pa_decision' => 'Keputusan Dosen PA', 'krs.head_decision' => 'Keputusan Staf Prodi'];
+            'krs.override' => 'Diubah Staf Akademik', 'krs.pa_decision' => 'Keputusan Dosen PA', 'krs.head_decision' => 'Keputusan Staf Prodi',
+            'krs.auto_withdraw' => 'Ditarik otomatis (akun tidak aktif)'];
         $logs = AuditLog::where('object_type', 'krs')->where('object_id', $krs->id)->whereIn('action', array_keys($labels))->orderBy('created_at')->orderBy('id')->get();
         $names = User::whereIn('id', $logs->pluck('user_id')->filter()->unique())->pluck('name', 'id');
 
@@ -492,6 +497,11 @@ class KrsController extends Controller
                 $values = ['status' => $approve ? Krs::DISETUJUI : Krs::DITOLAK, 'head_decided_by' => $user->id, 'head_decided_at' => now(), 'head_note' => $note];
             } else {
                 throw new ModelNotFoundException;
+            }
+
+            // Mahasiswa yang tidak lagi aktif tidak punya KRS yang bisa diputuskan (data lama sebelum v1.30.4).
+            if (! InactiveStudentKrs::isActive($krs->student)) {
+                throw new HttpResponseException(ApiResponse::error('Mahasiswa ini sudah tidak aktif, KRS tidak bisa diputuskan.', 409, 'student_inactive'));
             }
 
             $old = ['status' => $krs->status];

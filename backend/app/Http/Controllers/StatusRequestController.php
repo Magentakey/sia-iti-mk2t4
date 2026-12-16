@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\AcademicRelations;
 use App\Support\ApiResponse;
 use App\Support\Audit;
+use App\Support\InactiveStudentKrs;
 use App\Support\Listing;
 use App\Support\Notifier;
 use App\Support\Sessions;
@@ -189,6 +190,7 @@ class StatusRequestController extends Controller
         $student = User::whereKey($r->student_id)->lockForUpdate()->firstOrFail();
         $student->forceFill(['status' => 'nonaktif'])->save();
         AdvisorAssignment::where('student_id', $student->id)->whereNull('ended_at')->update(['ended_at' => now()]);
+        InactiveStudentKrs::withdrawFor($student, request()->user(), request());
         Sessions::revokeAll($student);
     }
 

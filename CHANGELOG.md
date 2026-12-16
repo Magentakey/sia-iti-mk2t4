@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 20:00 16/12/2026 · v1.30.4 · KRS menunggu keputusan milik mahasiswa nonaktif
+- **Celah yang ditutup:** KRS yang sedang `diajukan` atau `disetujui_pa` tetap hidup setelah mahasiswanya dinonaktifkan. Kursi kelas tertahan selamanya, Dosen PA sudah tidak berwenang (penugasan diakhiri) sehingga KRS macet, dan Staf Prodi masih bisa menyetujuinya menjadi `disetujui` untuk akun yang sudah nonaktif.
+- **Otomatis saat nonaktif:** menonaktifkan akun mahasiswa (Admin), mengganti rolenya, berhenti studi yang disetujui Dekan, dan yudisium yang disetujui kini menarik KRS yang menunggu menjadi `draf`, melepas kursi, dan membersihkan keputusan tahap sebelumnya. Audit baru `krs.auto_withdraw` (pelaku, status asal, alasan "Akun mahasiswa tidak aktif"), tampil di riwayat KRS. KRS `disetujui`, `draf`, dan `ditolak` tidak diubah.
+- **Penjaga di server:** keputusan Dosen PA atau Staf Prodi atas KRS mahasiswa nonaktif dijawab 409 `student_inactive` (setelah pemeriksaan cakupan, jadi pihak di luar cakupan tetap 404). Antrean `needsAction` tidak memuat mahasiswa nonaktif. Staf Akademik tidak bisa menambah kelas lewat override ke KRS mahasiswa nonaktif (409 `student_inactive`); melepas kelas tetap boleh supaya kursi bisa dibersihkan.
+- **Data lama:** `php artisan krs:withdraw-inactive` (opsi `--dry-run`) menarik KRS menunggu milik akun yang sudah nonaktif sebelum versi ini, aman diulang, audit dengan pelaku `system`. Jalankan `--dry-run` dulu di database yang sudah berisi data. Tanpa migrasi.
+- Dokumen: `openapi.yaml`, `rbac.md`, `domain.md`. Tidak ada perubahan frontend.
+- Tes: `KrsInactiveStudentTest` (baru, 16 tes: penarikan per status, kursi, audit dan riwayat, ganti role, berhenti studi, data lama 409 dan 404, antrean, override, perintah pembersih, aktif kembali). Uji mutasi empat kerusakan sengaja (penjaga keputusan dicopot, penarikan saat nonaktif dicopot, kursi tidak dilepas, filter antrean dicopot) membuat tes gagal. Jalur yudisium memakai pembantu yang sama tetapi belum punya tes sendiri. Belum diuji di browser.
+
 ### 19:00 16/12/2026 · v1.30.3 · Riwayat KRS per semester dan formulir EDOM
 - **Perbaikan EDOM:** menekan "Isi" membuat halaman putih kosong (`data.questions.map is not a function`) karena pertanyaan dikirim sebagai objek. `GET /evaluations/mine` kini mengirim `questions` sebagai daftar `{key, text}`. Bug ada sejak v1.27.0.
 - **Riwayat KRS:** halaman kini menampilkan KRS semua semester beserta mata kuliah, SKS, dosen, dan status, lewat `GET /krs/mine/semesters`. Sebelumnya hanya catatan perubahan periode aktif (tetap ada di bagian bawah).

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\BillingRules;
+use App\Support\InactiveStudentKrs;
 use App\Support\Listing;
 use App\Support\Notifier;
 use App\Support\Sessions;
@@ -95,6 +96,7 @@ class GraduationController extends Controller
                 $r->snapshot = $req;
                 $student->forceFill(['status' => 'nonaktif'])->save();
                 AdvisorAssignment::where('student_id', $student->id)->whereNull('ended_at')->update(['ended_at' => now()]);
+                InactiveStudentKrs::withdrawFor($student, $request->user(), $request);
                 Sessions::revokeAll($student);
             }
             $r->update(['status' => $ok ? 'disetujui' : 'ditolak', 'note' => $input['note'] ?? null, 'decided_by' => $request->user()->id, 'decided_at' => now(), 'snapshot' => $r->snapshot]);
