@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Verifikasi keaslian surat lewat QR (publik, tanpa login, hanya baca). Menampilkan sesedikit mungkin: nomor, jenis,
  * tanggal terbit, penanda tangan, serta nama dan NIM pemohon yang disamarkan; tanpa isi surat, prodi, atau nilai (I-01).
+ * Surat yang dicabut hanya menampilkan nomor, jenis, dan tanggal (tanpa alasan, tanpa data pemohon).
  * Kode salah, format salah, dan surat yang tidak terbit dijawab 404 yang sama persis supaya kode tidak bisa dienumerasi.
  */
 class PublicLetterVerifyController extends Controller
@@ -26,13 +27,25 @@ class PublicLetterVerifyController extends Controller
         if ($letter === null) {
             return $this->plain(ApiResponse::error('Surat tidak ditemukan.', 404, 'not_found'));
         }
+        if ($letter->revoked_at !== null) {
+            // Dicabut: hanya nomor, jenis, dan tanggal; alasan pencabutan tidak pernah ditampilkan.
+            $this->touch($letter);
+
+            return $this->plain(ApiResponse::success([
+                'status' => 'dicabut',
+                'letterNumber' => $letter->letter_number,
+                'typeLabel' => LetterType::where('code', $letter->type)->value('label') ?? $letter->type,
+                'issuedAt' => $letter->issued_at->toDateString(),
+                'revokedAt' => $letter->revoked_at->toDateString(),
+            ], 'Surat dicabut.'));
+        }
         if (! LetterSigner::isValid($letter)) {
             // Isi atau tanda tangan tidak cocok: tampilkan hanya statusnya dan catat untuk ditelusuri.
             Log::warning('letter.verify.invalid', ['letter_id' => $letter->id]);
 
             return $this->plain(ApiResponse::success(['status' => 'tidak_sah'], 'Surat tidak sah.'));
         }
-        DB::table('letter_requests')->where('id', $letter->id)->update(['verify_count' => DB::raw('verify_count + 1'), 'last_verified_at' => now()]);
+        $this->touch($letter);
 
         $content = $letter->content;
         $field = function (string $label) use ($content): string {
@@ -57,6 +70,11 @@ class PublicLetterVerifyController extends Controller
             'holderIdentity' => self::maskIdentity($field('NIM')),
             'signedAt' => $letter->signed_at?->toIso8601String(),
         ], 'Surat sah.'));
+    }
+
+    private function touch(LetterRequest $letter): void
+    {
+        DB::table('letter_requests')->where('id', $letter->id)->update(['verify_count' => DB::raw('verify_count + 1'), 'last_verified_at' => now()]);
     }
 
     /** Respons publik tidak di-cache dan tidak diindeks mesin pencari. */

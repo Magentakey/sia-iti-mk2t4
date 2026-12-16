@@ -145,6 +145,9 @@ class LetterController extends Controller
         $letter = DB::transaction(function () use ($request, $id, $input) {
             // Di luar cakupan (prodi lain, atau jenis yang bukan wewenang Staf Prodi) dijawab 404.
             $l = $this->scoped($request->user())->whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($l->revoked_at !== null) {
+                throw new HttpResponseException(ApiResponse::error('Surat sudah dicabut, status tidak bisa diubah.', 409, 'invalid_state'));
+            }
             $from = $l->status;
             $to = ['selesai' => 'selesai', 'tolak' => 'ditolak', 'diambil' => 'diambil'][$input['action']];
             $allowed = ['diproses' => ['selesai', 'ditolak'], 'selesai' => ['diambil']][$from] ?? [];
@@ -198,6 +201,39 @@ class LetterController extends Controller
         return ApiResponse::success(self::item($letter->load('student:id,name,identity_number'), true, $labels), 'Status pengajuan diperbarui.');
     }
 
+    /** Cabut surat yang sudah terbit (Staf Akademik, alasan wajib). Halaman verifikasi QR langsung menyatakan "dicabut" dan cetak ditutup. */
+    public function revoke(Request $request, string $id): JsonResponse
+    {
+        $input = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:300']]);
+        $reason = trim($input['reason']);
+        if (mb_strlen($reason) < 5) {
+            throw ValidationException::withMessages(['reason' => 'Alasan pencabutan minimal 5 karakter.']);
+        }
+
+        $letter = DB::transaction(function () use ($request, $id, $reason) {
+            $l = $this->scoped($request->user())->whereKey($id)->lockForUpdate()->firstOrFail();
+            if (! in_array($l->status, ['selesai', 'diambil'], true)) {
+                throw new HttpResponseException(ApiResponse::error("Pengajuan berstatus {$l->status}, hanya surat yang sudah terbit yang bisa dicabut.", 409, 'invalid_state'));
+            }
+            if ($l->revoked_at !== null) {
+                throw new HttpResponseException(ApiResponse::error('Surat sudah dicabut.', 409, 'invalid_state'));
+            }
+            $l->update(['revoked_at' => now(), 'revoked_reason' => $reason, 'revoked_by' => $request->user()->id]);
+            Audit::record('letter.revoke', actor: $request->user(), request: $request, objectType: 'letter_request', objectId: $l->id,
+                old: ['revoked' => false], new: ['revoked' => true, 'letterNumber' => $l->letter_number], reason: $reason);
+
+            return $l;
+        });
+
+        $labels = LetterType::labels();
+        Notifier::safely(function () use ($letter, $labels) {
+            $label = $labels[$letter->type] ?? $letter->type;
+            Notifier::send($letter->student_id, 'surat', 'Surat dicabut', "{$label} nomor {$letter->letter_number} dicabut dan tidak berlaku lagi. Hubungi Biro Akademik untuk keterangan.", '/surat');
+        });
+
+        return ApiResponse::success(self::item($letter->load('student:id,name,identity_number'), true, $labels), 'Surat dicabut.');
+    }
+
     /** Templat surat untuk dicetak mahasiswa (hanya miliknya, hanya setelah selesai). */
     public function mineDocument(Request $request, string $id): JsonResponse
     {
@@ -218,6 +254,9 @@ class LetterController extends Controller
     {
         if (! in_array($l->status, ['selesai', 'diambil'], true)) {
             throw new HttpResponseException(ApiResponse::error('Surat belum diterbitkan.', 409, 'not_ready'));
+        }
+        if ($l->revoked_at !== null) {
+            throw new HttpResponseException(ApiResponse::error('Surat sudah dicabut dan tidak bisa dicetak.', 409, 'revoked'));
         }
 
         return [
@@ -264,7 +303,7 @@ class LetterController extends Controller
             'copies' => $l->copies, 'details' => $l->details,
             'status' => $l->status, 'letterNumber' => $l->letter_number, 'note' => $l->note,
             'createdAt' => $l->created_at?->toIso8601String(), 'decidedAt' => $l->decided_at?->toIso8601String(),
-            'issuedAt' => $l->issued_at?->toIso8601String(),
+            'issuedAt' => $l->issued_at?->toIso8601String(), 'revokedAt' => $l->revoked_at?->toIso8601String(),
         ];
         if (! $staff) {
             return $row;
@@ -274,6 +313,7 @@ class LetterController extends Controller
         return $row + [
             'studentName' => $l->student?->name, 'studentIdentity' => $l->student?->identity_number,
             'waitingDays' => $waiting, 'overdue' => $waiting !== null && $waiting >= (int) config('letters.sla_days'),
+            'revokedReason' => $l->revoked_reason, 'signed' => $l->verify_code !== null,
         ];
     }
 }

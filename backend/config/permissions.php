@@ -80,6 +80,8 @@ return [
     'letter.read' => [Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
     'letter.manage' => [Role::StafAkademik->value, Role::StafProdi->value],
     'letter.types' => [Role::StafAkademik->value],
+    // Cabut surat yang sudah terbit (v1.30.1): hanya Staf Akademik, dengan alasan.
+    'letter.revoke' => [Role::StafAkademik->value],
     // Kartu ujian (hanya Mahasiswa, dihitung server dari presensi dan tagihan).
     'exam_card.own' => [Role::Mahasiswa->value],
     // Konsultasi Dosen PA: thread per mahasiswa; Dosen hanya mahasiswa bimbingan aktifnya (relasi dicek di controller).

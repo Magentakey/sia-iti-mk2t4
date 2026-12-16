@@ -17,6 +17,7 @@ diubah, tanpa login. Tanda tangan manual pada hasil cetak tetap ada.
 | Hasil | Ditampilkan |
 |---|---|
 | Sah | nomor, jenis, tanggal terbit, institusi, penanda tangan, nama dan NIM pemohon **tersamar** (`B*** S***`, `2023****45`) |
+| Dicabut | nomor, jenis, tanggal terbit, dan tanggal pencabutan. Alasan dan data pemohon tidak ditampilkan |
 | Tidak sah | hanya status. Isi atau tanda tangan tidak cocok; server mencatat peringatan `letter.verify.invalid` |
 | Tidak ditemukan (404) | satu pesan yang sama untuk kode salah, format salah, atau surat yang tidak terbit |
 
@@ -41,11 +42,29 @@ Ganti `LETTER_SIGNING_KEY_ID` dan `LETTER_SIGNING_KEY` dengan hasil `letters:key
 surat lama tetap sah: `LETTER_OLD_PUBLIC_KEYS={"k1":"<kunci publik k1>"}`. Tanpa itu surat yang ditandatangani kunci lama tampil
 "tidak sah". Kunci publik boleh disimpan di mana saja; kunci privat tidak.
 
+## Mencabut surat (v1.30.1)
+Hanya Staf Akademik: tombol **Cabut** di halaman Pengajuan surat (surat berstatus selesai atau diambil), alasan wajib minimal 5
+karakter. Setelah dicabut halaman verifikasi QR menyatakan **Dicabut**, cetak ditutup (409 `revoked`), status tidak bisa diubah, dan
+mahasiswa diberi notifikasi tanpa alasan. Dicatat di audit `letter.revoke`. Pencabutan tidak bisa dibatalkan; bila surat perlu
+diterbitkan ulang, ajukan surat baru.
+
+## Memberi kode pada surat lama (v1.30.1)
+Surat yang terbit sebelum v1.30.0 tidak punya QR. Setelah kunci diatur:
+
+```
+php artisan letters:sign-existing --dry-run
+php artisan letters:sign-existing
+```
+
+Hanya surat yang isinya sudah dibekukan yang ditandatangani (isi beku itulah yang dijamin). Surat lama tanpa isi beku dilewati karena
+isinya akan dibangun dari data sekarang, bukan dari yang dulu dicetak; surat yang dicabut juga dilewati. Perintah aman dijalankan
+berulang (surat yang sudah berkode tidak disentuh) dan dicatat di audit `letter.sign` dengan pelaku `system`. Surat yang sudah
+tercetak sebelumnya tidak berubah; QR baru muncul saat surat dicetak ulang.
+
 ## Batas yang perlu diketahui
 - Ini bukti keaslian internal, **bukan tanda tangan elektronik tersertifikasi** (BSrE, Privy, VIDA). Cocok untuk surat keterangan
   kampus yang diverifikasi lewat QR. Dokumen yang wajib TTE tersertifikasi membutuhkan integrasi penyedia tersendiri.
 - Surat yang terbit sebelum v1.30.0 tidak punya QR dan tetap bisa dicetak seperti biasa.
-- Pencabutan surat (halaman verifikasi menampilkan "Dicabut") dan pemberian kode untuk surat lama dijadwalkan di v1.30.1.
 - Isi surat dibekukan: mengubah data mahasiswa sesudah terbit tidak membatalkan surat.
 
 ## Ancaman yang disentuh

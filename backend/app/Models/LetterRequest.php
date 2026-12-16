@@ -16,7 +16,7 @@ class LetterRequest extends Model
     {
         return [
             'decided_at' => 'datetime', 'issued_at' => 'datetime', 'details' => 'array', 'content' => 'array',
-            'signed_at' => 'datetime', 'last_verified_at' => 'datetime',
+            'signed_at' => 'datetime', 'last_verified_at' => 'datetime', 'revoked_at' => 'datetime',
         ];
     }
 

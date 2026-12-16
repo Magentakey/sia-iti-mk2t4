@@ -2540,13 +2540,37 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /letters/{id}/revoke:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Surat']
+      operationId: revokeLetter
+      summary: "Cabut surat yang sudah terbit (hanya Staf Akademik, izin `letter.revoke`). Alasan wajib 5 sampai 300 karakter"
+      description: >
+        Hanya status `selesai` atau `diambil` yang belum dicabut; selain itu 409 `invalid_state`. Status surat tidak berubah, pencabutan
+        ditandai `revokedAt` (dan `revokedReason` untuk staf). Setelah dicabut: halaman verifikasi QR menjawab `dicabut`, templat cetak
+        409 `revoked`, dan perubahan status 409. Mahasiswa diberi notifikasi tanpa alasan. Audit `letter.revoke`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 300 } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Pengajuan tidak ditemukan }
+        '409': { description: Belum terbit atau sudah dicabut (`invalid_state`) }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /letters/mine/{id}/document:
     parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
     get:
       tags: ['Surat']
       operationId: getMyLetterDocument
-      summary: "Templat surat milik sendiri untuk dicetak lewat browser. Hanya `selesai` atau `diambil` (selain itu 409 `not_ready`). `data.verification` (`code`, `url`, `signedAt`) bila surat bertanda tangan digital, selain itu `null`"
+      summary: "Templat surat milik sendiri untuk dicetak lewat browser. Hanya `selesai` atau `diambil` (selain itu 409 `not_ready`; surat dicabut 409 `revoked`). `data.verification` (`code`, `url`, `signedAt`) bila surat bertanda tangan digital, selain itu `null`"
       responses:
         '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -2573,7 +2597,8 @@ paths:
       summary: "Verifikasi keaslian surat dari QR (publik, tanpa login, 30 per menit per IP)"
       description: >
         Respons 200 dengan `data.status` `sah` memuat `letterNumber`, `typeLabel`, `issuedAt`, `institution`, `signerTitle`, `signerName`,
-        `holderName` dan `holderIdentity` (disamarkan), serta `signedAt`. `data.status` `tidak_sah` (isi atau tanda tangan tidak cocok)
+        `holderName` dan `holderIdentity` (disamarkan), serta `signedAt`. `data.status` `dicabut` memuat `letterNumber`, `typeLabel`, `issuedAt`, dan `revokedAt` saja
+        (tanpa alasan dan tanpa data pemohon). `data.status` `tidak_sah` (isi atau tanda tangan tidak cocok)
         hanya memuat status. Kode salah, format salah, dan surat yang tidak terbit dijawab 404 `not_found` yang sama persis.
         Tanpa isi surat, keperluan, prodi, nilai, id, hash, atau tanda tangan. Respons `noindex` dan `no-store`.
       security: []

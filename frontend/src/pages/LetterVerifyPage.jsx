@@ -32,6 +32,18 @@ export default function LetterVerifyPage() {
             <Alert>Isi atau tanda tangan surat ini tidak cocok dengan catatan kami. Jangan percaya surat ini dan hubungi Biro Akademik.</Alert>
           </>
         )}
+        {d?.status === 'dicabut' && (
+          <>
+            <Badge tone="danger">Dicabut</Badge>
+            <dl className="verify-list">
+              <dt>Nomor surat</dt><dd>{d.letterNumber}</dd>
+              <dt>Jenis surat</dt><dd>{d.typeLabel}</dd>
+              <dt>Tanggal terbit</dt><dd>{fmtDay(d.issuedAt)}</dd>
+              <dt>Dicabut pada</dt><dd>{fmtDay(d.revokedAt)}</dd>
+            </dl>
+            <Alert>Surat ini sudah dicabut dan tidak berlaku lagi. Hubungi Biro Akademik bila ada pertanyaan.</Alert>
+          </>
+        )}
         {d?.status === 'sah' && (
           <>
             <Badge tone="success">Sah</Badge>

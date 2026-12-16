@@ -59,6 +59,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `letter.read` | | | ya | ya | ya | | | |
 | `letter.manage` | | | ya | ya | | | | |
 | `letter.types` | | | ya | | | | | |
+| `letter.revoke` | | | ya | | | | | |
 | `exam_card.own` | ya | | | | | | | |
 | `advisory.own` | ya | | | | | | | |
 | `advisory.advisor` | | ya | | | | | | |
@@ -88,6 +89,8 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 Catatan v1.25.0: `notification.own` untuk semua role (hanya notifikasi sendiri; milik orang lain dijawab 404). Foto profil (`/me/photo`) dan `/me` hanya butuh login (daftar `LOGIN_ONLY` di `AuthorizationTest`). Detail pertemuan dan komentar memakai `schedule.mine` (Mahasiswa dan Dosen), lalu dibatasi lagi per kelas: Dosen pengampu atau Mahasiswa dengan KRS diajukan, disetujui_pa, atau disetujui di kelas itu.
 
 Catatan v1.30.0: `GET /public/letters/verify/{code}` (verifikasi QR surat) sengaja publik tanpa izin; hanya baca, data minimal dan tersamar, 404 seragam, 30 per menit per IP. Ia terdaftar di `PUBLIC_ROUTES` pada `RouteAccessTest`. Penerbitan dan cetak surat tetap memakai `letter.manage` dan `letter.own`.
+
+Catatan v1.30.1: `letter.revoke` (cabut surat yang sudah terbit) hanya Staf Akademik, dengan alasan wajib dan audit `letter.revoke`. Staf Prodi tetap memproses surat wewenang prodinya tetapi tidak mencabut.
 
 Izin tulis master data mengikuti ringkasan peran di `openapi.yaml` (misalnya periode hanya Staf Akademik). Matriks ini draf awal dari openapi dan domain. Tim perlu menyetujui sebelum modul terkait dibangun.
 

@@ -118,6 +118,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/letters/{id}/decision', [LetterController::class, 'decision']);
             Route::get('/letters/{id}/document', [LetterController::class, 'document']);
         });
+        Route::post('/letters/{id}/revoke', [LetterController::class, 'revoke'])->middleware(['permission:letter.revoke', 'throttle:20,1']);
         Route::middleware('permission:letter.types')->group(function () {
             Route::post('/letter-types', [LetterTypeController::class, 'store']);
             Route::patch('/letter-types/{id}', [LetterTypeController::class, 'update']);

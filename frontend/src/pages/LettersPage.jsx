@@ -45,13 +45,18 @@ export function LettersMinePage() {
   const cols = [
     { key: 'typeLabel', header: 'Jenis' }, { key: 'purpose', header: 'Keperluan' },
     { key: 'createdAt', header: 'Diajukan', render: (r) => fmtDate(r.createdAt) },
-    { key: 'status', header: 'Status', render: (r) => <Badge tone={GENERIC_STATUS[r.status][1]}>{GENERIC_STATUS[r.status][0]}</Badge> },
+    { key: 'status', header: 'Status', render: (r) => (
+      <>
+        <Badge tone={GENERIC_STATUS[r.status][1]}>{GENERIC_STATUS[r.status][0]}</Badge>
+        {r.revokedAt && <> <Badge tone="danger">Dicabut</Badge></>}
+      </>
+    ) },
     { key: 'letterNumber', header: 'Nomor surat', render: (r) => r.letterNumber || '-' },
-    { key: 'note', header: 'Catatan', render: (r) => r.note || '-' },
+    { key: 'note', header: 'Catatan', render: (r) => (r.revokedAt ? 'Surat dicabut. Hubungi Biro Akademik.' : r.note || '-') },
     { key: '_a', header: '', render: (r) => (
       <>
         {r.status === 'diproses' && <Button variant="secondary" onClick={() => cancel(r)}>Batalkan</Button>}
-        {['selesai', 'diambil'].includes(r.status) && <Button variant="secondary" onClick={() => navigate(`/surat/${r.id}/cetak`)}>Cetak templat</Button>}
+        {['selesai', 'diambil'].includes(r.status) && !r.revokedAt && <Button variant="secondary" onClick={() => navigate(`/surat/${r.id}/cetak`)}>Cetak templat</Button>}
       </>
     ) },
   ];
@@ -138,10 +143,12 @@ export function LettersManagePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const canDecide = ['staf_akademik', 'staf_prodi'].includes(user.role);
+  const canRevoke = user.role === 'staf_akademik';
   const [f, setF] = useState({ status: 'diproses', type: '', q: '', from: '', to: '', overdue: '' });
   const { rows, meta, loading, error, setPage, reload } = usePaged('/letters', f);
   const [types, setTypes] = useState([]);
   const [sel, setSel] = useState(null);
+  const [rev, setRev] = useState(null);
   const [notice, setNotice] = useState('');
   const [exporting, setExporting] = useState(false);
   const loadTypes = useCallback(() => api('/letter-types').then((r) => setTypes(r.data)).catch(() => setTypes([])), []);
@@ -156,6 +163,14 @@ export function LettersManagePage() {
     } catch (err) { const g = firstErrors(err); setSel((s) => ({ ...s, saving: false, error: g.note || g.action || err.message })); }
   }
 
+  async function revoke() {
+    setRev((x) => ({ ...x, saving: true, error: '' }));
+    try {
+      await api(`/letters/${rev.item.id}/revoke`, { method: 'POST', body: { reason: rev.reason.trim() } });
+      setRev(null); setNotice('Surat dicabut.'); reload();
+    } catch (err) { const g = firstErrors(err); setRev((x) => ({ ...x, saving: false, error: g.reason || err.message })); }
+  }
+
   async function exportCsv() {
     setExporting(true);
     try {
@@ -168,7 +183,7 @@ export function LettersManagePage() {
         if (page >= res.meta.totalPages) break;
       }
       const head = ['NIM', 'Nama', 'Jenis', 'Keperluan', 'Salinan', 'Status', 'Nomor surat', 'Diajukan', 'Menunggu (hari)'];
-      const lines = [head, ...all.map((r) => [r.studentIdentity, r.studentName, r.typeLabel, r.purpose, r.copies, GENERIC_STATUS[r.status][0], r.letterNumber, r.createdAt?.slice(0, 10), r.waitingDays])];
+      const lines = [head, ...all.map((r) => [r.studentIdentity, r.studentName, r.typeLabel, r.purpose, r.copies, r.revokedAt ? 'Dicabut' : GENERIC_STATUS[r.status][0], r.letterNumber, r.createdAt?.slice(0, 10), r.waitingDays])];
       const blob = new Blob([`\uFEFF${lines.map((l) => l.map(csvCell).join(',')).join('\r\n')}`], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'rekap-pengajuan-surat.csv'; a.click(); URL.revokeObjectURL(a.href);
@@ -182,14 +197,16 @@ export function LettersManagePage() {
     { key: 'status', header: 'Status', render: (r) => (
       <>
         <Badge tone={GENERIC_STATUS[r.status][1]}>{GENERIC_STATUS[r.status][0]}</Badge>
+        {r.revokedAt && <> <Badge tone="danger">Dicabut</Badge></>}
         {r.waitingDays !== null && <> <Badge tone={r.overdue ? 'danger' : 'neutral'}>{r.waitingDays} hari{r.overdue ? ' (terlambat)' : ''}</Badge></>}
       </>
     ) },
     { key: 'letterNumber', header: 'Nomor', render: (r) => r.letterNumber || '-' },
     { key: '_a', header: '', render: (r) => (
       <>
-        {canDecide && ['diproses', 'selesai'].includes(r.status) && <Button variant="secondary" onClick={() => setSel({ item: r, note: '', error: '' })}>Proses</Button>}
-        {canDecide && ['selesai', 'diambil'].includes(r.status) && <Button variant="secondary" onClick={() => navigate(`/akademik/surat/${r.id}/cetak`)}>Cetak templat</Button>}
+        {canDecide && !r.revokedAt && ['diproses', 'selesai'].includes(r.status) && <Button variant="secondary" onClick={() => setSel({ item: r, note: '', error: '' })}>Proses</Button>}
+        {canDecide && !r.revokedAt && ['selesai', 'diambil'].includes(r.status) && <Button variant="secondary" onClick={() => navigate(`/akademik/surat/${r.id}/cetak`)}>Cetak templat</Button>}
+        {canRevoke && !r.revokedAt && ['selesai', 'diambil'].includes(r.status) && <Button variant="secondary" onClick={() => setRev({ item: r, reason: '', error: '' })}>Cabut</Button>}
       </>
     ) },
   ];
@@ -210,6 +227,15 @@ export function LettersManagePage() {
       </div>
       <DataTable columns={cols} rows={rows} loading={loading} meta={meta} onPage={setPage} />
       {user.role === 'staf_akademik' && <LetterTypesPanel types={types} reload={loadTypes} />}
+      {rev && (
+        <Modal title={`Cabut surat ${rev.item.letterNumber}`} onClose={() => setRev(null)}
+          footer={<Button disabled={rev.saving || rev.reason.trim().length < 5} onClick={revoke}>Cabut surat</Button>}>
+          {rev.error && <Alert>{rev.error}</Alert>}
+          <p>{rev.item.typeLabel} · {rev.item.studentName}</p>
+          <Alert tone="warning">Surat tidak berlaku lagi: halaman verifikasi QR menyatakan dicabut, cetak ditutup, dan mahasiswa diberi tahu. Tidak bisa dibatalkan.</Alert>
+          <Textarea label="Alasan pencabutan (minimal 5 karakter)" value={rev.reason} onChange={(e) => setRev({ ...rev, reason: e.target.value })} />
+        </Modal>
+      )}
       {sel && (
         <Modal title={`${sel.item.typeLabel} · ${sel.item.studentName}`} onClose={() => setSel(null)}
           footer={<>
