@@ -2831,7 +2831,7 @@ paths:
     get:
       tags: ['EDOM']
       operationId: getMyEvaluations
-      summary: "Kuesioner EDOM per kelas. Nilai kelas tertahan di `GET /grades/mine` sampai diisi"
+      summary: "Kuesioner EDOM untuk kelas di KRS periode aktif yang disetujui, beserta `krsStatus`. Nilai kelas itu tertahan di `GET /grades/mine` sampai diisi"
       responses:
         '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -2852,6 +2852,8 @@ paths:
         '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: 'Kelas di luar KRS periode aktif' }
+        '409': { description: '`krs_not_approved` atau `already_submitted`' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
   /class-offerings/{id}/evaluation:

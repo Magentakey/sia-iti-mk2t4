@@ -36,11 +36,19 @@ class EvaluationTest extends TestCase
     {
         parent::setUp();
         $this->seed();
-        $this->period = AcademicPeriod::create(['academic_year' => '2026/2027', 'semester' => 'ganjil', 'status' => 'selesai']);
+        $this->period = AcademicPeriod::create(['academic_year' => '2026/2027', 'semester' => 'ganjil', 'status' => 'aktif']);
         $this->dosen = User::where('username', 'dosen01')->firstOrFail();
         $this->mhs = User::where('username', 'mahasiswa01')->firstOrFail();
         $this->kelas = $this->buatKelas('TI101', 4);
         $this->nilai($this->mhs, $this->kelas, 80, 'B', 3.0);
+        $this->ikutKrs($this->mhs, $this->kelas);
+    }
+
+    private function ikutKrs(User $m, ClassOffering $k, string $status = 'disetujui'): void
+    {
+        $krs = Krs::firstOrCreate(['student_id' => $m->id, 'period_id' => $k->period_id], ['status' => $status]);
+        $krs->update(['status' => $status]);
+        DB::table('krs_items')->insert(['krs_id' => $krs->id, 'class_id' => $k->id]);
     }
 
     private function masuk(string|User $user): void
@@ -86,6 +94,7 @@ class EvaluationTest extends TestCase
     {
         $k2 = $this->buatKelas('TI102', 2);
         $this->nilai($this->mhs, $k2, 90, 'A', 4.0);
+        $this->ikutKrs($this->mhs, $k2);
 
         $this->masuk($this->mhs);
         $res = $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpa', null)->assertJsonPath('data.gpaPartial', true)->assertJsonCount(0, 'data.transcript')->assertJsonCount(2, 'data.pendingEvaluations');
@@ -142,8 +151,7 @@ class EvaluationTest extends TestCase
     public function test_kelas_krs_disetujui_boleh_dievaluasi_sebelum_nilai_terbit(): void
     {
         $berjalan = $this->buatKelas('TI103', 3);
-        $krs = Krs::create(['student_id' => $this->mhs->id, 'period_id' => $this->period->id, 'status' => 'disetujui']);
-        DB::table('krs_items')->insert(['krs_id' => $krs->id, 'class_id' => $berjalan->id]);
+        $this->ikutKrs($this->mhs, $berjalan);
         $this->masuk($this->mhs);
         $this->getJson('/api/v1/evaluations/mine')->assertOk()->assertJsonCount(2, 'data.items');
         $this->postJson('/api/v1/evaluations/'.$berjalan->id, $this->jawab())->assertCreated();
@@ -198,5 +206,40 @@ class EvaluationTest extends TestCase
         $si = StudyProgram::where('code', 'SI')->firstOrFail();
         $kelasSi = $this->buatKelas('SI101', 3, $this->dosen, $si);
         $this->getJson('/api/v1/class-offerings/'.$kelasSi->id.'/evaluation')->assertStatus(404);
+    }
+
+    public function test_krs_belum_disetujui_tidak_bisa_membuka_atau_mengisi_edom(): void
+    {
+        $url = '/api/v1/evaluations/'.$this->kelas->id;
+        $this->masuk($this->mhs);
+        foreach (['draf', 'diajukan', 'disetujui_pa', 'ditolak'] as $status) {
+            Krs::where('student_id', $this->mhs->id)->update(['status' => $status]);
+            $this->getJson('/api/v1/evaluations/mine')->assertOk()->assertJsonPath('data.krsStatus', $status)->assertJsonCount(0, 'data.items');
+            $this->postJson($url, $this->jawab())->assertStatus(409)->assertJsonPath('error.type', 'krs_not_approved');
+        }
+        $this->assertSame(0, EvaluationResponse::count());
+    }
+
+    public function test_hanya_kelas_krs_periode_aktif_nilai_periode_lalu_tidak_tertahan(): void
+    {
+        $lalu = AcademicPeriod::create(['academic_year' => '2025/2026', 'semester' => 'genap', 'status' => 'selesai']);
+        $lama = $this->buatKelas('TI090', 2);
+        $lama->update(['period_id' => $lalu->id]);
+        $this->nilai($this->mhs, $lama, 90, 'A', 4.0);
+        $this->ikutKrs($this->mhs, $lama);
+
+        $this->masuk($this->mhs);
+        $this->getJson('/api/v1/evaluations/mine')->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.courseCode', 'TI101');
+        $this->postJson('/api/v1/evaluations/'.$lama->id, $this->jawab())->assertStatus(404);
+        $res = $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonCount(1, 'data.transcript')->assertJsonCount(1, 'data.pendingEvaluations');
+        $this->assertSame('TI090', $res->json('data.transcript.0.courseCode'));
+    }
+
+    public function test_tanpa_periode_aktif_tidak_ada_kewajiban_edom(): void
+    {
+        $this->period->update(['status' => 'selesai']);
+        $this->masuk($this->mhs);
+        $this->getJson('/api/v1/evaluations/mine')->assertOk()->assertJsonPath('data.krsStatus', null)->assertJsonCount(0, 'data.items');
+        $this->getJson('/api/v1/grades/mine')->assertOk()->assertJsonPath('data.gpaPartial', false)->assertJsonCount(1, 'data.transcript');
     }
 }

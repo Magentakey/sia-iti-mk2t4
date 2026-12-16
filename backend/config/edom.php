@@ -2,7 +2,8 @@
 
 /*
 | Kuesioner evaluasi dosen oleh mahasiswa (EDOM). Skala 1 (sangat kurang) sampai 5 (sangat baik).
-| Nilai kelas baru terbuka di KHS dan transkrip mahasiswa setelah kuesioner kelas itu diisi.
+| Hanya kelas di KRS periode aktif yang sudah disetujui yang dievaluasi.
+| Nilai kelas tersebut baru terbuka di KHS dan transkrip mahasiswa setelah kuesioner kelas itu diisi.
 | Hasil untuk dosen hanya berupa rata-rata dan baru tampil bila penjawab minimal `min_respondents` (anonimitas).
 */
 return [

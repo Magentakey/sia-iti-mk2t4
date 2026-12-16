@@ -16,8 +16,7 @@ class Transcript
     private static function rows(string $studentId, bool $evaluatedOnly = false): array
     {
         return DB::table('class_grades as g')
-            ->when($evaluatedOnly, fn ($q) => $q->whereExists(fn ($e) => $e->selectRaw('1')->from('evaluation_responses as e')
-                ->whereColumn('e.student_id', 'g.student_id')->whereColumn('e.class_id', 'g.class_id')))
+            ->when($evaluatedOnly, fn ($q) => $q->whereNotIn('g.class_id', array_column(self::pendingEvaluations($studentId), 'classId')))
             ->join('class_offerings as c', 'c.id', '=', 'g.class_id')
             ->join('courses as k', 'k.id', '=', 'c.course_id')
             ->join('academic_periods as p', 'p.id', '=', 'c.period_id')
@@ -59,8 +58,8 @@ class Transcript
     }
 
     /**
-     * Riwayat nilai. Dengan $evaluatedOnly (tampilan mahasiswa sendiri) hanya kelas yang kuesioner EDOM-nya sudah diisi
-     * yang ikut; kelas lain disebut di `pendingEvaluations`. IPK pada tampilan itu dihitung dari yang terlihat saja
+     * Riwayat nilai. Dengan $evaluatedOnly (tampilan mahasiswa sendiri) kelas periode berjalan yang kuesioner EDOM-nya
+     * belum diisi tidak ikut dan disebut di `pendingEvaluations`. IPK pada tampilan itu dihitung dari yang terlihat saja
      * dan ditandai `gpaPartial`, supaya angka tidak membocorkan nilai yang masih tertahan.
      */
     public static function for(User|string $student, bool $evaluatedOnly = false): array
@@ -126,7 +125,7 @@ class Transcript
         return $out;
     }
 
-    /** Kelas dengan nilai terkunci yang kuesioner EDOM-nya belum diisi mahasiswa (nilainya tertahan). */
+    /** Kelas dengan nilai terkunci yang kuesioner EDOM-nya belum diisi mahasiswa (nilainya tertahan). Hanya kelas di KRS periode aktif yang disetujui. */
     public static function pendingEvaluations(string $studentId): array
     {
         return DB::table('class_grades as g')
@@ -134,6 +133,7 @@ class Transcript
             ->join('courses as k', 'k.id', '=', 'c.course_id')
             ->join('academic_periods as p', 'p.id', '=', 'c.period_id')
             ->where('g.student_id', $studentId)
+            ->whereIn('g.class_id', EvaluationRules::classIds($studentId))
             ->whereNotExists(fn ($e) => $e->selectRaw('1')->from('evaluation_responses as e')->whereColumn('e.student_id', 'g.student_id')->whereColumn('e.class_id', 'g.class_id'))
             ->orderBy('p.academic_year')->orderBy('p.semester')->orderBy('k.code')
             ->get(['g.class_id', 'k.code', 'k.name', 'c.name as class_name'])

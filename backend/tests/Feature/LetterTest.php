@@ -186,6 +186,8 @@ class LetterTest extends TestCase
         $this->postJson('/api/v1/letters', ['type' => 'keterangan_nilai', 'purpose' => 'Daftar beasiswa'])->assertStatus(422);
 
         $k = $this->beriNilai($this->mhs, false);
+        $krs = Krs::firstOrCreate(['student_id' => $this->mhs->id, 'period_id' => $this->period->id], ['status' => Krs::DISETUJUI]);
+        DB::table('krs_items')->insert(['krs_id' => $krs->id, 'class_id' => $k->id]);
         $this->postJson('/api/v1/letters', ['type' => 'keterangan_nilai', 'purpose' => 'Daftar beasiswa'])->assertStatus(422);
 
         DB::table('evaluation_responses')->insert(['id' => (string) Str::ulid(), 'student_id' => $this->mhs->id, 'class_id' => $k->id, 'answers' => json_encode(['materi' => 5])]);

@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 17:00 16/12/2026 · v1.30.2 · EDOM hanya untuk KRS periode aktif yang disetujui
+- **Perbaikan:** halaman Evaluasi dosen hanya memuat kelas di KRS periode aktif. Sebelumnya kelas dari semua periode dan semua kelas yang sudah bernilai ikut muncul.
+- **Syarat KRS:** kuesioner baru bisa dibuka dan diisi setelah KRS berstatus `disetujui` (tahap Dosen PA dan Staf Prodi selesai). Selain itu halaman menampilkan peringatan, dan pengiriman dijawab 409 `krs_not_approved`. Kelas di luar KRS periode aktif dijawab 404.
+- **Perubahan perilaku:** nilai yang tertahan karena EDOM kini hanya nilai kelas periode aktif. Nilai periode lalu terbuka di KHS dan transkrip walau EDOM-nya belum diisi, dan tidak lagi menahan surat keterangan nilai.
+- `GET /evaluations/mine` menambah `krsStatus`. Aturan dipusatkan di `app/Support/EvaluationRules.php`. Tanpa migrasi.
+- Tes: `EvaluationTest` ditambah 3 tes (KRS belum disetujui, periode lalu, tanpa periode aktif). Belum diuji di browser.
+
 ### 15:30 16/12/2026 · v1.30.1 · Pencabutan surat dan kode untuk surat lama
 - **Cabut surat:** tombol Cabut di halaman Pengajuan surat (hanya Staf Akademik), `POST /letters/{id}/revoke` dengan alasan wajib 5 sampai 300 karakter. Hanya surat berstatus selesai atau diambil yang belum dicabut; status surat tidak berubah, pencabutan ditandai terpisah (`revokedAt`, `revokedReason` hanya untuk staf). Izin baru `letter.revoke`, audit `letter.revoke`, mahasiswa diberi notifikasi tanpa alasan. Tidak bisa dibatalkan.
 - **Dampak pencabutan:** halaman verifikasi QR menjawab **Dicabut** (hanya nomor, jenis, tanggal terbit, tanggal pencabutan; tanpa alasan dan tanpa data pemohon, tetap "dicabut" walau isi diubah di database); templat cetak untuk mahasiswa dan staf dijawab 409 `revoked`; perubahan status (mis. tandai diambil) ditolak 409. Tombol Proses dan Cetak disembunyikan untuk surat dicabut, penanda "Dicabut" muncul di daftar mahasiswa dan staf serta ekspor CSV.

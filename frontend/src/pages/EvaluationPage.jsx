@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { Alert, Badge, Button, DataTable, Modal, PageHeader } from '../components/ui';
 import { firstErrors, Textarea } from './recordsShared';
@@ -33,7 +33,11 @@ export function EvaluationMinePage() {
       <PageHeader title="Evaluasi dosen (EDOM)" subtitle="Isi kuesioner tiap kelas. Jawaban anonim bagi dosen; nilai kelas terbuka setelah Anda mengisi." />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
+      {data && data.krsStatus !== 'disetujui' ? (
+        <Alert tone="warning">Evaluasi dosen baru bisa dibuka setelah KRS periode aktif Anda disetujui. <Link to="/krs">Buka KRS</Link></Alert>
+      ) : (
       <DataTable columns={cols} rows={(data?.items || []).map((r) => ({ ...r, id: r.classId }))} loading={!data && !error} empty="Tidak ada kelas yang perlu dievaluasi." />
+      )}
       {form && (
         <Modal wide title={`${form.item.courseName} · ${form.item.lecturerName}`} onClose={() => setForm(null)}
           footer={<><Button variant="secondary" onClick={() => setForm(null)}>Batal</Button><Button disabled={form.saving} onClick={submit}>Kirim</Button></>}>
