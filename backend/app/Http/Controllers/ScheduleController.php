@@ -12,6 +12,7 @@ use App\Models\Room;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\LearningSchedule;
+use App\Support\MeetingChange;
 use App\Support\MeetingPlanner;
 use App\Support\ProgramScope;
 use App\Support\ScheduleRules;
@@ -101,6 +102,12 @@ class ScheduleController extends Controller
             }
             // Pertemuan yang belum tersentuh mengikuti jadwal baru; yang sudah dipindah atau diisi tetap.
             MeetingPlanner::sync($class);
+            $changed = $old->map(fn ($s) => $s->label().' @'.$s->room_id)->sort()->values()->all()
+                !== ClassSchedule::where('class_id', $class->id)->get()->map(fn ($s) => $s->label().' @'.$s->room_id)->sort()->values()->all();
+            if ($changed) {
+                // Melempar kesalahan membatalkan seluruh transaksi, jadwal lama tetap.
+                ScheduleRules::assertNoClashWithMovedMeetings($class);
+            }
             $fresh = ClassSchedule::with('room')->where('class_id', $class->id)->orderBy('day')->orderBy('start_minute')->get();
 
             Audit::record(
@@ -108,6 +115,10 @@ class ScheduleController extends Controller
                 old: ['slots' => $old->map(fn ($s) => $s->label().' @'.$s->room_id)->all()],
                 new: ['slots' => $fresh->map(fn ($s) => $s->label().' @'.$s->room_id)->all()],
             );
+
+            if ($changed && $old->isNotEmpty() && $fresh->isNotEmpty()) {
+                MeetingChange::weekly($class->load('course'), $fresh->map(fn ($s) => $s->label().' ruang '.$s->room?->code)->implode(', '));
+            }
 
             return ApiResponse::success(['classId' => $class->id, 'slots' => $fresh->map(fn ($s) => self::slot($s))->all()], 'Jadwal disimpan.');
         });
@@ -200,6 +211,9 @@ class ScheduleController extends Controller
         }
 
         $entries = LearningSchedule::entries($classes, $period, $krsStatus);
+        if ($user->role === Role::Mahasiswa) {
+            $entries = LearningSchedule::markConflicts($entries);
+        }
 
         // Jumlah seluruh komentar tiap pertemuan (semua penulis), satu query untuk semua kelas.
         $counts = MeetingComment::whereIn('class_id', $classes->pluck('id'))->groupBy('class_id', 'number')

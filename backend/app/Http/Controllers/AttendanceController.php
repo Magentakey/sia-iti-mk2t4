@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\AttendanceStats;
 use App\Support\Audit;
+use App\Support\MeetingChange;
 use App\Support\MeetingPlanner;
 use App\Support\ProgramScope;
 use Carbon\CarbonImmutable;
@@ -216,7 +217,13 @@ class AttendanceController extends Controller
                 new: ['date' => $input['date'], 'time' => ClassSchedule::clock($start).'-'.ClassSchedule::clock($end), 'roomId' => $roomId],
             );
 
-            return ApiResponse::success($this->meetingPayload($meeting->load('classOffering.course'), $request->user()), 'Jadwal pertemuan diubah.');
+            $changed = $old['date'] !== $input['date'] || $old['time'] !== ClassSchedule::clock($start).'-'.ClassSchedule::clock($end) || $old['roomId'] !== $roomId;
+            $conflicts = $changed ? MeetingChange::rescheduled($meeting, $class, $old['date'].' '.$old['time'], $request->user()) : 0;
+
+            return ApiResponse::success(
+                $this->meetingPayload($meeting->load('classOffering.course'), $request->user()) + ['studentConflicts' => $conflicts],
+                'Jadwal pertemuan diubah.',
+            );
         });
     }
 
@@ -279,6 +286,7 @@ class AttendanceController extends Controller
                 }
             }
             Audit::record('attendance.meeting.cancel', actor: $request->user(), request: $request, objectType: 'class_meeting', objectId: $id, old: $info);
+            MeetingChange::cancelled($class->load('course'), $info['number'], $info['date']);
 
             return ApiResponse::success(null, 'Pertemuan dibatalkan.');
         });
@@ -489,9 +497,10 @@ class AttendanceController extends Controller
             return [
                 'classId' => $c->id, 'courseCode' => $c->course?->code, 'courseName' => $c->course?->name, 'className' => $c->name,
             ] + $stat + [
-                'meetings' => $meetings->filter(fn (ClassMeeting $m) => $m->isFinished())->map(fn (ClassMeeting $m) => [
+                'meetings' => $meetings->filter(fn (ClassMeeting $m) => $m->cancelled_at === null && ($m->isFinished() || $mine->has($m->id)))->map(fn (ClassMeeting $m) => [
                     'number' => $m->number, 'date' => $m->meeting_date->format('Y-m-d'),
                     'status' => $mine->has($m->id) ? $mine[$m->id]->status : 'alpa',
+                    'ongoing' => ! $m->isFinished(),
                 ])->values()->all(),
             ];
         })->all();

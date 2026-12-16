@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 23:00 16/12/2026 · v1.31.1 · Presensi mahasiswa langsung terbarui, notifikasi dan peringatan bentrok
+- **Perbaikan:** presensi yang sudah disimpan dosen tidak muncul di halaman mahasiswa sampai pertemuan ditutup atau jam kuliah lewat. Kini catatan langsung tampil (diberi tanda "berlangsung") dan ikut dihitung di rekap, beranda, kartu ujian, dan laporan. Mahasiswa yang belum dicatat tidak dihitung alpa sebelum pertemuan selesai. Halaman memuat ulang saat tab dibuka kembali.
+- **Notifikasi:** mahasiswa kelas diberi tahu saat pertemuan diganti jadwalnya atau dibatalkan, dan saat jadwal mingguan berubah. Dosen pengampu diberi tahu bila staf yang mengganti.
+- **Bentrok:** perubahan tetap jalan; mahasiswa yang bentrok dengan kelas lain di KRS-nya mendapat peringatan di notifikasi, kalender, dan detail pertemuan (`conflictWith`), Staf Akademik diberi tahu, dan pengubah melihat jumlahnya (`studentConflicts`).
+- **Jadwal mingguan:** menyimpan jadwal yang menimpa pertemuan pindahan kelas lain (ruang atau dosen sama) ditolak 422.
+- Tanpa migrasi. Tes: tambahan 4 di `MeetingPlanTest`. Sandbox PHP 8.4, PostgreSQL 16: 768 lulus, 11 gagal (`ProfileTest`, ekstensi GD tidak ada, sama dengan sebelumnya). Pint bersih, lint 21 peringatan lama 0 error, build lulus. **Belum diuji di browser.**
+
 ### 22:00 16/12/2026 · v1.31.0 · Pertemuan 1-16 terjadwal dan ganti jadwal per pertemuan
 - **Pertemuan otomatis:** pertemuan 1 sampai 16 dibuat dari slot jadwal kelas (mulai `class_start_at`, libur dilewati). Dibuat saat jadwal disimpan, saat daftar pertemuan dibuka, atau lewat `php artisan meetings:generate` (opsi `--dry-run`). Jadwal mingguan hanya patokan awal.
 - **Ganti jadwal per pertemuan:** tombol di tiap baris halaman presensi kelas (tanggal, jam, ruang). Pertemuan lain tidak bergeser; nomor tidak harus urut waktu. Dosen pengampu, Staf Akademik, dan Staf Prodi prodinya (izin baru `attendance.reschedule`); staf hanya selama belum ada presensi. Bentrok dicek berdasarkan dosen dan ruang.

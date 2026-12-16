@@ -31,6 +31,23 @@ class LearningSchedule
     }
 
     /**
+     * Tandai pertemuan yang waktunya beririsan dengan kelas lain pada daftar yang sama (jadwal satu mahasiswa).
+     *
+     * @param  array<int,array<string,mixed>>  $entries
+     * @return array<int,array<string,mixed>>
+     */
+    public static function markConflicts(array $entries): array
+    {
+        $byDate = collect($entries)->where('cancelled', false)->groupBy('date');
+
+        return array_map(fn (array $e) => $e + [
+            'conflictWith' => $e['cancelled'] ? [] : $byDate[$e['date']]
+                ->filter(fn ($o) => $o['classId'] !== $e['classId'] && $o['startTime'] < $e['endTime'] && $o['endTime'] > $e['startTime'])
+                ->pluck('courseCode')->unique()->values()->all(),
+        ], $entries);
+    }
+
+    /**
      * Semua kemunculan slot dalam rentang perkuliahan (libur dilewati), urut waktu.
      *
      * @return array<int,array{0:string,1:int,2:ClassSchedule}>

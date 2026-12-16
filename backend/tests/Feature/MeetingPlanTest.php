@@ -13,6 +13,7 @@ use App\Models\Krs;
 use App\Models\Room;
 use App\Models\StudyProgram;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Support\AttendanceStats;
 use App\Support\LearningSchedule;
 use App\Support\MeetingPlanner;
@@ -286,5 +287,72 @@ class MeetingPlanTest extends TestCase
         MeetingPlanner::sync($this->kelas);
         $this->assertSame(16, ClassMeeting::count());
         $this->assertSame(0, ClassMeeting::all()->filter->isFinished()->count());
+    }
+
+    public function test_hadir_yang_disimpan_langsung_terlihat_mahasiswa_walau_belum_ditutup(): void
+    {
+        MeetingPlanner::sync($this->kelas);
+        $this->jam('2026-12-14 08:05');
+        $this->masuk($this->dosen);
+        $this->putJson("/api/v1/class-meetings/{$this->ke(1)->id}/attendance", ['entries' => [['studentId' => $this->mhs->id, 'status' => 'hadir']]])->assertOk();
+        $this->masuk($this->mhs);
+        $this->getJson('/api/v1/attendance/mine')->assertOk()
+            ->assertJsonPath('data.classes.0.hadir', 1)->assertJsonPath('data.classes.0.total', 1)
+            ->assertJsonPath('data.classes.0.meetings.0.status', 'hadir')->assertJsonPath('data.classes.0.meetings.0.ongoing', true);
+    }
+
+    public function test_ganti_jadwal_memberi_tahu_mahasiswa_dan_staf_bila_bentrok(): void
+    {
+        $lain = User::factory()->create(['role' => Role::Dosen, 'username' => 'dosen-lain']);
+        $b = $this->buatKelas($lain, 2, 480, 600, $this->ruang('T-902'));   // Selasa, ruang lain
+        $krs = Krs::where('student_id', $this->mhs->id)->firstOrFail();
+        DB::table('krs_items')->insert(['krs_id' => $krs->id, 'class_id' => $b->id]);
+        MeetingPlanner::sync($this->kelas);
+        $this->masuk($this->dosen);
+
+        $this->pindah($this->ke(1), '2026-12-17')->assertOk()->assertJsonPath('data.studentConflicts', 0);
+        $this->assertSame(1, UserNotification::where('user_id', $this->mhs->id)->where('title', 'like', 'Jadwal berubah%')->count());
+
+        $this->pindah($this->ke(1), '2026-12-15')->assertOk()->assertJsonPath('data.studentConflicts', 1);
+        $this->assertSame(1, UserNotification::where('user_id', $this->mhs->id)->where('title', 'like', 'Jadwal bentrok%')->count());
+        $staf = User::where('username', 'stafakademik')->value('id');
+        $this->assertSame(1, UserNotification::where('user_id', $staf)->where('title', 'like', 'Bentrok jadwal mahasiswa%')->count());
+
+        $this->masuk($this->mhs);
+        $entri = collect($this->getJson('/api/v1/schedule/learning')->assertOk()->json('data.entries'))
+            ->first(fn ($e) => $e['classId'] === $this->kelas->id && $e['number'] === 1);
+        $this->assertSame([$b->course->code], $entri['conflictWith']);
+        $this->getJson("/api/v1/schedule/learning/{$this->kelas->id}/1")->assertOk()->assertJsonPath('data.meeting.conflictWith.0', $b->course->code);
+    }
+
+    public function test_hanya_ganti_topik_tidak_mengirim_notifikasi_dan_batal_mengirim(): void
+    {
+        MeetingPlanner::sync($this->kelas);
+        $this->masuk($this->dosen);
+        $this->pindah($this->ke(1), '2026-12-14', '08:00', '10:00', ['topic' => 'Pengantar'])->assertOk();
+        $this->assertSame(0, UserNotification::count());
+        $this->deleteJson("/api/v1/class-meetings/{$this->ke(1)->id}")->assertOk();
+        $this->assertSame(1, UserNotification::where('user_id', $this->mhs->id)->where('title', 'like', 'Dibatalkan%')->count());
+    }
+
+    public function test_jadwal_mingguan_ditolak_bila_menimpa_pertemuan_pindahan(): void
+    {
+        $lain = User::factory()->create(['role' => Role::Dosen, 'username' => 'dosen-lain']);
+        $b = $this->buatKelas($lain, 3, 480, 600, $this->ruang('T-902'));
+        MeetingPlanner::sync($this->kelas);
+        MeetingPlanner::sync($b);
+        $this->masuk($lain);
+        $this->pindah($this->ke(1, $b), '2026-12-18', '08:00', '10:00', ['roomId' => $this->ruang->id])->assertOk();   // Jumat, ruang T-901
+
+        $this->masuk('stafakademik');
+        $jumat = ['slots' => [['day' => 5, 'startTime' => '08:00', 'endTime' => '10:00', 'roomId' => $this->ruang->id]]];
+        $this->putJson("/api/v1/class-offerings/{$this->kelas->id}/schedules", $jumat)->assertStatus(422);
+        $this->assertSame(1, ClassSchedule::where('class_id', $this->kelas->id)->value('day'));
+        $this->assertSame('2026-12-14', $this->tanggal(1));
+
+        $jumat['slots'][0]['startTime'] = '13:00';
+        $jumat['slots'][0]['endTime'] = '15:00';
+        $this->putJson("/api/v1/class-offerings/{$this->kelas->id}/schedules", $jumat)->assertOk();
+        $this->assertSame(1, UserNotification::where('user_id', $this->mhs->id)->where('title', 'like', 'Jadwal mingguan%')->count());
     }
 }

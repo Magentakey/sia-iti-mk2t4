@@ -8,8 +8,12 @@ export default function AttendanceMinePage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
+  // Muat ulang saat tab kembali dibuka, supaya isian dosen terlihat tanpa refresh manual.
   useEffect(() => {
-    api('/attendance/mine').then((res) => setData(res.data)).catch((err) => setError(err.message));
+    const load = () => api('/attendance/mine').then((res) => { setData(res.data); setError(''); }).catch((err) => setError(err.message));
+    load();
+    window.addEventListener('focus', load);
+    return () => window.removeEventListener('focus', load);
   }, []);
 
   const columns = [
@@ -39,7 +43,7 @@ export default function AttendanceMinePage() {
         <section key={c.classId} style={{ marginTop: 'var(--space-24)' }}>
           <h2 className="t-h20">{c.courseCode} {c.courseName}</h2>
           <p className="t-body muted">
-            {c.meetings.map((m) => `${m.number}. ${fmtDay(m.date)}: ${m.status}`).join(' · ')}
+            {c.meetings.map((m) => `${m.number}. ${fmtDay(m.date)}: ${m.status}${m.ongoing ? ' (berlangsung)' : ''}`).join(' · ')}
           </p>
         </section>
       ))}

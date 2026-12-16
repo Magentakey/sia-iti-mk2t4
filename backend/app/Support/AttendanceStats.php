@@ -8,7 +8,10 @@ use App\Models\ClassOffering;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** Peserta kelas dan rekap kehadiran. Pertemuan selesai tanpa catatan dihitung alpa. */
+/**
+ * Peserta kelas dan rekap kehadiran. Pertemuan selesai tanpa catatan dihitung alpa. Catatan yang sudah disimpan dosen
+ * langsung dihitung untuk mahasiswa itu, walau pertemuannya belum ditutup.
+ */
 class AttendanceStats
 {
     /** Id mahasiswa peserta: KRS disetujui penuh yang memuat kelas ini. */
@@ -29,17 +32,21 @@ class AttendanceStats
      */
     public static function summarize(Collection $meetings, iterable $studentIds): array
     {
-        $finished = $meetings->filter(fn (ClassMeeting $m) => $m->isFinished())->values();
-        $records = Attendance::whereIn('meeting_id', $finished->pluck('id'))->get()->groupBy('student_id');
+        $live = $meetings->filter(fn (ClassMeeting $m) => $m->cancelled_at === null)->values();
+        $records = Attendance::whereIn('meeting_id', $live->pluck('id'))->get()->groupBy('student_id');
 
         $out = [];
         foreach ($studentIds as $sid) {
             $mine = ($records->get($sid) ?? collect())->keyBy('meeting_id');
             $count = ['hadir' => 0, 'izin' => 0, 'sakit' => 0, 'alpa' => 0];
-            foreach ($finished as $m) {
-                $count[$mine->has($m->id) ? $mine[$m->id]->status : 'alpa']++;
+            foreach ($live as $m) {
+                if ($mine->has($m->id)) {
+                    $count[$mine[$m->id]->status]++;
+                } elseif ($m->isFinished()) {
+                    $count['alpa']++;
+                }
             }
-            $total = $finished->count();
+            $total = array_sum($count);
             $percent = $total === 0 ? null : round($count['hadir'] / $total * 100, 1);
             $out[$sid] = $count + [
                 'total' => $total,

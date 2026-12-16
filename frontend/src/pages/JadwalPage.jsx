@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import CalendarView from '../components/CalendarView';
 import MeetingModal from '../components/MeetingModal';
 import { Alert, Badge, Button, DataTable, PageHeader } from '../components/ui';
+import { fmtDay } from './attendanceShared';
 import { eventsByDate, rangeFor, todayLocal } from './calendarShared';
 import { KRS_STATUS } from './krsShared';
 
@@ -102,7 +103,7 @@ function Learning() {
     (data?.entries || []).forEach((e) => {
       colors[e.classId] ||= PALETTE[Object.keys(colors).length % PALETTE.length];
       const [bg, fg] = colors[e.classId];
-      (out[e.date] ||= []).push({ key: `${e.classId}-${e.number}`, label: `${e.cancelled ? 'Batal · ' : ''}${e.startTime} ${e.courseCode} #${e.number}${e.examType ? ` ${e.examType.toUpperCase()}` : ''}${e.movedFromDate ? ' (dipindah)' : ''}`, title: `Pertemuan ${e.number}: ${e.courseCode} ${e.courseName} kelas ${e.className}, ${e.startTime}-${e.endTime}, ruang ${e.roomCode || '-'}${e.commentCount ? `, ${e.commentCount} komentar` : ''}`, count: e.commentCount, bg, fg, onClick: () => setOpen({ classId: e.classId, number: e.number }) });
+      (out[e.date] ||= []).push({ key: `${e.classId}-${e.number}`, label: `${e.cancelled ? 'Batal · ' : ''}${e.startTime} ${e.courseCode} #${e.number}${e.examType ? ` ${e.examType.toUpperCase()}` : ''}${e.movedFromDate ? ' (dipindah)' : ''}${e.conflictWith?.length ? ' (bentrok)' : ''}`, title: `Pertemuan ${e.number}: ${e.courseCode} ${e.courseName} kelas ${e.className}, ${e.startTime}-${e.endTime}, ruang ${e.roomCode || '-'}${e.commentCount ? `, ${e.commentCount} komentar` : ''}`, count: e.commentCount, bg, fg, onClick: () => setOpen({ classId: e.classId, number: e.number }) });
     });
     const off = eventsByDate(events, from, to);
     Object.entries(off).forEach(([d, list]) => { out[d] = [...list, ...(out[d] || [])]; });
@@ -123,9 +124,17 @@ function Learning() {
     return Object.values(seen);
   }, [data]);
 
+  const changes = (data?.entries || []).filter((e) => e.date >= today && (e.movedFromDate || e.cancelled || e.conflictWith?.length));
+
   return (
     <>
       {error && <Alert>{error}</Alert>}
+      {changes.length > 0 && (
+        <Alert tone="warning">
+          Perubahan jadwal mendatang: {changes.slice(0, 5).map((e) => `${e.courseCode} #${e.number} ${fmtDay(e.date)} ${e.startTime}${e.cancelled ? ' dibatalkan' : ''}${e.movedFromDate ? `, dipindah dari ${fmtDay(e.movedFromDate)}` : ''}${e.conflictWith?.length ? `, bentrok dengan ${e.conflictWith.join(', ')}` : ''}`).join(' · ')}
+          {changes.length > 5 ? ` · dan ${changes.length - 5} lainnya (lihat kalender)` : ''}
+        </Alert>
+      )}
       {data && !data.period && <Alert tone="warning">Belum ada periode aktif.</Alert>}
       {data?.period && (!data.period.classStartAt || !data.period.classEndAt) && <Alert tone="warning">Rentang perkuliahan periode ini belum ditetapkan, jadi pertemuan belum bisa dihitung.</Alert>}
       {data?.period?.classStartAt && (

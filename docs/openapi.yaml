@@ -1656,6 +1656,7 @@ paths:
       operationId: rescheduleClassMeeting
       summary: Ganti tanggal, jam, dan ruang pertemuan (Dosen pengampu, Staf Akademik, Staf Prodi)
       description: >
+        Sejak v1.31.1 mahasiswa diberi notifikasi dan respons memuat `studentConflicts` (jumlah mahasiswa yang bentrok).
         Sejak v1.31.0 Staf Akademik dan Staf Prodi (prodinya) juga boleh, selama belum ada presensi (409 `meeting_started`).
         Pertemuan terjadwal (`planned`) tidak terikat urutan nomor, tidak bisa dipindah ke hari libur, dan pertemuan lain
         tidak bergeser. Bentrok dicek berdasarkan dosen dan ruang. Memindah pertemuan `dibatalkan` mengaktifkannya lagi.

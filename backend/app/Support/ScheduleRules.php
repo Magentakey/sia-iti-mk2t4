@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\ClassSchedule;
 use App\Models\Krs;
@@ -80,6 +81,32 @@ class ScheduleRules
 
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /** Pertemuan hasil jadwal baru tidak boleh menimpa pertemuan kelas lain yang sudah dipindah (ruang atau dosen sama). */
+    public static function assertNoClashWithMovedMeetings(ClassOffering $class): void
+    {
+        $mine = ClassMeeting::where('class_id', $class->id)->where('is_planned', true)->whereNull('original_date')
+            ->whereNull('cancelled_at')->whereDate('meeting_date', '>=', ClassMeeting::now()->toDateString())->get();
+        if ($mine->isEmpty()) {
+            return;
+        }
+        $moved = ClassMeeting::query()
+            ->join('class_offerings as c', 'c.id', '=', 'class_meetings.class_id')
+            ->join('courses as k', 'k.id', '=', 'c.course_id')
+            ->where('class_meetings.class_id', '!=', $class->id)->whereNotNull('original_date')->whereNull('cancelled_at')
+            ->get(['class_meetings.*', 'c.lecturer_id as lecturer_id', 'k.code as course_code']);
+
+        foreach ($mine as $a) {
+            foreach ($moved as $o) {
+                if ($a->meeting_date->format('Y-m-d') !== $o->meeting_date->format('Y-m-d') || $o->start_minute >= $a->end_minute || $o->end_minute <= $a->start_minute) {
+                    continue;
+                }
+                if ($o->room_id === $a->room_id || $o->lecturer_id === $class->lecturer_id) {
+                    throw ValidationException::withMessages(['slots.0.startTime' => "Bentrok dengan pertemuan pindahan {$o->course_code} pada ".$a->meeting_date->format('d/m/Y').'.']);
+                }
+            }
         }
     }
 

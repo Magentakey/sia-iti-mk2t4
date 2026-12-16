@@ -69,7 +69,15 @@ class LearningMeetingController extends Controller
         };
         abort_unless($allowed, 404);
 
-        $entry = collect(LearningSchedule::entries(collect([$class]), $class->period))->firstWhere('number', $number);
+        // Mahasiswa: hitung bersama kelas lain di KRS-nya supaya bentrok terlihat.
+        $classes = collect([$class]);
+        if ($user->role === Role::Mahasiswa) {
+            $ids = DB::table('krs_items as i')->join('krs as k', 'k.id', '=', 'i.krs_id')
+                ->where('k.student_id', $user->id)->where('k.period_id', $class->period_id)->whereIn('k.status', Krs::HOLDING)->pluck('i.class_id');
+            $classes = ClassOffering::with(['course', 'lecturer', 'schedules.room'])->whereIn('id', $ids)->get();
+        }
+        $entry = collect(LearningSchedule::markConflicts(LearningSchedule::entries($classes, $class->period)))
+            ->first(fn ($e) => $e['classId'] === $class->id && $e['number'] === $number);
         abort_if($entry === null, 404);
 
         return [$class, $entry];

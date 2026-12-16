@@ -26,6 +26,7 @@ export default function AttendanceClassPage() {
   const [extra, setExtra] = useState({ date: '', startTime: '', endTime: '', topic: '' });
   const [move, setMove] = useState(null); // { row, date, startTime, endTime, roomId, topic, reason, error }
   const [rooms, setRooms] = useState([]);
+  const [notice, setNotice] = useState('');
 
   const canReschedule = !!info?.canReschedule;
   useEffect(() => {
@@ -50,11 +51,14 @@ export default function AttendanceClassPage() {
     setBusy(true);
     const { row, date, startTime, endTime, roomId, topic, reason } = move;
     try {
-      await api(`/class-meetings/${row.id}`, {
+      const res = await api(`/class-meetings/${row.id}`, {
         method: 'PATCH',
         body: { date, startTime, endTime, roomId: roomId || null, topic: topic || null, reason: reason.trim() || null },
       });
       setMove(null);
+      setNotice(res.data.studentConflicts > 0
+        ? `Jadwal diubah. ${res.data.studentConflicts} mahasiswa bentrok dengan kelas lain; mereka dan Staf Akademik sudah diberi tahu.`
+        : 'Jadwal diubah.');
       setTick((t) => t + 1);
     } catch (err) {
       setMove((m) => ({ ...m, error: Object.values(firstErrors(err))[0] || err.message }));
@@ -146,6 +150,7 @@ export default function AttendanceClassPage() {
       <PageHeader title={`Presensi ${info.courseCode} kelas ${info.className}`} subtitle={info.courseName} />
       <p className="t-body"><Link to={info.canManage ? '/presensi' : '/akademik/presensi'}>Kembali ke daftar kelas</Link></p>
       {error && <Alert>{error}</Alert>}
+      {notice && <Alert tone={notice.includes('bentrok') ? 'warning' : 'success'}>{notice}</Alert>}
 
       {info.canManage && (
         <section style={{ marginBottom: 'var(--space-24)' }}>

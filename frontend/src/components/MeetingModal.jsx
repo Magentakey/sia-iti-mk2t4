@@ -55,6 +55,7 @@ export default function MeetingModal({ classId, number, onClose }) {
         <>
           {m.cancelled && <Alert tone="warning">Pertemuan ini dibatalkan.</Alert>}
           {m.movedFromDate && <Alert tone="info">Dipindah dari {longDate(m.movedFromDate)}.</Alert>}
+          {m.conflictWith?.length > 0 && <Alert tone="warning">Bentrok dengan {m.conflictWith.join(', ')} di KRS Anda.</Alert>}
           {m.examType && <p className="t-body-m">{m.examType.toUpperCase()}</p>}
           <dl className="t-body" style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '4px 16px', margin: 0 }}>
             <dt className="muted">Mata kuliah</dt><dd style={{ margin: 0 }}>{m.courseCode} {m.courseName} (kelas {m.className})</dd>

@@ -70,3 +70,5 @@ Login dengan akun Google (`google_email`) dan TOTP authenticator tidak dipakai. 
 - Mengganti satu pertemuan tidak menggeser yang lain. Mengubah jadwal mingguan hanya memengaruhi pertemuan yang belum mulai, belum diisi, belum dipindah, dan tidak dibatalkan.
 - Pertemuan terjadwal yang lewat tanpa presensi berstatus `terlewat` dan tidak dihitung di rekap.
 - UTS (awalnya pertemuan 8) dan UAS (awalnya 16) adalah penanda yang bisa dipindah.
+- Perubahan jadwal yang membuat mahasiswa bentrok tetap diizinkan; mahasiswa diperingatkan dan Staf Akademik diberi tahu.
+- Presensi yang sudah disimpan langsung dihitung untuk mahasiswa tersebut (v1.31.1).
