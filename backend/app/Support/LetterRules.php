@@ -138,6 +138,7 @@ class LetterRules
             'purpose' => $l->purpose,
             'closing' => 'Demikian surat ini dibuat untuk dipergunakan sebagaimana mestinya.',
             'signerTitle' => config('letters.signer_title'),
+            'signerName' => config('letters.signer_name') ?: null,
             'city' => config('letters.city') ?: null,
         ];
     }

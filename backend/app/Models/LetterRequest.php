@@ -14,7 +14,10 @@ class LetterRequest extends Model
 
     protected function casts(): array
     {
-        return ['decided_at' => 'datetime', 'issued_at' => 'datetime', 'details' => 'array', 'content' => 'array'];
+        return [
+            'decided_at' => 'datetime', 'issued_at' => 'datetime', 'details' => 'array', 'content' => 'array',
+            'signed_at' => 'datetime', 'last_verified_at' => 'datetime',
+        ];
     }
 
     public function student(): BelongsTo

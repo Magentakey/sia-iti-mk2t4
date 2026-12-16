@@ -2546,7 +2546,7 @@ paths:
     get:
       tags: ['Surat']
       operationId: getMyLetterDocument
-      summary: "Templat surat milik sendiri untuk dicetak lewat browser. Hanya `selesai` atau `diambil` (selain itu 409 `not_ready`)"
+      summary: "Templat surat milik sendiri untuk dicetak lewat browser. Hanya `selesai` atau `diambil` (selain itu 409 `not_ready`). `data.verification` (`code`, `url`, `signedAt`) bila surat bertanda tangan digital, selain itu `null`"
       responses:
         '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -2558,11 +2558,29 @@ paths:
     get:
       tags: ['Surat']
       operationId: getLetterDocument
-      summary: "Templat surat untuk dicetak staf (Staf Akademik, Staf Prodi dalam cakupan). Admin tidak boleh"
+      summary: "Templat surat untuk dicetak staf (Staf Akademik, Staf Prodi dalam cakupan). Admin tidak boleh. `data.verification` seperti pada templat milik sendiri"
       responses:
         '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /public/letters/verify/{code}:
+    parameters:
+        - { name: code, in: path, required: true, schema: { type: string, pattern: '^[a-z2-7]{26}$' }, description: "Kode verifikasi dari QR (128 bit, base32 huruf kecil)" }
+    get:
+      tags: ['Surat']
+      operationId: verifyLetter
+      summary: "Verifikasi keaslian surat dari QR (publik, tanpa login, 30 per menit per IP)"
+      description: >
+        Respons 200 dengan `data.status` `sah` memuat `letterNumber`, `typeLabel`, `issuedAt`, `institution`, `signerTitle`, `signerName`,
+        `holderName` dan `holderIdentity` (disamarkan), serta `signedAt`. `data.status` `tidak_sah` (isi atau tanda tangan tidak cocok)
+        hanya memuat status. Kode salah, format salah, dan surat yang tidak terbit dijawab 404 `not_found` yang sama persis.
+        Tanpa isi surat, keperluan, prodi, nilai, id, hash, atau tanda tangan. Respons `noindex` dan `no-store`.
+      security: []
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '404': { description: Surat tidak ditemukan }
+        '429': { description: Terlalu banyak permintaan }
 
   /letter-types:
     get:

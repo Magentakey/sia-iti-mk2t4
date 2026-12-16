@@ -9,6 +9,7 @@ import { BiodataManagePage, BiodataMinePage } from './pages/BiodataPage';
 import { EvaluationMinePage, EvaluationResultPage } from './pages/EvaluationPage';
 import { FinalProjectMinePage, FinalProjectsManagePage } from './pages/FinalProjectPages';
 import { GraduationManagePage, GraduationMinePage } from './pages/GraduationPages';
+import LetterVerifyPage from './pages/LetterVerifyPage';
 import { LetterPrintPage, LettersManagePage, LettersMinePage } from './pages/LettersPage';
 import { ExamCardPage, KrsHistoryPage } from './pages/PrintPages';
 import { StatusRequestsPage, StatusSemesterMinePage } from './pages/StatusSemesterPage';
@@ -71,6 +72,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/verifikasi/:code" element={<LetterVerifyPage />} />
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
         <Route index element={<Home />} />
         {Object.entries(MASTER).map(([slug, config]) => (

@@ -23,6 +23,7 @@ class RouteAccessTest extends TestCase
         'POST api/v1/auth/resend-code',
         'POST api/v1/auth/forgot-password',
         'POST api/v1/auth/reset-password',
+        'GET api/v1/public/letters/verify/{code}',
     ];
 
     #[Group('stride')]

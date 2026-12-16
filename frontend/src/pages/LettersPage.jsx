@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import QrCode from '../components/QrCode';
 import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 import { fmtDate, fmtDay, firstErrors, GENERIC_STATUS, PrintButton, Textarea, usePaged } from './recordsShared';
 
@@ -91,7 +92,7 @@ export function LetterPrintPage({ mine = false }) {
   const issued = d?.issuedAt ? fmtDay(d.issuedAt.slice(0, 10)) : '';
   return (
     <>
-      <PageHeader title="Templat surat" subtitle="Cetak lewat dialog cetak browser (atau simpan sebagai PDF), lalu minta tanda tangan di Biro Akademik." actions={d && <PrintButton />} />
+      <PageHeader title="Templat surat" subtitle="Cetak lewat dialog cetak browser (atau simpan sebagai PDF), lalu minta tanda tangan di Biro Akademik. Kode QR di bagian bawah memungkinkan pihak lain memeriksa keaslian surat." actions={d && <PrintButton />} />
       {error && <Alert>{error}</Alert>}
       {d && (
         <>
@@ -112,8 +113,17 @@ export function LetterPrintPage({ mine = false }) {
             <div className="letter-sign">
               <p>{c.city ? `${c.city}, ` : ''}{issued}</p>
               <p>{c.signerTitle}</p>
-              <p className="letter-sign-space">(................................)</p>
+              <p className="letter-sign-space">{c.signerName ? `(${c.signerName})` : '(................................)'}</p>
             </div>
+            {d.verification && (
+              <div className="letter-verify">
+                <QrCode value={d.verification.url} size={96} label="Kode QR verifikasi surat" />
+                <p>
+                  Dokumen ini ditandatangani secara elektronik. Periksa keaslian dengan memindai kode QR atau membuka<br />
+                  <span className="letter-verify-url">{d.verification.url}</span>
+                </p>
+              </div>
+            )}
           </div>
         </>
       )}

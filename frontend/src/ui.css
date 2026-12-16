@@ -141,6 +141,15 @@ h1, h2, p { margin: 0; }
 .letter-sign { margin: var(--space-24) 0 0 auto; width: 260px; }
 .letter-sign p { margin: 0; }
 .letter-sign-space { margin-top: 72px !important; }
+.letter-verify { display: flex; gap: var(--space-12); align-items: center; margin-top: var(--space-24); font-size: 12px; line-height: 1.4; break-inside: avoid; }
+.letter-verify p { margin: 0; }
+.letter-verify-url { overflow-wrap: anywhere; }
+.qr { flex: none; display: block; }
+/* Halaman verifikasi surat (publik) */
+.verify-card { max-width: 480px; }
+.verify-list { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-8) var(--space-16); margin: 0; }
+.verify-list dt { color: var(--neutral-text-muted); }
+.verify-list dd { margin: 0; overflow-wrap: anywhere; }
 @media print {
   .topbar, .sidebar, .no-print, .page-header, .alert { display: none !important; }
   .shell-body, .content { display: block !important; padding: 0 !important; margin: 0 !important; }

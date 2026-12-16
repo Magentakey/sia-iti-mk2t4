@@ -13,6 +13,7 @@ Kalau file di sini berbeda dengan rancangan, rancangan yang benar. Perbaiki file
 | `rbac.md` | Matriks izin per role, aturan default tolak, audit log | Menambah endpoint, role, atau pencatatan audit |
 | `stride.md` | QA keamanan metode STRIDE: ancaman, kontrol, status, checklist, bukti | Setiap fitur, setiap PR |
 | `demo-data.md` | Akun dan skenario data demo lokal | Uji manual di browser |
+| `letters-signing.md` | QR dan tanda tangan digital surat: cara kerja, kunci, verifikasi publik | Mengubah modul surat atau menyalakan QR di server |
 | `registrasi-ulang-draf.md` | Draf rancangan registrasi ulang (belum dibangun) | Membahas registrasi ulang |
 | `workflow.md` | Git, PR, CI, changelog, definisi selesai, perintah | Setiap kali bekerja |
 

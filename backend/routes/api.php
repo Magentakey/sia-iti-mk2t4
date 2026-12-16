@@ -31,6 +31,7 @@ use App\Http\Controllers\LoginVerificationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfilePhotoController;
+use App\Http\Controllers\PublicLetterVerifyController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\ScheduleController;
@@ -63,6 +64,8 @@ Route::prefix('v1')->group(function () {
     // Lupa/reset password: publik, dibatasi per IP (batas per email ada di controller).
     Route::post('/auth/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:5,1');
     Route::post('/auth/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1');
+    // Verifikasi keaslian surat dari QR: publik, hanya baca, respons minimal, dibatasi per IP (docs/letters-signing.md).
+    Route::get('/public/letters/verify/{code}', [PublicLetterVerifyController::class, 'show'])->middleware('throttle:30,1');
 
     Route::middleware('auth:sanctum')->group(function () {
         // FITUR SEMENTARA DEMO (docs/demo-switch.md): hapus tiga baris ini beserta DemoSwitchController.

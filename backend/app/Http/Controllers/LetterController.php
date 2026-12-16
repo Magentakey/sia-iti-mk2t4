@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\LetterRules;
+use App\Support\LetterSigner;
 use App\Support\Listing;
 use App\Support\Notifier;
 use Illuminate\Database\Eloquent\Builder;
@@ -162,13 +163,23 @@ class LetterController extends Controller
                     throw new HttpResponseException(ApiResponse::error("Surat belum bisa diterbitkan: {$reason}", 409, 'not_eligible'));
                 }
                 $update['letter_number'] = $this->nextNumber();
-                $update['issued_at'] = now();
+                // Dibulatkan ke detik: nilai yang sama dipakai untuk tanda tangan dan akan terbaca persis dari database.
+                $update['issued_at'] = now()->startOfSecond();
                 $l->setRelation('student', $student);
                 $update['content'] = LetterRules::build($l);
+                // QR dan tanda tangan digital; tanpa kunci (di luar lokal) surat tetap terbit tanpa keduanya.
+                $seal = LetterSigner::seal($update['letter_number'], $update['issued_at'], $update['content']);
+                if ($seal !== null) {
+                    $update += $seal;
+                }
             }
             $l->update($update);
             Audit::record('letter.decide', actor: $request->user(), request: $request, objectType: 'letter_request', objectId: $l->id,
                 old: ['status' => $from], new: ['status' => $to, 'letterNumber' => $l->letter_number], reason: $input['note'] ?? null);
+            if ($to === 'selesai' && $l->verify_code !== null) {
+                Audit::record('letter.sign', actor: $request->user(), request: $request, objectType: 'letter_request', objectId: $l->id,
+                    new: ['keyId' => $l->signature_key_id, 'contentHash' => $l->content_hash]);
+            }
 
             return $l;
         });
@@ -212,6 +223,10 @@ class LetterController extends Controller
         return [
             'id' => $l->id, 'letterNumber' => $l->letter_number, 'status' => $l->status, 'type' => $l->type, 'copies' => $l->copies,
             'issuedAt' => $l->issued_at?->toIso8601String(), 'content' => $l->content ?? LetterRules::build($l),
+            // Surat lama (sebelum v1.30.0) atau terbit tanpa kunci: null, dicetak tanpa QR.
+            'verification' => $l->verify_code === null ? null : [
+                'code' => $l->verify_code, 'url' => LetterSigner::verifyUrl($l->verify_code), 'signedAt' => $l->signed_at?->toIso8601String(),
+            ],
         ];
     }
 
