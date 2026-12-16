@@ -132,6 +132,15 @@ h1, h2, p { margin: 0; }
 .sheet table { width: 100%; border-collapse: collapse; margin-top: var(--space-12); }
 .sheet th, .sheet td { border: 1px solid #444; padding: 4px 8px; text-align: left; font-size: 13px; }
 .sheet .ident { font-size: 14px; line-height: 1.7; }
+/* Templat surat */
+.letter { max-width: 760px; margin: 0 auto; line-height: 1.6; font-size: 14px; }
+.letter-head { text-align: center; margin: 0 0 var(--space-12); padding-bottom: var(--space-8); border-bottom: 2px solid #000; }
+.letter-number { text-align: center; margin: 0 0 var(--space-16); }
+.sheet .letter-fields { width: auto; margin: var(--space-8) 0; }
+.sheet .letter-fields td { border: 0; padding: 1px 12px 1px 0; font-size: 14px; }
+.letter-sign { margin: var(--space-24) 0 0 auto; width: 260px; }
+.letter-sign p { margin: 0; }
+.letter-sign-space { margin-top: 72px !important; }
 @media print {
   .topbar, .sidebar, .no-print, .page-header, .alert { display: none !important; }
   .shell-body, .content { display: block !important; padding: 0 !important; margin: 0 !important; }

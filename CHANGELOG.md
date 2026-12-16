@@ -6,6 +6,18 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 13:00 12/12/2026 · v1.28.0 · Modul surat dilengkapi
+- Templat surat untuk dicetak lewat dialog cetak browser (seperti KHS): kop, nomor, identitas, isi per jenis, kolom tanda tangan manual. Isi dibekukan saat surat diterbitkan sehingga cetak ulang sama. `GET /letters/mine/{id}/document` (mahasiswa) dan `GET /letters/{id}/document` (staf), hanya untuk status selesai atau diambil.
+- Perbaikan bug nomor surat: urutan kini dari nomor tertinggi pada tahun itu, bukan jumlah surat menurut `decided_at` (yang berubah saat ditandai diambil dan bisa membuat nomor bentrok).
+- Mahasiswa bisa membatalkan pengajuan yang masih diproses (`POST /letters/{id}/cancel`, status baru `dibatalkan`, audit `letter.cancel`).
+- Kelayakan dicek server saat mengajukan dan saat diterbitkan: aktif kuliah butuh KRS periode aktif disetujui dan tidak cuti; keterangan nilai butuh nilai dan EDOM terisi. Alasan ditampilkan di form.
+- Isian tambahan: jumlah salinan (1 sampai 5) dan, untuk pengantar magang atau KP, instansi, alamat, dan rencana tanggal.
+- Staf Prodi kini memproses jenis surat yang ditandai wewenang prodi (bawaan: pengantar magang dan keterangan nilai) untuk mahasiswa prodinya, dengan notifikasi dan tugas di beranda. Izin baru `letter.read` dan `letter.types`. Admin kini hanya membaca daftar surat (tidak lagi memutuskan); ini perubahan perilaku.
+- SLA: daftar staf memuat `waitingDays` dan `overdue` (bawaan 3 hari, env `LETTER_SLA_DAYS`), yang diproses diurutkan terlama dulu. Filter jenis, tanggal, terlambat, dan ekspor CSV rekap dari filter aktif.
+- Jenis surat kini dari tabel `letter_types` (dikelola Staf Akademik: tambah, ubah nama, aktif, wewenang prodi). Jenis tambahan memakai templat umum. Migrasi `2026_12_12_500000_letters_v2`.
+- Belum dikerjakan: QR atau tanda tangan digital pada surat (butuh keputusan endpoint verifikasi publik dan penyimpanan berkas). Kota dan penandatangan pada kop diatur lewat env `LETTER_CITY`, `LETTER_SIGNER_TITLE`.
+- Diuji: 693 tes lulus (21 baru di `LetterTest`), Pint lulus, build frontend sukses. Belum diuji di browser.
+
 ### 12:00 12/12/2026 · v1.27.2 · Tes pengaman data demo dan perbaikan dokumen demo
 - Tes baru `DemoSeedTest` (tanpa perubahan kode produksi): seeder demo idempoten, prodi dan angkatan, Dosen PA dan Kaprodi (BR-16), status KRS, kursi terpakai, tagihan dan blokir KRS, pembalikan pembayaran mahasiswa01, riwayat nilai (IPK mahasiswa04, mengulang mahasiswa02), jadwal satu slot tanpa bentrok, dan cakupan Staf Prodi.
 - `docs/demo-data.md`: mahasiswa07 berprodi SI (sesuai `DemoSeeder` dan Dosen PA dosen05), sebelumnya tertulis TI. Akibatnya Staf Prodi SI melihat mahasiswa07 dan mahasiswa08.

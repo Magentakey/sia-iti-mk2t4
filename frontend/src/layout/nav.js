@@ -91,7 +91,7 @@ export const NAV = {
     { items: common },
     { title: 'Master data', items: [master.courses, master.rooms, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('Persetujuan KRS'), gradeCorrection, attendanceMonitor, payStatus, report] },
-    { title: 'Layanan mahasiswa', items: [statusSem, biodataM, activitiesM, supportM, finalM, graduationM] },
+    { title: 'Layanan mahasiswa', items: [letters, statusSem, biodataM, activitiesM, supportM, finalM, graduationM] },
   ],
   admin: [
     { items: common },

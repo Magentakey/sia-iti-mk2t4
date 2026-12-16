@@ -25,6 +25,7 @@ use App\Http\Controllers\KrsController;
 use App\Http\Controllers\LearningMeetingController;
 use App\Http\Controllers\LecturerController;
 use App\Http\Controllers\LetterController;
+use App\Http\Controllers\LetterTypeController;
 use App\Http\Controllers\LoginVerificationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetController;
@@ -99,10 +100,20 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:letter.own')->group(function () {
             Route::get('/letters/mine', [LetterController::class, 'mine']);
             Route::post('/letters', [LetterController::class, 'store'])->middleware('throttle:10,1');
+            Route::post('/letters/{id}/cancel', [LetterController::class, 'cancel']);
+            Route::get('/letters/mine/{id}/document', [LetterController::class, 'mineDocument']);
+        });
+        Route::middleware('permission:letter.read')->group(function () {
+            Route::get('/letters', [LetterController::class, 'index']);
+            Route::get('/letter-types', [LetterTypeController::class, 'index']);
         });
         Route::middleware('permission:letter.manage')->group(function () {
-            Route::get('/letters', [LetterController::class, 'index']);
             Route::post('/letters/{id}/decision', [LetterController::class, 'decision']);
+            Route::get('/letters/{id}/document', [LetterController::class, 'document']);
+        });
+        Route::middleware('permission:letter.types')->group(function () {
+            Route::post('/letter-types', [LetterTypeController::class, 'store']);
+            Route::patch('/letter-types/{id}', [LetterTypeController::class, 'update']);
         });
         Route::middleware('permission:advisory.own')->group(function () {
             Route::get('/advisory/mine', [AdvisoryController::class, 'mine']);

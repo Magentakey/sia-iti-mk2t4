@@ -56,7 +56,9 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `announcement.read` | ya | ya | ya | ya | ya | ya | ya | ya |
 | `announcement.manage` | | | ya | | ya | ya | | |
 | `letter.own` | ya | | | | | | | |
-| `letter.manage` | | | ya | | ya | | | |
+| `letter.read` | | | ya | ya | ya | | | |
+| `letter.manage` | | | ya | ya | | | | |
+| `letter.types` | | | ya | | | | | |
 | `exam_card.own` | ya | | | | | | | |
 | `advisory.own` | ya | | | | | | | |
 | `advisory.advisor` | | ya | | | | | | |

@@ -51,7 +51,7 @@ export function Select({ label, error, hint, options, ...props }) {
   return (
     <Field label={label} error={error} hint={hint} id={id}>
       <select id={id} className={`input ${error ? 'is-error' : ''}`} {...props}>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
       </select>
     </Field>
   );

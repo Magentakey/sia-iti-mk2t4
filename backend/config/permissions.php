@@ -74,9 +74,12 @@ return [
     'dashboard.read' => $semua,
     'announcement.read' => $semua,
     'announcement.manage' => [Role::StafAkademik->value, Role::Admin->value, Role::Pimpinan->value],
-    // Pengajuan surat: Mahasiswa mengajukan, Staf Akademik dan Admin memproses.
+    // Pengajuan surat: Mahasiswa mengajukan dan membatalkan; Staf Akademik (semua jenis) dan Staf Prodi (jenis wewenang prodi, mahasiswa prodinya)
+    // memproses dan mencetak templat; Admin hanya membaca; jenis surat dikelola Staf Akademik.
     'letter.own' => [Role::Mahasiswa->value],
-    'letter.manage' => [Role::StafAkademik->value, Role::Admin->value],
+    'letter.read' => [Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
+    'letter.manage' => [Role::StafAkademik->value, Role::StafProdi->value],
+    'letter.types' => [Role::StafAkademik->value],
     // Kartu ujian (hanya Mahasiswa, dihitung server dari presensi dan tagihan).
     'exam_card.own' => [Role::Mahasiswa->value],
     // Konsultasi Dosen PA: thread per mahasiswa; Dosen hanya mahasiswa bimbingan aktifnya (relasi dicek di controller).

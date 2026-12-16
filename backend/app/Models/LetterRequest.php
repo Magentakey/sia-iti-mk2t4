@@ -10,19 +10,11 @@ class LetterRequest extends Model
 {
     use HasUlids;
 
-    public const TYPES = [
-        'aktif_kuliah' => 'Surat keterangan aktif kuliah',
-        'kelakuan_baik' => 'Surat keterangan kelakuan baik',
-        'pengantar_magang' => 'Surat pengantar magang atau KP',
-        'keterangan_nilai' => 'Surat keterangan nilai',
-        'lainnya' => 'Lainnya',
-    ];
-
     protected $guarded = [];
 
     protected function casts(): array
     {
-        return ['decided_at' => 'datetime'];
+        return ['decided_at' => 'datetime', 'issued_at' => 'datetime', 'details' => 'array', 'content' => 'array'];
     }
 
     public function student(): BelongsTo

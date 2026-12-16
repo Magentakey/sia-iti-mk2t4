@@ -9,7 +9,7 @@ import { BiodataManagePage, BiodataMinePage } from './pages/BiodataPage';
 import { EvaluationMinePage, EvaluationResultPage } from './pages/EvaluationPage';
 import { FinalProjectMinePage, FinalProjectsManagePage } from './pages/FinalProjectPages';
 import { GraduationManagePage, GraduationMinePage } from './pages/GraduationPages';
-import { LettersManagePage, LettersMinePage } from './pages/LettersPage';
+import { LetterPrintPage, LettersManagePage, LettersMinePage } from './pages/LettersPage';
 import { ExamCardPage, KrsHistoryPage } from './pages/PrintPages';
 import { StatusRequestsPage, StatusSemesterMinePage } from './pages/StatusSemesterPage';
 import { SupportManagePage, SupportMinePage } from './pages/SupportPages';
@@ -122,7 +122,9 @@ export default function App() {
         <Route path="laporan" element={REPORT_ROLES.includes(user?.role) ? <ReportPage /> : <Navigate to="/" replace />} />
         <Route path="pengumuman" element={<AnnouncementsPage />} />
         <Route path="surat" element={only(['mahasiswa'], <LettersMinePage />)} />
-        <Route path="akademik/surat" element={only(['staf_akademik', 'admin'], <LettersManagePage />)} />
+        <Route path="surat/:id/cetak" element={only(['mahasiswa'], <LetterPrintPage mine />)} />
+        <Route path="akademik/surat" element={only(['staf_akademik', 'staf_prodi', 'admin'], <LettersManagePage />)} />
+        <Route path="akademik/surat/:id/cetak" element={only(['staf_akademik', 'staf_prodi'], <LetterPrintPage />)} />
         <Route path="konsultasi" element={only(['mahasiswa', 'dosen'], <AdvisoryPage />)} />
         <Route path="status-semester" element={only(['mahasiswa'], <StatusSemesterMinePage />)} />
         <Route path="akademik/status-semester" element={only(['dosen', 'dekan', 'staf_akademik', 'staf_prodi', 'admin'], <StatusRequestsPage />)} />

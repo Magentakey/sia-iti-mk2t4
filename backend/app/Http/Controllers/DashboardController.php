@@ -12,6 +12,7 @@ use App\Models\ClassMeeting;
 use App\Models\Invoice;
 use App\Models\Krs;
 use App\Models\LetterRequest;
+use App\Models\LetterType;
 use App\Models\StudentStatusRequest;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -101,6 +102,11 @@ class DashboardController extends Controller
         $rows = match ($user->role) {
             Role::StafAkademik, Role::Admin => [
                 ['Pengajuan surat diproses', LetterRequest::where('status', 'diproses')->count(), '/akademik/surat'],
+            ],
+            Role::StafProdi => [
+                ['Pengajuan surat diproses', $user->study_program_id === null ? 0 : LetterRequest::where('status', 'diproses')
+                    ->whereIn('type', LetterType::where('prodi_can_process', true)->select('code'))
+                    ->whereIn('student_id', User::where('study_program_id', $user->study_program_id)->select('id'))->count(), '/akademik/surat'],
             ],
             Role::Dosen => [
                 ['Pengajuan status semester menunggu Anda', StudentStatusRequest::where('status', 'diajukan')->whereIn('student_id', AdvisorAssignment::where('lecturer_id', $user->id)->whereNull('ended_at')->select('student_id'))->count(), '/akademik/status-semester'],

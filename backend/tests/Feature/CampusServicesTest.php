@@ -151,18 +151,25 @@ class CampusServicesTest extends TestCase
             $this->getJson('/api/v1/letters/mine')->assertStatus(403);
             $this->postJson('/api/v1/letters', ['type' => 'aktif_kuliah', 'purpose' => 'Beasiswa'])->assertStatus(403);
         }
-        foreach (['mahasiswa01', 'dosen01', 'stafprodi', 'pimpinan', 'stafkeuangan', 'dekan'] as $u) {
+        foreach (['mahasiswa01', 'dosen01', 'pimpinan', 'stafkeuangan', 'dekan'] as $u) {
             $this->masuk($u);
             $this->getJson('/api/v1/letters')->assertStatus(403);
         }
-        foreach (['stafakademik', 'admin'] as $u) {
+        foreach (['stafakademik', 'stafprodi', 'admin'] as $u) {
             $this->masuk($u);
             $this->getJson('/api/v1/letters')->assertOk();
         }
     }
 
+    /** Surat aktif kuliah butuh KRS periode aktif yang disetujui. */
+    private function siapAktif(): void
+    {
+        $this->ikut($this->mhs, $this->kelas('LTR01'));
+    }
+
     public function test_mahasiswa_mengajukan_surat_dengan_batas_dan_validasi(): void
     {
+        $this->siapAktif();
         $this->masuk($this->mhs);
         $this->postJson('/api/v1/letters', ['type' => 'bebas', 'purpose' => 'Beasiswa kampus'])->assertStatus(422);
         $this->postJson('/api/v1/letters', ['type' => 'aktif_kuliah', 'purpose' => 'x'])->assertStatus(422);
@@ -185,6 +192,7 @@ class CampusServicesTest extends TestCase
 
     public function test_alur_status_surat_dan_penomoran(): void
     {
+        $this->siapAktif();
         $this->masuk($this->mhs);
         $a = $this->postJson('/api/v1/letters', ['type' => 'aktif_kuliah', 'purpose' => 'Beasiswa kampus'])->json('data.id');
         $b = $this->postJson('/api/v1/letters', ['type' => 'kelakuan_baik', 'purpose' => 'Melamar kerja'])->json('data.id');
