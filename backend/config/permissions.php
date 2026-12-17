@@ -57,6 +57,7 @@ return [
     'class_material.manage' => [Role::Dosen->value],
     'class_material.mine' => [Role::Mahasiswa->value],
     'class_material.file' => [Role::Dosen->value, Role::Mahasiswa->value],
+    'assignment.submit' => [Role::Mahasiswa->value],
     'class_material.comment' => [Role::Dosen->value, Role::Mahasiswa->value],
     'lecturer.read' => [Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
     'user.manage' => [Role::Admin->value],

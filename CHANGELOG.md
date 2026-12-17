@@ -6,6 +6,16 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 17/12/2026 · v1.41.0 · Pengumpulan dan penilaian tugas
+- Mahasiswa peserta mengumpulkan teks dan/atau satu berkas (maksimal 5 MB), boleh mengganti sampai tenggat selama belum dinilai.
+- Opsi **Boleh terlambat** per tugas; kiriman lewat tenggat diberi tanda Terlambat.
+- Dosen pengampu melihat pengumpulan, memberi nilai 0-100 dan feedback; Mahasiswa diberi tahu.
+- Tugas yang sudah ada pengumpulannya tidak bisa dihapus.
+- API `GET`/`POST /class-assignments/{id}/submission`, `GET /class-assignments/{id}/submissions`, `PUT /assignment-submissions/{id}/grade`, `GET /assignment-submissions/{id}/file`; izin baru `assignment.submit`.
+- **Migrasi baru:** tabel `assignment_submissions`.
+- Tes: `AssignmentSubmissionTest` (baru, 6 tes).
+- Belum: editor teks berformat dan kaitan ke komponen nilai.
+
 ### 17/12/2026 · v1.40.0 · Komentar pada materi dan tugas
 - Tiap materi dan tugas punya kolom komentar untuk Dosen pengampu dan Mahasiswa peserta (KRS disetujui), maksimal 1000 karakter. Selain mereka 404 (staf 403). Tidak bisa diubah atau dihapus; ikut terhapus bila materi atau tugasnya dihapus; ditutup di periode selesai.
 - Notifikasi: komentar Dosen ke peserta, komentar Mahasiswa ke Dosen. Dibatasi 20 kiriman per menit.

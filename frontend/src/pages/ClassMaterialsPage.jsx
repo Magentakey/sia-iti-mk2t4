@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { DownloadSimple, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
+import { AssignmentSubmissions } from '../components/AssignmentSubmissions';
 import { ClassComments } from '../components/ClassComments';
 import { Alert, Badge, Button, Field, Input, Modal, PageHeader, Select } from '../components/ui';
 import { firstErrors, Textarea } from './recordsShared';
@@ -73,7 +74,7 @@ function Filters({ filters, classes }) {
   );
 }
 
-function Item({ m, actions }) {
+function Item({ m, actions, manage }) {
   const [err, setErr] = useState('');
   return (
     <div className="panel">
@@ -96,6 +97,7 @@ function Item({ m, actions }) {
         </p>
       )}
       {err && <Alert>{err}</Alert>}
+      {m.kind === 'tugas' && <AssignmentSubmissions task={m} manage={manage} />}
       <ClassComments itemId={m.id} initialCount={m.commentCount} />
       {actions}
     </div>
@@ -135,6 +137,7 @@ export function ClassMaterialsManagePage() {
       const body = {
         meetingId: form.meetingId || null, kind: form.kind, title: form.title.trim(), body: form.body.trim() || null, url: form.url.trim() || null,
         dueAt: form.kind === 'tugas' ? form.dueAt || null : null,
+        allowLate: form.kind === 'tugas' && Boolean(form.allowLate),
       };
       const saved = await api(form.id ? `/class-materials/${form.id}` : `/class-offerings/${classId}/materials`, { method: form.id ? 'PUT' : 'POST', body });
       const id = saved.data.id;
@@ -163,7 +166,7 @@ export function ClassMaterialsManagePage() {
     try { await api(`/class-materials/${m.id}`, { method: 'DELETE' }); setNotice('Dihapus.'); load(); } catch (err) { setNotice(''); setError(err.message); }
   }
 
-  const blank = { meetingId: '', kind: 'materi', title: '', body: '', url: '', dueAt: '', file: null, removeFile: false, errors: {}, error: '' };
+  const blank = { meetingId: '', kind: 'materi', title: '', body: '', url: '', dueAt: '', allowLate: false, file: null, removeFile: false, errors: {}, error: '' };
 
   return (
     <>
@@ -181,7 +184,7 @@ export function ClassMaterialsManagePage() {
       <Filters filters={filters} />
       {!loading && rows.length > 0 && !rows.some(filters.match) && <p className="muted">Tidak ada yang cocok dengan filter.</p>}
       {rows.filter(filters.match).map((m) => (
-        <Item key={m.id} m={m} actions={(
+        <Item key={m.id} m={m} manage actions={(
           <div className="row-actions">
             <Button variant="secondary" icon={PencilSimple} onClick={() => { setNotice(''); setForm({ ...m, meetingId: m.meetingId || '', body: m.body || '', url: m.url || '', dueAt: toWibInput(m.dueAt), fileInfo: m.file, file: null, removeFile: false, errors: {}, error: '' }); }}>Ubah</Button>
             <Button variant="secondary" icon={Trash} onClick={() => remove(m)}>Hapus</Button>
@@ -218,6 +221,12 @@ export function ClassMaterialsManagePage() {
             </Field>
             {form.kind === 'tugas' && (
               <Input label="Tenggat (WIB)" type="datetime-local" value={form.dueAt} error={form.errors.dueAt} onChange={(e) => setForm({ ...form, dueAt: e.target.value })} />
+            )}
+            {form.kind === 'tugas' && (
+              <label className="t-body">
+                <input type="checkbox" checked={Boolean(form.allowLate)} onChange={(e) => setForm({ ...form, allowLate: e.target.checked })} />{' '}
+                Boleh terlambat (diberi tanda)
+              </label>
             )}
           </form>
         </Modal>

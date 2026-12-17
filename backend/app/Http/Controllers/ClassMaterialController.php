@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\AcademicPeriod;
+use App\Models\AssignmentSubmission;
 use App\Models\ClassAssignment;
 use App\Models\ClassMaterial;
 use App\Models\ClassMeeting;
@@ -111,6 +112,9 @@ class ClassMaterialController extends Controller
         $material = $this->find($id);
         $class = $this->ownClass($request, $material->class_id);
         $this->assertOpen($class);
+        if ($material->kind === 'tugas' && AssignmentSubmission::where('assignment_id', $material->id)->exists()) {
+            throw ValidationException::withMessages(['title' => 'Tugas yang sudah ada pengumpulannya tidak bisa dihapus.']);
+        }
         $old = $this->audit($material);
 
         $path = $material->file_path;
@@ -266,6 +270,7 @@ class ClassMaterialController extends Controller
             'body' => ['nullable', 'string', 'max:5000'],
             'url' => ['nullable', 'string', 'max:500', 'url:http,https'],
             'dueAt' => ['nullable', 'date'],
+            'allowLate' => ['nullable', 'boolean'],
         ]);
         if (! ClassMeeting::where('class_id', $class->id)->whereKey($in['meetingId'])->exists()) {
             throw ValidationException::withMessages(['meetingId' => 'Pertemuan tidak ditemukan di kelas ini.']);
@@ -287,7 +292,7 @@ class ClassMaterialController extends Controller
             'body' => isset($in['body']) && trim($in['body']) !== '' ? $in['body'] : null,
             'url' => $in['url'] ?? null,
             'due_at' => empty($in['dueAt']) ? null : Carbon::parse($in['dueAt'], 'Asia/Jakarta')->utc(),
-        ];
+        ] + ($in['kind'] === 'tugas' && array_key_exists('allowLate', $in) ? ['allow_late' => (bool) $in['allowLate']] : []);
     }
 
     private function notify(ClassOffering $class, ClassMaterial $m, string $what): void
@@ -309,6 +314,7 @@ class ClassMaterialController extends Controller
         return [
             'id' => $m->id, 'classId' => $m->class_id, 'meetingId' => $m->meeting_id, 'meetingNumber' => $m->meeting?->number, 'commentCount' => (int) ($m->comments_count ?? $m->comments()->count()), 'kind' => $m->kind, 'title' => $m->title, 'body' => $m->body, 'url' => $m->url,
             'dueAt' => $m->due_at?->toIso8601String(), 'createdAt' => $m->created_at?->toIso8601String(), 'updatedAt' => $m->updated_at?->toIso8601String(),
+            'allowLate' => (bool) $m->allow_late,
             'file' => $m->file_path ? ['name' => $m->file_name, 'size' => $m->file_size, 'mime' => $m->file_mime] : null,
         ];
     }

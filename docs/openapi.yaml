@@ -2597,6 +2597,43 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /class-assignments/{id}/submission:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Jawaban sendiri
+      responses:
+        '200': { description: OK }
+        '404': { description: Tidak ditemukan }
+    post:
+      summary: Kumpulkan atau ganti jawaban (multipart body, file)
+      responses:
+        '200': { description: OK }
+        '404': { description: Tidak ditemukan }
+  /class-assignments/{id}/submissions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Daftar pengumpulan (Dosen pengampu)
+      responses:
+        '200': { description: OK }
+        '404': { description: Tidak ditemukan }
+  /assignment-submissions/{id}/grade:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Beri nilai 0-100 dan feedback
+      responses:
+        '200': { description: OK }
+        '404': { description: Tidak ditemukan }
+  /assignment-submissions/{id}/file:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Unduh berkas jawaban
+      responses:
+        '200': { description: OK }
+        '404': { description: Tidak ditemukan }
   /class-materials/{id}/comments:
     parameters:
       - { $ref: '#/components/parameters/Id' }
