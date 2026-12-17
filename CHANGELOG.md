@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.49.0 · Berkas proposal dan naskah tugas akhir
+- **Berkas TA:** Mahasiswa bisa mengunggah satu berkas proposal atau naskah (pdf, jpg, png; maksimal 5 MB; jenis dari isi berkas) dan menggantinya selama TA belum lulus atau tidak lulus sidang. Memakai mekanisme berkas bukti v1.47.0: nama di disk dibuat server, selalu diunduh dengan `nosniff`, berkas lama terhapus saat diganti atau dihapus.
+- **Pembaca:** pemilik, Dosen yang ditugaskan (pembimbing atau penguji) pada TA itu, Staf Prodi (prodi mahasiswa), Staf Akademik, Admin, dan Dekan. Selain itu 404.
+- **API:** `POST`, `DELETE`, `GET /final-projects/{id}/file`; detail TA memuat `file`. Izin baru `final.file` untuk unduh (unggah memakai `final.own`). Audit `final.file_upload` dan `final.file_delete` tanpa path. **Migrasi baru:** kolom `file_*` pada `final_projects`.
+- **Tampilan:** panel Berkas proposal atau naskah di halaman TA Mahasiswa (unggah, ganti, hapus, unduh) dan tombol unduh di jendela detail TA untuk Staf dan Dosen.
+- Tes: `FinalProjectFileTest` (baru, 5 tes: unggah dan detail, kunci setelah hasil sidang, ganti dan hapus, akses pembaca, hanya Mahasiswa). Lint 0 error, build lulus.
+
 ### 18/12/2026 · v1.48.0 · Batalkan persetujuan aktivitas dan kegiatan pendukung
 - **Batal validasi:** Staf Akademik dan Staf Prodi (prodi mahasiswa) bisa membatalkan persetujuan yang keliru: **dikembalikan ke diajukan** (dinilai ulang) atau **ditolak**. Alasan wajib (3-500 karakter), tercatat di audit (`activity.revoke`, `support.revoke`, termasuk poin atau pembimbing lama) dan mahasiswa diberi notifikasi.
 - **Aktivitas:** poin direset ke 0 sehingga total poin mahasiswa ikut turun; mahasiswa bisa mengubah data dan berkas buktinya lagi. **Kegiatan pendukung:** hanya yang masih disetujui; yang sudah selesai, diajukan, atau ditolak dijawab 409. Dosen pembimbing dilepas dan dipilih ulang saat disetujui lagi.

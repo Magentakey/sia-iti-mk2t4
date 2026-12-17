@@ -90,6 +90,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `final.own` | ya | | | | | | | |
 | `final.read` | | ya | ya | ya | ya | | | ya |
 | `final.view` | | ya | ya | ya | ya | | | ya |
+| `final.file` | ya | ya | ya | ya | ya | | | ya |
 | `final.note` | ya | ya | | | | | | |
 | `final.manage` | | | | ya | | | | |
 | `graduation.own` | ya | | | | | | | |
@@ -183,3 +184,5 @@ Catatan v1.40.0: `class_material.comment` hanya membuka pintu; controller membat
 Catatan v1.47.0: `evidence.upload` dan `evidence.download` mengatur berkas bukti aktivitas dan kegiatan pendukung. Unggah, ganti, dan hapus hanya oleh Mahasiswa pemilik selagi data belum diputuskan (aktivitas: selain disetujui; kegiatan: hanya diajukan). Unduh dicek lagi di controller: pemilik, Staf Akademik, Staf Prodi (prodi mahasiswa), dan Dosen pembimbing (hanya kegiatan pendukung); selain itu 404.
 
 Catatan v1.48.0: pembatalan persetujuan (`POST /activities/{id}/revoke`, `POST /support-activities/{id}/revoke`) memakai izin yang sama dengan memutuskan, yaitu `activity.validate` dan `support.manage` (Staf Akademik dan Staf Prodi; Staf Prodi hanya prodinya, di luar itu 404). Alasan wajib dan masuk audit.
+
+Catatan v1.49.0: berkas proposal atau naskah tugas akhir diunggah, diganti, dan dihapus Mahasiswa pemilik lewat `final.own` selama TA belum lulus atau tidak lulus sidang. Unduh memakai `final.file` dan dicek lagi di controller: pemilik, Dosen yang ditugaskan pada TA itu, Staf Prodi (prodi mahasiswa), Staf Akademik, Admin, dan Dekan; selain itu 404.

@@ -119,6 +119,7 @@ return [
     'support.manage' => [Role::StafProdi->value, Role::StafAkademik->value],
     'support.read' => [Role::Dosen->value, Role::StafProdi->value, Role::StafAkademik->value],
     // Tugas akhir dan yudisium.
+    'final.file' => [Role::Mahasiswa->value, Role::Dosen->value, Role::StafProdi->value, Role::StafAkademik->value, Role::Admin->value, Role::Dekan->value],
     'final.own' => [Role::Mahasiswa->value],
     'final.manage' => [Role::StafProdi->value],
     'final.read' => [Role::StafProdi->value, Role::StafAkademik->value, Role::Admin->value, Role::Dekan->value, Role::Dosen->value],

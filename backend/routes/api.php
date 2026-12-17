@@ -329,10 +329,10 @@ Route::prefix('v1')->group(function () {
             Route::get('/activities', [ActivityController::class, 'index']);
             Route::get('/skpi/{id}', [ActivityController::class, 'skpiOf']);
         });
-        foreach (['activities' => 'activity', 'support-activities' => 'support'] as $path => $kind) {
-            Route::post("/$path/{id}/file", [EvidenceFileController::class, 'upload'])->defaults('kind', $kind)->middleware('permission:evidence.upload');
-            Route::delete("/$path/{id}/file", [EvidenceFileController::class, 'delete'])->defaults('kind', $kind)->middleware('permission:evidence.upload');
-            Route::get("/$path/{id}/file", [EvidenceFileController::class, 'download'])->defaults('kind', $kind)->middleware('permission:evidence.download');
+        foreach (['activities' => ['activity', 'evidence.upload', 'evidence.download'], 'support-activities' => ['support', 'evidence.upload', 'evidence.download'], 'final-projects' => ['final', 'final.own', 'final.file']] as $path => [$kind, $up, $down]) {
+            Route::post("/$path/{id}/file", [EvidenceFileController::class, 'upload'])->defaults('kind', $kind)->middleware("permission:$up");
+            Route::delete("/$path/{id}/file", [EvidenceFileController::class, 'delete'])->defaults('kind', $kind)->middleware("permission:$up");
+            Route::get("/$path/{id}/file", [EvidenceFileController::class, 'download'])->defaults('kind', $kind)->middleware("permission:$down");
         }
         Route::post('/activities/{id}/decision', [ActivityController::class, 'decision'])->middleware('permission:activity.validate');
         Route::post('/activities/{id}/revoke', [ActivityController::class, 'revoke'])->middleware('permission:activity.validate');

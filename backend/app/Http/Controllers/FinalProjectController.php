@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\AcademicRelations;
 use App\Support\ApiResponse;
 use App\Support\Audit;
+use App\Support\EvidenceFile;
 use App\Support\GradeScale;
 use App\Support\Listing;
 use App\Support\Notifier;
@@ -259,7 +260,7 @@ class FinalProjectController extends Controller
 
         return [
             'id' => $p->id, 'title' => $p->title, 'abstract' => $p->abstract, 'status' => $p->status, 'note' => $p->note,
-            'defenseAt' => $p->defense_at?->toIso8601String(), 'defenseRoom' => $p->defense_room,
+            'defenseAt' => $p->defense_at?->toIso8601String(), 'defenseRoom' => $p->defense_room, 'file' => EvidenceFile::meta($p),
             'finalScore' => $p->final_score, 'finalLetter' => $p->final_letter, 'staff' => $staff, 'notes' => $notes,
         ];
     }

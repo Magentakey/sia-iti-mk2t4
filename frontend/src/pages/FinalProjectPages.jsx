@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import EvidenceFile from '../components/EvidenceFile';
 import RefSelect from '../components/RefSelect';
 import { Alert, Badge, Button, Input, DataTable, Modal, PageHeader, Select } from '../components/ui';
 import { fmtDate, firstErrors, GENERIC_STATUS, Textarea, usePaged } from './recordsShared';
@@ -58,6 +59,13 @@ export function FinalProjectMinePage() {
       <PageHeader title="Tugas akhir" subtitle={data ? `SKS lulus ${data.passedCredits}; syarat mengajukan ${data.minCredits}.` : ''} />
       {error && <Alert>{error}</Alert>}
       {p && <ProjectView p={p} />}
+      {p && (
+        <div className="panel">
+          <h2 className="t-h20">Berkas proposal atau naskah</h2>
+          <p className="t-caption muted">PDF, JPG, atau PNG, maksimal 5 MB. Bisa diganti sampai hasil sidang keluar.</p>
+          <EvidenceFile path={`/final-projects/${p.id}`} file={p.file} canEdit={!['lulus', 'tidak_lulus'].includes(p.status)} onChanged={load} onError={setError} />
+        </div>
+      )}
       {p && ['disetujui', 'sidang_terjadwal'].includes(p.status) && <Notes project={p} canWrite onAdded={load} />}
       {p && p.status === 'tidak_lulus' && <Alert tone="warning">Anda belum lulus sidang. Staf Prodi akan menjadwalkan ulang.</Alert>}
       {data && (!p || p.status === 'ditolak') && (
@@ -146,6 +154,7 @@ export function FinalProjectsManagePage() {
                   <div><Button disabled={sel.saving} onClick={() => call('result', { score: Number(String(f.score).replace(',', '.')) }, 'Hasil sidang tersimpan.')}>Simpan hasil</Button></div>
                 </div>
               )}
+              {p.file && <div className="panel"><h2 className="t-h20">Berkas proposal atau naskah</h2><EvidenceFile path={`/final-projects/${p.id}`} file={p.file} onError={(m) => setSel((x) => ({ ...x, error: m }))} /></div>}
               {['disetujui', 'sidang_terjadwal'].includes(p.status) || p.notes.length > 0 ? <Notes project={p} canWrite={Boolean(isAdvisor) && ['disetujui', 'sidang_terjadwal'].includes(p.status)} onAdded={() => open(p.id)} /> : null}
             </>
           )}

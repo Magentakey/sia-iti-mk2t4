@@ -2667,6 +2667,47 @@ paths:
         '200': { description: Berkas }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /final-projects/{id}/file:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Tugas akhir]
+      operationId: uploadFinalProjectFile
+      summary: Unggah atau ganti berkas proposal atau naskah (Mahasiswa pemilik)
+      description: >
+        Multipart, field `file`, maksimal 5 MB, jenis pdf, jpg, atau png (diperiksa dari isi berkas). Bisa selama TA belum
+        berstatus lulus atau tidak_lulus (409). Audit `final.file_upload` tanpa path.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { description: 'Tersimpan; data.file memuat name, size, mime' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Hasil sidang sudah keluar, berkas terkunci }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Tugas akhir]
+      operationId: deleteFinalProjectFile
+      summary: Hapus berkas proposal atau naskah (Mahasiswa pemilik)
+      responses:
+        '200': { description: Dihapus }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Hasil sidang sudah keluar }
+    get:
+      tags: [Tugas akhir]
+      operationId: downloadFinalProjectFile
+      summary: Unduh berkas proposal atau naskah
+      description: Pemilik, Dosen yang ditugaskan, Staf Prodi (prodi mahasiswa), Staf Akademik, Admin, dan Dekan; selain itu 404. Selalu sebagai unduhan dengan `nosniff`. Detail TA memuat `file`.
+      responses:
+        '200': { description: Berkas }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /class-materials/{id}/file:
     parameters:
       - { $ref: '#/components/parameters/Id' }

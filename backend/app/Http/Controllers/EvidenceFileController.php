@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Models\FinalProject;
+use App\Models\FinalProjectStaff;
 use App\Models\StudentActivity;
 use App\Models\SupportActivity;
 use App\Models\User;
@@ -22,9 +24,10 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Berkas bukti untuk aktivitas dan prestasi (kind=activity) dan kegiatan pendukung (kind=support). Mahasiswa pemilik
- * mengunggah, mengganti, atau menghapus selagi data belum diputuskan; pembaca: pemilik, Staf Akademik, Staf Prodi
- * (prodi mahasiswa), dan Dosen pembimbing (hanya kegiatan pendukung). Selain itu 404. Berkas selalu diunduh, tidak dibuka.
+ * Berkas untuk aktivitas dan prestasi (kind=activity), kegiatan pendukung (kind=support), dan proposal atau naskah
+ * tugas akhir (kind=final). Mahasiswa pemilik mengunggah, mengganti, atau menghapus selagi data belum selesai diputuskan;
+ * pembaca: pemilik, Staf Akademik, Staf Prodi (prodi mahasiswa), Dosen pembimbing (kegiatan pendukung) atau Dosen yang
+ * ditugaskan (tugas akhir), dan Admin serta Dekan (tugas akhir). Selain itu 404. Berkas selalu diunduh, tidak dibuka.
  */
 class EvidenceFileController extends Controller
 {
@@ -82,7 +85,12 @@ class EvidenceFileController extends Controller
         $allowed = match ($user->role) {
             Role::Mahasiswa => $row->student_id === $user->id,
             Role::StafAkademik, Role::StafProdi => true,
-            Role::Dosen => $kind === 'support' && $row->supervisor_id === $user->id,
+            Role::Admin, Role::Dekan => $kind === 'final',
+            Role::Dosen => match ($kind) {
+                'support' => $row->supervisor_id === $user->id,
+                'final' => FinalProjectStaff::where('project_id', $row->id)->where('lecturer_id', $user->id)->exists(),
+                default => false,
+            },
             default => false,
         };
         if (! $allowed || ! $row->file_path || ! Storage::disk('local')->exists($row->file_path)) {
@@ -95,21 +103,29 @@ class EvidenceFileController extends Controller
         return Storage::disk('local')->download($row->file_path, $row->file_name, ['Content-Type' => $row->file_mime, 'X-Content-Type-Options' => 'nosniff']);
     }
 
-    /** Milik sendiri dan masih bisa diubah: aktivitas selain yang disetujui, kegiatan hanya yang masih diajukan. */
+    /** Milik sendiri dan masih bisa diubah: aktivitas selain yang disetujui, kegiatan hanya yang diajukan, tugas akhir selama belum lulus atau tidak lulus sidang. */
     private function ownEditable(User $user, string $id, string $kind): array
     {
         $row = $this->model($kind)::where('student_id', $user->id)->findOrFail($id);
-        $open = $kind === 'activity' ? $row->status !== 'disetujui' : $row->status === 'diajukan';
+        $open = match ($kind) {
+            'activity' => $row->status !== 'disetujui',
+            'final' => ! in_array($row->status, ['lulus', 'tidak_lulus'], true),
+            default => $row->status === 'diajukan',
+        };
         if (! $open) {
             throw new HttpResponseException(ApiResponse::error('Berkas tidak bisa diubah karena data sudah diputuskan.', 409, 'locked'));
         }
 
-        return [$row, $kind === 'activity' ? 'activity' : 'support'];
+        return [$row, $kind];
     }
 
     /** @return class-string<Model> */
     private function model(string $kind): string
     {
-        return $kind === 'support' ? SupportActivity::class : StudentActivity::class;
+        return match ($kind) {
+            'support' => SupportActivity::class,
+            'final' => FinalProject::class,
+            default => StudentActivity::class,
+        };
     }
 }
