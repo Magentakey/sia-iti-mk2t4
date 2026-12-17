@@ -240,6 +240,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/class-assignments/{id}/submission', [AssignmentSubmissionController::class, 'mine'])->middleware('permission:assignment.submit');
         Route::post('/class-assignments/{id}/submission', [AssignmentSubmissionController::class, 'submit'])->middleware(['permission:assignment.submit', 'throttle:10,1']);
         Route::get('/class-assignments/{id}/submissions', [AssignmentSubmissionController::class, 'index'])->middleware('permission:class_material.manage');
+        Route::get('/class-assignments/{id}/submissions/{studentId}/log', [AssignmentSubmissionController::class, 'log'])->middleware('permission:class_material.manage');
         Route::put('/assignment-submissions/{id}/grade', [AssignmentSubmissionController::class, 'grade'])->middleware('permission:class_material.manage');
         Route::get('/assignment-submissions/{id}/file', [AssignmentSubmissionController::class, 'download'])->middleware('permission:class_material.file');
         Route::get('/materials/mine', [ClassMaterialController::class, 'mine'])->middleware('permission:class_material.mine');

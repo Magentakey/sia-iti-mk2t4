@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 17/12/2026 · v1.42.0 · Log kiriman tugas
+- Setiap kirim dan kirim ulang tugas tercatat per tugas per Mahasiswa: waktu, tanda Terlambat, teks jawaban, dan nama berkas (teks saja, berkas lama tidak disimpan).
+- Hanya Dosen pengampu yang bisa melihat, di `/kelas-saya/{kelas}/pertemuan/{no}/tugas/{tugas}/{mahasiswa}`.
+- API `GET /class-assignments/{id}/submissions/{studentId}/log`.
+- **Migrasi baru:** tabel `assignment_submission_logs`; pengumpulan lama dicatat sebagai kiriman pertama (versi terakhirnya).
+- Tes: `AssignmentSubmissionTest` (tambah 2 tes).
+
 ### 17/12/2026 · v1.41.0 · Pengumpulan dan penilaian tugas
 - Mahasiswa peserta mengumpulkan teks dan/atau satu berkas (maksimal 5 MB), boleh mengganti sampai tenggat selama belum dinilai.
 - Opsi **Boleh terlambat** per tugas; kiriman lewat tenggat diberi tanda Terlambat.

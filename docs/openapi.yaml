@@ -2618,6 +2618,15 @@ paths:
       responses:
         '200': { description: OK }
         '404': { description: Tidak ditemukan }
+  /class-assignments/{id}/submissions/{studentId}/log:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: studentId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Log kiriman satu mahasiswa (Dosen pengampu)
+      responses:
+        '200': { description: OK }
+        '404': { description: Tidak ditemukan }
   /assignment-submissions/{id}/grade:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Alert, Badge, Button, Input } from './ui';
 import { Textarea } from '../pages/recordsShared';
@@ -27,7 +28,7 @@ function Answer({ s, onError }) {
   );
 }
 
-function Grade({ s, onSaved }) {
+function Grade({ s, task, onSaved }) {
   const [score, setScore] = useState(s.score ?? '');
   const [feedback, setFeedback] = useState(s.feedback || '');
   const [error, setError] = useState('');
@@ -38,6 +39,7 @@ function Grade({ s, onSaved }) {
     <div className="form-grid">
       <strong>{s.studentName} ({s.studentUsername})</strong>
       <Answer s={s} onError={setError} />
+      <Link to={`/kelas-saya/${task.classId}/pertemuan/${task.meetingNumber || 0}/tugas/${task.id}/${s.studentId}`}>Lihat log kiriman</Link>
       <Input label="Nilai (0-100)" type="number" min="0" max="100" value={score} onChange={(e) => setScore(e.target.value)} />
       <Textarea label="Feedback" value={feedback} maxLength={2000} onChange={(e) => setFeedback(e.target.value)} />
       {error && <Alert>{error}</Alert>}
@@ -81,7 +83,7 @@ export function AssignmentSubmissions({ task, manage }) {
       {open && manage && data && (
         <>
           <p className="t-caption muted">{data.items.length} dari {data.participantCount} mahasiswa sudah mengumpulkan.</p>
-          {data.items.map((s) => <Grade key={s.id} s={s} onSaved={load} />)}
+          {data.items.map((s) => <Grade key={s.id} s={s} task={task} onSaved={load} />)}
         </>
       )}
       {open && !manage && data !== undefined && (

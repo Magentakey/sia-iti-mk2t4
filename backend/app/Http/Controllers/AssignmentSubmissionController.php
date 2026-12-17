@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\AssignmentSubmission;
+use App\Models\AssignmentSubmissionLog;
 use App\Models\ClassAssignment;
 use App\Models\ClassOffering;
 use App\Models\User;
@@ -70,7 +71,16 @@ class AssignmentSubmissionController extends Controller
         $s->submitted_at = now();
 
         DB::transaction(function () use ($request, $s, $task, $user, $old) {
+            $action = $s->exists ? 'kirim_ulang' : 'kirim';
             $s->save();
+            $lines = [$s->body];
+            if ($s->file_name) {
+                $lines[] = "Berkas: {$s->file_name} (".max(1, (int) round($s->file_size / 1024)).' KB)'.($request->hasFile('file') ? '' : ', tidak diganti');
+            }
+            AssignmentSubmissionLog::create([
+                'assignment_id' => $task->id, 'student_id' => $user->id, 'action' => $action,
+                'late' => $s->submitted_at->gt($task->due_at), 'entry' => implode("\n", array_filter($lines, fn ($l) => $l !== null)),
+            ]);
             Audit::record('assignment.submit', actor: $user, request: $request, objectType: 'assignment_submission', objectId: $s->id, new: ['assignmentId' => $task->id, 'fileName' => $s->file_name]);
             if ($old) {
                 DB::afterCommit(fn () => Storage::disk('local')->delete($old));
@@ -88,7 +98,27 @@ class AssignmentSubmissionController extends Controller
         return ApiResponse::success([
             'participantCount' => AttendanceStats::participantIds($class)->count(),
             'items' => $rows->map(fn (AssignmentSubmission $s) => $this->present($s, $task) + [
-                'studentName' => $s->student?->name, 'studentUsername' => $s->student?->username,
+                'studentId' => $s->student_id, 'studentName' => $s->student?->name, 'studentUsername' => $s->student?->username,
+            ])->all(),
+        ]);
+    }
+
+    /** Riwayat kiriman satu Mahasiswa pada satu tugas, hanya untuk Dosen pengampu. */
+    public function log(Request $request, string $id, string $studentId): JsonResponse
+    {
+        [$task, $class] = $this->resolve($request->user(), $id);
+        $rows = AssignmentSubmissionLog::where('assignment_id', $task->id)->where('student_id', $studentId)
+            ->orderBy('created_at')->orderBy('id')->get();
+        if ($rows->isEmpty()) {
+            throw new ModelNotFoundException;
+        }
+        $student = User::findOrFail($studentId);
+
+        return ApiResponse::success([
+            'title' => $task->title, 'classId' => $class->id, 'meetingNumber' => $task->meeting?->number,
+            'studentName' => $student->name, 'studentUsername' => $student->username,
+            'items' => $rows->map(fn (AssignmentSubmissionLog $l) => [
+                'id' => $l->id, 'action' => $l->action, 'late' => $l->late, 'entry' => $l->entry, 'createdAt' => $l->created_at->toIso8601String(),
             ])->all(),
         ]);
     }

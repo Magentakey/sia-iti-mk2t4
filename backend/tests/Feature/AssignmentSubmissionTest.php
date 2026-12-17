@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AcademicPeriod;
 use App\Models\AssignmentSubmission;
+use App\Models\AssignmentSubmissionLog;
 use App\Models\ClassAssignment;
 use App\Models\ClassMaterial;
 use App\Models\ClassOffering;
@@ -12,7 +13,9 @@ use App\Models\Krs;
 use App\Models\StudyProgram;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
@@ -112,5 +115,28 @@ class AssignmentSubmissionTest extends TestCase
         $this->masuk($this->dosen);
         $this->deleteJson("/api/v1/class-materials/{$this->tugas->id}")->assertStatus(422);
         $this->assertNotNull($this->tugas->fresh());
+    }
+
+    public function test_kirim_ulang_tercatat_di_log_dan_hanya_untuk_dosen_pengampu(): void
+    {
+        $url = "/api/v1/class-assignments/{$this->tugas->id}/submissions/{$this->mhs->id}/log";
+        $this->kumpul()->assertOk();
+        $this->kumpul(['body' => 'Revisi'])->assertOk();
+        $this->getJson($url)->assertForbidden();
+
+        $this->masuk($this->dosen);
+        $this->getJson($url)->assertOk()->assertJsonCount(2, 'data.items')
+            ->assertJsonPath('data.items.0.action', 'kirim')->assertJsonPath('data.items.0.entry', 'Jawaban saya')
+            ->assertJsonPath('data.items.1.action', 'kirim_ulang')->assertJsonPath('data.items.1.entry', 'Revisi');
+
+        $this->kelas->update(['lecturer_id' => $this->mhs->id]);
+        $this->getJson($url)->assertNotFound();
+    }
+
+    public function test_berkas_di_log_hanya_berupa_teks(): void
+    {
+        Storage::fake('local');
+        $this->kumpul(['file' => UploadedFile::fake()->createWithContent('jawaban.txt', 'isi')])->assertOk();
+        $this->assertSame('Berkas: jawaban.txt (1 KB)', AssignmentSubmissionLog::firstOrFail()->entry);
     }
 }
