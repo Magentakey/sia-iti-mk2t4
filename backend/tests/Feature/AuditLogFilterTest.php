@@ -2,7 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Role;
+use App\Models\AcademicPeriod;
 use App\Models\AuditLog;
+use App\Models\ClassOffering;
+use App\Models\Course;
+use App\Models\StudyProgram;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -94,12 +99,23 @@ class AuditLogFilterTest extends TestCase
     {
         $this->masuk('dosen01');
         $dosen = User::where('username', 'dosen01')->firstOrFail();
+        $lain = User::factory()->create(['role' => Role::Dosen, 'username' => 'dosenlain']);
+        $ti = StudyProgram::where('code', 'TI')->firstOrFail();
+        $periode = AcademicPeriod::create([
+            'academic_year' => '2026/2027', 'semester' => 'ganjil', 'status' => 'aktif',
+            'krs_open_at' => now()->subDay(), 'krs_close_at' => now()->addDay(),
+        ]);
+        $kelas = fn (string $kode, User $pengampu) => ClassOffering::create([
+            'course_id' => Course::create(['code' => $kode, 'name' => 'MK '.$kode, 'credits' => 3, 'study_program_id' => $ti->id])->id,
+            'period_id' => $periode->id, 'lecturer_id' => $pengampu->id,
+            'study_program_id' => $ti->id, 'name' => 'A', 'quota' => 40,
+        ]);
+        $milik = $kelas('KS1', $dosen);
+        $kelas('KS2', $lain);
 
-        $res = $this->getJson('/api/v1/class-offerings?perPage=100&lecturerId='.$dosen->id)->assertOk();
+        $res = $this->getJson('/api/v1/class-offerings?perPage=100&periodId='.$periode->id.'&lecturerId='.$dosen->id)->assertOk();
 
-        $this->assertNotEmpty($res->json('data'));
-        foreach ($res->json('data') as $kelas) {
-            $this->assertSame($dosen->id, $kelas['lecturerId']);
-        }
+        $this->assertSame([$milik->id], collect($res->json('data'))->pluck('id')->all());
+        $this->assertSame($dosen->id, $res->json('data.0.lecturerId'));
     }
 }

@@ -6,6 +6,10 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 17/12/2026 · v1.35.1 · Perbaikan tes daftar kelas Dosen
+- Tes `test_dosen_melihat_kelas_yang_diampunya_lewat_filter_dosen` salah mengira `dosen01` sudah punya kelas; di lingkungan tes seeder hanya membuat akun inti. Kini tes membuat dua kelas (milik `dosen01` dan dosen lain) dan memastikan filter `lecturerId` hanya mengembalikan milik `dosen01`. Tanpa perubahan kode aplikasi.
+- Hasil lokal sebelum perbaikan: 821 lulus, 1 gagal (tes ini).
+
 ### 17/12/2026 · v1.35.0 · Halaman Audit log Admin dan menu Kelas saya Dosen
 - **Audit log (Admin):** halaman baru `/admin/audit-log` (menu Administrasi > Audit log), hanya baca. Filter aksi, pelaku, jenis objek, dan rentang tanggal; baris bisa dibuka untuk melihat alasan, IP, nilai lama, dan nilai baru. Waktu ditampilkan WIB.
 - **API:** `GET /audit-logs` menambah filter `objectType`, `actor` (sebagian username, tidak peka huruf besar kecil), `from` dan `to` (hari WIB, `to` tidak boleh sebelum `from`). Izin tetap `audit.read` (Admin saja). Tanpa migrasi, tanpa izin baru.
