@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\AcademicRelations;
 use App\Support\ApiResponse;
 use App\Support\Audit;
+use App\Support\EvidenceFile;
 use App\Support\Listing;
 use App\Support\Notifier;
 use App\Support\ProgramScope;
@@ -62,7 +63,10 @@ class SupportActivityController extends Controller
         if ($a->status !== 'diajukan') {
             return ApiResponse::error('Hanya pengajuan yang menunggu keputusan yang bisa dibatalkan.', 409, 'invalid_state');
         }
-        $a->delete();
+        DB::transaction(function () use ($a) {
+            $a->delete();
+            EvidenceFile::forget($a->file_path);
+        });
         Audit::record('support.cancel', actor: $request->user(), request: $request, objectType: 'support_activity', objectId: $id);
 
         return ApiResponse::success(null, 'Pengajuan dibatalkan.');
@@ -143,7 +147,7 @@ class SupportActivityController extends Controller
         $row = [
             'id' => $a->id, 'type' => $a->type, 'title' => $a->title, 'institution' => $a->institution,
             'startDate' => $a->start_date?->format('Y-m-d'), 'endDate' => $a->end_date?->format('Y-m-d'),
-            'status' => $a->status, 'note' => $a->note, 'supervisorName' => $a->supervisor?->name ?? ($a->supervisor_id ? User::whereKey($a->supervisor_id)->value('name') : null),
+            'status' => $a->status, 'note' => $a->note, 'file' => EvidenceFile::meta($a), 'supervisorName' => $a->supervisor?->name ?? ($a->supervisor_id ? User::whereKey($a->supervisor_id)->value('name') : null),
         ];
 
         return $staff ? $row + ['studentId' => $a->student_id, 'studentName' => $a->student?->name, 'studentIdentity' => $a->student?->identity_number] : $row;

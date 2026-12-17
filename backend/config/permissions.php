@@ -113,6 +113,8 @@ return [
     'activity.read' => [Role::StafAkademik->value, Role::StafProdi->value],
     'activity.validate' => [Role::StafAkademik->value, Role::StafProdi->value],
     // Kegiatan pendukung (KKN, KP, PKL, PKM).
+    'evidence.upload' => [Role::Mahasiswa->value],
+    'evidence.download' => [Role::Mahasiswa->value, Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value],
     'support.own' => [Role::Mahasiswa->value],
     'support.manage' => [Role::StafProdi->value, Role::StafAkademik->value],
     'support.read' => [Role::Dosen->value, Role::StafProdi->value, Role::StafAkademik->value],

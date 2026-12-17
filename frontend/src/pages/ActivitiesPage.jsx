@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { api } from '../api';
+import EvidenceFile from '../components/EvidenceFile';
 import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 import { fmtDay, firstErrors, GENERIC_STATUS, PrintButton, Textarea, usePaged } from './recordsShared';
 
@@ -30,6 +31,7 @@ export function ActivitiesMinePage() {
     { key: 'activityDate', header: 'Tanggal', render: (r) => fmtDay(r.activityDate) },
     { key: 'status', header: 'Status', render: (r) => <><Badge tone={GENERIC_STATUS[r.status][1]}>{GENERIC_STATUS[r.status][0]}</Badge>{r.note && <div className="t-caption muted">{r.note}</div>}</> },
     { key: 'points', header: 'Poin', num: true },
+    { key: 'file', header: 'Bukti', render: (r) => <EvidenceFile path={`/activities/${r.id}`} file={r.file} canEdit={r.status !== 'disetujui'} onChanged={load} onError={setError} /> },
     { key: '_a', header: '', render: (r) => r.status !== 'disetujui' && (
       <div className="row-actions">
         <button className="icon-btn" aria-label="Ubah" onClick={() => setForm({ id: r.id, category: r.category, title: r.title, level: r.level, role_name: r.roleName, activity_date: r.activityDate, description: r.description || '', errors: {}, error: '' })}><PencilSimple size={18} /></button>
@@ -95,6 +97,7 @@ export function ActivitiesManagePage() {
           {sel.error && <Alert>{sel.error}</Alert>}
           <p>{sel.item.studentName} · {sel.item.categoryLabel} · {sel.item.level} · {sel.item.roleName} · {fmtDay(sel.item.activityDate)}</p>
           {sel.item.description && <p>{sel.item.description}</p>}
+          <EvidenceFile path={`/activities/${sel.item.id}`} file={sel.item.file} onError={(m) => setSel((x) => ({ ...x, error: m }))} />
           {sel.item.status === 'diajukan' && <Textarea label="Catatan (wajib bila menolak)" value={sel.note} onChange={(e) => setSel({ ...sel, note: e.target.value })} />}
         </Modal>
       )}

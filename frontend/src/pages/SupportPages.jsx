@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import EvidenceFile from '../components/EvidenceFile';
 import RefSelect from '../components/RefSelect';
 import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 import { fmtDay, firstErrors, GENERIC_STATUS, Textarea, usePaged } from './recordsShared';
@@ -30,6 +31,7 @@ export function SupportMinePage() {
     { key: 'startDate', header: 'Periode', render: (r) => `${fmtDay(r.startDate)} s.d. ${fmtDay(r.endDate)}` },
     { key: 'supervisorName', header: 'Pembimbing', render: (r) => r.supervisorName || '-' },
     { key: 'status', header: 'Status', render: (r) => <><Badge tone={GENERIC_STATUS[r.status][1]}>{GENERIC_STATUS[r.status][0]}</Badge>{r.note && <div className="t-caption muted">{r.note}</div>}</> },
+    { key: 'file', header: 'Bukti', render: (r) => <EvidenceFile path={`/support-activities/${r.id}`} file={r.file} canEdit={r.status === 'diajukan'} onChanged={load} onError={setError} /> },
     { key: '_a', header: '', render: (r) => r.status === 'diajukan' && <Button variant="secondary" onClick={() => cancel(r.id)}>Batalkan</Button> },
   ];
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -95,6 +97,7 @@ export function SupportManagePage() {
             : sel.item.status === 'disetujui' && <Button onClick={complete}>Tandai selesai</Button>)}>
           {sel.error && <Alert>{sel.error}</Alert>}
           <p>{sel.item.title} di {sel.item.institution}<br />{fmtDay(sel.item.startDate)} s.d. {fmtDay(sel.item.endDate)}</p>
+          <EvidenceFile path={`/support-activities/${sel.item.id}`} file={sel.item.file} onError={(m) => setSel((x) => ({ ...x, error: m }))} />
           {canManage && sel.item.status === 'diajukan' && (
             <>
               <RefSelect label="Dosen pembimbing (wajib bila menyetujui)" endpoint="/lecturers" optionLabel={(o) => o.name} value={sel.supervisor} onChange={(e) => setSel({ ...sel, supervisor: e.target.value })} searchable />

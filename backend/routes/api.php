@@ -21,6 +21,7 @@ use App\Http\Controllers\CurriculumController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemoSwitchController;
 use App\Http\Controllers\EvaluationController;
+use App\Http\Controllers\EvidenceFileController;
 use App\Http\Controllers\ExamCardController;
 use App\Http\Controllers\FinalProjectController;
 use App\Http\Controllers\GradeController;
@@ -328,6 +329,11 @@ Route::prefix('v1')->group(function () {
             Route::get('/activities', [ActivityController::class, 'index']);
             Route::get('/skpi/{id}', [ActivityController::class, 'skpiOf']);
         });
+        foreach (['activities' => 'activity', 'support-activities' => 'support'] as $path => $kind) {
+            Route::post("/$path/{id}/file", [EvidenceFileController::class, 'upload'])->defaults('kind', $kind)->middleware('permission:evidence.upload');
+            Route::delete("/$path/{id}/file", [EvidenceFileController::class, 'delete'])->defaults('kind', $kind)->middleware('permission:evidence.upload');
+            Route::get("/$path/{id}/file", [EvidenceFileController::class, 'download'])->defaults('kind', $kind)->middleware('permission:evidence.download');
+        }
         Route::post('/activities/{id}/decision', [ActivityController::class, 'decision'])->middleware('permission:activity.validate');
 
         Route::middleware('permission:support.own')->group(function () {

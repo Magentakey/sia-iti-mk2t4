@@ -82,6 +82,8 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `biodata.validate` | | | ya | | | | | |
 | `activity.own` | ya | | | | | | | |
 | `activity.read` / `activity.validate` | | | ya | ya | | | | |
+| `evidence.upload` | ya | | | | | | | |
+| `evidence.download` | ya | ya | ya | ya | | | | |
 | `support.own` | ya | | | | | | | |
 | `support.read` | | ya | ya | ya | | | | |
 | `support.manage` | | | ya | ya | | | | |
@@ -177,3 +179,5 @@ Catatan v1.37.0: `class_material.manage` hanya membuka pintu; Dosen hanya mengel
 Catatan v1.41.0: `assignment.submit` hanya membuka pintu; controller membatasi ke Mahasiswa peserta. Penilaian memakai `class_material.manage` dan dibatasi ke Dosen pengampu.
 
 Catatan v1.40.0: `class_material.comment` hanya membuka pintu; controller membatasi ke Dosen pengampu dan Mahasiswa peserta (selain itu 404).
+
+Catatan v1.47.0: `evidence.upload` dan `evidence.download` mengatur berkas bukti aktivitas dan kegiatan pendukung. Unggah, ganti, dan hapus hanya oleh Mahasiswa pemilik selagi data belum diputuskan (aktivitas: selain disetujui; kegiatan: hanya diajukan). Unduh dicek lagi di controller: pemilik, Staf Akademik, Staf Prodi (prodi mahasiswa), dan Dosen pembimbing (hanya kegiatan pendukung); selain itu 404.

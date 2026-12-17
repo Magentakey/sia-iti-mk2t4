@@ -9,6 +9,7 @@ use App\Models\StudyProgram;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
+use App\Support\EvidenceFile;
 use App\Support\Listing;
 use App\Support\Notifier;
 use App\Support\ProgramScope;
@@ -61,7 +62,10 @@ class ActivityController extends Controller
     public function destroy(Request $request, string $id): JsonResponse
     {
         $a = $this->own($request->user(), $id);
-        $a->delete();
+        DB::transaction(function () use ($a) {
+            $a->delete();
+            EvidenceFile::forget($a->file_path);
+        });
         Audit::record('activity.delete', actor: $request->user(), request: $request, objectType: 'student_activity', objectId: $id);
 
         return ApiResponse::success(null, 'Aktivitas dihapus.');
@@ -175,7 +179,7 @@ class ActivityController extends Controller
         $row = [
             'id' => $a->id, 'category' => $a->category, 'categoryLabel' => config("activities.categories.{$a->category}.label"), 'title' => $a->title, 'level' => $a->level,
             'roleName' => $a->role_name, 'activityDate' => $a->activity_date?->format('Y-m-d'), 'description' => $a->description,
-            'points' => (int) $a->points, 'status' => $a->status, 'note' => $a->note, 'decidedAt' => $a->decided_at?->toIso8601String(),
+            'points' => (int) $a->points, 'status' => $a->status, 'note' => $a->note, 'decidedAt' => $a->decided_at?->toIso8601String(), 'file' => EvidenceFile::meta($a),
         ];
 
         return $staff ? $row + ['studentId' => $a->student_id, 'studentName' => $a->student?->name, 'studentIdentity' => $a->student?->identity_number] : $row;

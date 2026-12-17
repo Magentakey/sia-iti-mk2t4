@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.47.0 · Berkas bukti aktivitas dan kegiatan pendukung
+- **Berkas bukti:** aktivitas dan prestasi serta kegiatan pendukung (KKN, KP, PKL, PKM) kini bisa diberi satu berkas bukti (pdf, jpg, png; maksimal 5 MB; jenis diperiksa dari isi berkas). Nama di penyimpanan dibuat server, disimpan di disk privat, selalu diunduh dengan `nosniff`. Berkas lama terhapus saat diganti, saat berkas dihapus, dan saat aktivitas dihapus atau kegiatan dibatalkan.
+- **Siapa yang boleh:** Mahasiswa pemilik mengunggah, mengganti, atau menghapus selagi data belum diputuskan (aktivitas: selain disetujui, jadi bukti bisa ditambahkan setelah ditolak; kegiatan: hanya diajukan). Pembaca: pemilik, Staf Akademik, Staf Prodi (prodi mahasiswa), dan Dosen pembimbing (hanya kegiatan pendukung). Selain itu 404.
+- **API:** `POST`, `DELETE`, `GET` pada `/activities/{id}/file` dan `/support-activities/{id}/file`; respons aktivitas dan kegiatan memuat `file` (nama, ukuran, tipe; tanpa path). Izin baru `evidence.upload` (Mahasiswa) dan `evidence.download` (Mahasiswa, Dosen, Staf Akademik, Staf Prodi). Audit `activity.file_upload`, `activity.file_delete`, `support.file_upload`, `support.file_delete` tanpa path. **Migrasi baru:** kolom `file_*` pada `student_activities` dan `support_activities`.
+- **Tampilan:** kolom Bukti di daftar Mahasiswa (unggah, ganti, hapus, unduh) dan tombol Unduh bukti di jendela validasi Staf serta Dosen pembimbing.
+- Tes: `EvidenceFileTest` (baru, 10 tes: unggah, jenis berbahaya dan batas 5 MB, ganti dan hapus, pembersihan disk, kunci setelah diputuskan, akses pemilik, staf, dan pembimbing, audit tanpa path). Lint 0 error, build lulus.
+- Belum ada: bukti untuk tugas akhir.
+
 ### 18/12/2026 · v1.46.0 · Durasi bawaan jadwal: 1 SKS = 50 menit
 - Aturan 1 SKS = 50 menit dipakai sebagai nilai awal. Saat jam mulai diubah, jam selesai terisi otomatis (mulai + SKS x 50 menit; MK 2 SKS dari 13:30 jadi 15:10). Jam selesai tetap boleh diubah bebas dan server tidak membatasinya.
 - Berlaku di tiga form: jadwal kelas (Staf), ganti jadwal satu pertemuan, dan kelas pengganti atau tambahan (Dosen). Baris jadwal baru juga memakai durasi SKS.

@@ -2585,6 +2585,88 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /activities/{id}/file:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Aktivitas]
+      operationId: uploadActivityEvidence
+      summary: Unggah atau ganti berkas bukti (Mahasiswa pemilik)
+      description: >
+        Multipart, field `file`, maksimal 5 MB, jenis pdf, jpg, atau png (diperiksa dari isi berkas). Nama di penyimpanan
+        dibuat server. Aktivitas selain yang disetujui. Audit tanpa path.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { description: 'Tersimpan; data.file memuat name, size, mime' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Data sudah diputuskan, berkas terkunci }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Aktivitas]
+      operationId: deleteActivityEvidence
+      summary: Hapus berkas bukti (Mahasiswa pemilik)
+      responses:
+        '200': { description: Dihapus }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Data sudah diputuskan }
+    get:
+      tags: [Aktivitas]
+      operationId: downloadActivityEvidence
+      summary: Unduh berkas bukti
+      description: Pemilik, Staf Akademik, Staf Prodi (prodi mahasiswa); selain itu 404. Selalu sebagai unduhan dengan `nosniff`.
+      responses:
+        '200': { description: Berkas }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /support-activities/{id}/file:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Kegiatan pendukung]
+      operationId: uploadSupportEvidence
+      summary: Unggah atau ganti berkas bukti (Mahasiswa pemilik)
+      description: >
+        Multipart, field `file`, maksimal 5 MB, jenis pdf, jpg, atau png (diperiksa dari isi berkas). Nama di penyimpanan
+        dibuat server. Hanya kegiatan berstatus diajukan. Audit tanpa path.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { description: 'Tersimpan; data.file memuat name, size, mime' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Data sudah diputuskan, berkas terkunci }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Kegiatan pendukung]
+      operationId: deleteSupportEvidence
+      summary: Hapus berkas bukti (Mahasiswa pemilik)
+      responses:
+        '200': { description: Dihapus }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Data sudah diputuskan }
+    get:
+      tags: [Kegiatan pendukung]
+      operationId: downloadSupportEvidence
+      summary: Unduh berkas bukti
+      description: Pemilik, Staf Akademik, Staf Prodi (prodi mahasiswa), dan Dosen pembimbing; selain itu 404. Selalu sebagai unduhan dengan `nosniff`.
+      responses:
+        '200': { description: Berkas }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /class-materials/{id}/file:
     parameters:
       - { $ref: '#/components/parameters/Id' }
