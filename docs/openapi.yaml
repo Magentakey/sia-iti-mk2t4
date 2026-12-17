@@ -3714,8 +3714,8 @@ components:
         krsCloseAt: { type: string, format: date-time }
         krsChangeOpenAt: { type: string, format: date-time }
         krsChangeCloseAt: { type: string, format: date-time }
-        classStartAt: { type: string, format: date-time }
-        classEndAt: { type: string, format: date-time }
+        classStartAt: { type: string, description: 'Hanya tanggalnya yang dipakai (YYYY-MM-DD).' }
+        classEndAt: { type: string, description: 'Hanya tanggalnya yang dipakai (YYYY-MM-DD).' }
         gradeOpenAt: { type: string, format: date-time }
         gradeCloseAt: { type: string, format: date-time }
 
@@ -3733,8 +3733,8 @@ components:
         krsCloseAt: { type: string, format: date-time }
         krsChangeOpenAt: { type: string, format: date-time }
         krsChangeCloseAt: { type: string, format: date-time }
-        classStartAt: { type: string, format: date-time }
-        classEndAt: { type: string, format: date-time }
+        classStartAt: { type: string, description: 'Hanya tanggalnya yang dipakai (YYYY-MM-DD).' }
+        classEndAt: { type: string, description: 'Hanya tanggalnya yang dipakai (YYYY-MM-DD).' }
         gradeOpenAt: { type: string, format: date-time }
         gradeCloseAt: { type: string, format: date-time }
 

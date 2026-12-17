@@ -9,11 +9,16 @@ use App\Models\AdvisoryMessage;
 use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\ClassMeeting;
+use App\Models\FinalProject;
+use App\Models\GradeCorrection;
+use App\Models\GraduationRequest;
 use App\Models\Invoice;
 use App\Models\Krs;
 use App\Models\LetterRequest;
 use App\Models\LetterType;
+use App\Models\StudentActivity;
 use App\Models\StudentStatusRequest;
+use App\Models\SupportActivity;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Support\ApiResponse;
@@ -100,18 +105,18 @@ class DashboardController extends Controller
     private function tasks(User $user): array
     {
         $rows = match ($user->role) {
-            Role::StafAkademik, Role::Admin => [
+            Role::StafAkademik => [
+                ['Pengajuan surat diproses', LetterRequest::where('status', 'diproses')->count(), '/akademik/surat'],
+                ['Pengajuan yudisium menunggu keputusan', GraduationRequest::where('status', 'diajukan')->count(), '/akademik/yudisium'],
+                ['Biodata menunggu validasi', $this->biodataPending(), '/akademik/biodata'],
+                ['Aktivitas menunggu validasi', StudentActivity::where('status', 'diajukan')->count(), '/akademik/aktivitas'],
+                ['Kegiatan pendukung menunggu keputusan', SupportActivity::where('status', 'diajukan')->count(), '/akademik/kegiatan'],
+            ],
+            Role::Admin => [
                 ['Pengajuan surat diproses', LetterRequest::where('status', 'diproses')->count(), '/akademik/surat'],
             ],
-            Role::StafProdi => [
-                ['Pengajuan surat diproses', $user->study_program_id === null ? 0 : LetterRequest::where('status', 'diproses')
-                    ->whereIn('type', LetterType::where('prodi_can_process', true)->select('code'))
-                    ->whereIn('student_id', User::where('study_program_id', $user->study_program_id)->select('id'))->count(), '/akademik/surat'],
-            ],
-            Role::Dosen => [
-                ['Pengajuan status semester menunggu Anda', StudentStatusRequest::where('status', 'diajukan')->whereIn('student_id', AdvisorAssignment::where('lecturer_id', $user->id)->whereNull('ended_at')->select('student_id'))->count(), '/akademik/status-semester'],
-                ['Pesan konsultasi belum dibaca', AdvisoryMessage::whereNull('read_at')->whereColumn('author_id', 'student_id')->whereIn('student_id', AdvisorAssignment::where('lecturer_id', $user->id)->whereNull('ended_at')->select('student_id'))->count(), '/konsultasi'],
-            ],
+            Role::StafProdi => $this->prodiTasks($user),
+            Role::Dosen => $this->lecturerTasks($user),
             Role::Dekan => [
                 ['Pengajuan status semester menunggu Dekan', StudentStatusRequest::where('status', 'disetujui_dosen')->count(), '/akademik/status-semester'],
             ],
@@ -119,5 +124,51 @@ class DashboardController extends Controller
         };
 
         return array_values(array_map(fn ($r) => ['label' => $r[0], 'count' => $r[1], 'url' => $r[2]], array_filter($rows, fn ($r) => $r[1] > 0)));
+    }
+
+    /** Antrean Staf Prodi: hanya mahasiswa dan kelas prodinya sendiri (I-02). Tanpa prodi, tidak ada apa pun. */
+    private function prodiTasks(User $user): array
+    {
+        $program = $user->study_program_id;
+        if ($program === null) {
+            return [];
+        }
+        $students = fn () => User::where('study_program_id', $program)->select('id');
+
+        return [
+            ['KRS menunggu validasi Staf Prodi', Krs::where('status', Krs::DISETUJUI_PA)
+                ->whereIn('student_id', $students()->where('status', 'aktif'))->count(), '/akademik/persetujuan-krs'],
+            ['Koreksi nilai menunggu keputusan', GradeCorrection::where('status', 'diajukan')
+                ->whereHas('classGrade.classOffering', fn ($q) => $q->where('study_program_id', $program))->count(), '/akademik/koreksi-nilai'],
+            ['Proposal tugas akhir menunggu keputusan', FinalProject::where('status', 'diajukan')->whereIn('student_id', $students())->count(), '/akademik/tugas-akhir'],
+            // defense_at disimpan sebagai jam dinding kampus, jadi dibandingkan dengan jam kampus.
+            ['Sidang menunggu hasil', FinalProject::where('status', 'sidang_terjadwal')->whereIn('student_id', $students())
+                ->where('defense_at', '<=', ClassMeeting::now()->format('Y-m-d H:i:s'))->count(), '/akademik/tugas-akhir'],
+            ['Pengajuan surat diproses', LetterRequest::where('status', 'diproses')
+                ->whereIn('type', LetterType::where('prodi_can_process', true)->select('code'))
+                ->whereIn('student_id', $students())->count(), '/akademik/surat'],
+            ['Aktivitas menunggu validasi', StudentActivity::where('status', 'diajukan')->whereIn('student_id', $students())->count(), '/akademik/aktivitas'],
+            ['Kegiatan pendukung menunggu keputusan', SupportActivity::where('status', 'diajukan')->whereIn('student_id', $students())->count(), '/akademik/kegiatan'],
+        ];
+    }
+
+    /** Antrean Dosen: hanya mahasiswa bimbingan PA aktifnya. */
+    private function lecturerTasks(User $user): array
+    {
+        $advisees = fn () => AdvisorAssignment::where('lecturer_id', $user->id)->whereNull('ended_at')->select('student_id');
+
+        return [
+            ['KRS menunggu validasi Anda', Krs::where('status', Krs::DIAJUKAN)->whereIn('student_id', $advisees())
+                ->whereIn('student_id', User::where('status', 'aktif')->select('id'))->count(), '/akademik/persetujuan-krs'],
+            ['Pengajuan status semester menunggu Anda', StudentStatusRequest::where('status', 'diajukan')->whereIn('student_id', $advisees())->count(), '/akademik/status-semester'],
+            ['Pesan konsultasi belum dibaca', AdvisoryMessage::whereNull('read_at')->whereColumn('author_id', 'student_id')->whereIn('student_id', $advisees())->count(), '/konsultasi'],
+        ];
+    }
+
+    /** Sama dengan filter "perlu_validasi" di daftar biodata: mahasiswa aktif, biodata terisi, belum divalidasi. */
+    private function biodataPending(): int
+    {
+        return DB::table('users as u')->join('student_profiles as p', 'p.student_id', '=', 'u.id')
+            ->where('u.role', Role::Mahasiswa->value)->where('u.status', 'aktif')->whereNull('p.validated_at')->count();
     }
 }

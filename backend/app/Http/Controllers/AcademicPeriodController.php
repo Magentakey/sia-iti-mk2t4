@@ -8,6 +8,7 @@ use App\Support\Audit;
 use App\Support\Listing;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -82,10 +83,23 @@ class AcademicPeriodController extends Controller
 
         $data = [];
         foreach ($input as $key => $value) {
-            $data[Str::snake($key)] = $value;
+            $column = Str::snake($key);
+            $data[$column] = $value === null || ! str_ends_with($column, '_at') ? $value : $this->normalizeTime($column, $value);
         }
 
         return $data;
+    }
+
+    /**
+     * Jendela KRS dan input nilai adalah titik waktu: offset dari klien (misalnya +07:00) diubah ke UTC sebelum
+     * disimpan, karena kolomnya tanpa zona. Tanpa offset dianggap UTC. Rentang perkuliahan hanya tanggal kalender,
+     * jadi diambil tanggalnya apa adanya supaya tidak bergeser sehari.
+     */
+    private function normalizeTime(string $column, string $value): string
+    {
+        $at = Carbon::parse($value);
+
+        return str_starts_with($column, 'class_') ? $at->toDateString() : $at->utc()->format('Y-m-d H:i:s');
     }
 
     /** Aturan lintas-field: tahun berurutan, jendela waktu, unik, dan satu periode aktif. */

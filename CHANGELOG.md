@@ -6,6 +6,16 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 10:09 17/12/2026 · v1.34.2 · Antrean beranda lengkap dan zona waktu jendela periode
+- **Perbaikan beranda:** pengajuan yudisium memunculkan notifikasi Staf Akademik tetapi tidak tampil di kotak "Perlu tindakan". Antrean lain yang juga terlewat ditambahkan:
+  - Staf Akademik: yudisium, biodata, aktivitas, kegiatan pendukung.
+  - Staf Prodi: KRS tahap 2, koreksi nilai, proposal tugas akhir, sidang menunggu hasil, aktivitas, kegiatan pendukung (prodinya saja).
+  - Dosen: KRS mahasiswa bimbingan.
+- **Perbaikan zona waktu:** jendela KRS demo disimpan sebagai jam WIB padahal dibaca sebagai UTC, sehingga buka dan tutup terlambat 7 jam. Seeder kini mengonversi ke UTC, begitu juga API periode bila klien mengirim offset.
+- **Perbaikan form periode:** membuka lalu menyimpan periode menggeser semua jam mundur 7 jam. Input kini menampilkan jam perangkat; "Kuliah mulai" dan "Kuliah selesai" menjadi input tanggal.
+- Tanpa migrasi. Database demo yang sudah ada: `php artisan db:seed --class=MasterDataSeeder`. Jendela yang pernah disimpan lewat form perlu diperiksa ulang.
+- Tes: `DashboardTasksTest` (baru, 5) dan `PeriodTimezoneTest` (baru, 2). Sandbox PHP 8.5, PostgreSQL 16: 799 lulus, 11 gagal (`ProfileTest`, ekstensi GD tidak ada di sandbox). Pint bersih, lint 21 peringatan lama 0 error, build lulus. **Belum diuji di browser.**
+
 ### 05:10 17/12/2026 · v1.34.1 · Data demo tugas akhir dan yudisium, dokumen demo dirapikan
 - **Data demo baru** (`DemoGraduationSeeder`, dipanggil dari `DemoSeeder`): `mahasiswa09` sampai `mahasiswa13` (TI, angkatan 2023, Dosen PA `dosen03`) dengan riwayat nilai terkunci enam semester dan KRS disetujui per semester. `mahasiswa09` siap yudisium dan belum mengajukan (144 SKS, TA lulus, poin 11, tagihan lunas); `mahasiswa13` sudah mengajukan yudisium dan menunggu Staf Akademik; `mahasiswa10` sidang sudah lewat dan menunggu hasil; `mahasiswa11` proposal diajukan; `mahasiswa12` proposal disetujui dengan pembimbing dan catatan bimbingan. Penguji tidak sama dengan pembimbing. Semua lolos syarat server (100 SKS untuk proposal; 144 SKS, IPK 2,00, poin 10 untuk yudisium), jadi alurnya bisa dijalankan sungguhan di browser tanpa mengisi dari nol.
 - **Mata kuliah pilihan pengisi** `IFP01` sampai `IFP31` (kelas periode lampau tanpa jadwal) dibuat hanya agar SKS riwayat mencukupi; tidak masuk kurikulum, jadi tidak muncul di pilihan KRS. `mahasiswa01` sampai `mahasiswa08` tidak berubah.

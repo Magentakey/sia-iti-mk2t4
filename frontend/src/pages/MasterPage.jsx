@@ -8,7 +8,12 @@ import { ROLE_LABEL } from '../layout/nav';
 import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 
 const PER_PAGE = 10;
-const toLocalInput = (iso) => (iso ? iso.slice(0, 16) : '');
+// Server mengirim UTC; input datetime-local harus berisi jam perangkat, kalau tidak tiap simpan bergeser 7 jam di WIB.
+const toLocalInput = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
 
 const WINDOWS = [
   ['krsOpenAt', 'KRS dibuka'], ['krsCloseAt', 'KRS ditutup'],
@@ -49,7 +54,8 @@ export const MASTER = {
     fields: [
       { key: 'academicYear', label: 'Tahun akademik', type: 'text', hint: 'Contoh: 2026/2027' },
       { key: 'semester', label: 'Semester', type: 'select', options: ['ganjil', 'genap', 'pendek'] },
-      ...WINDOWS.map(([key, label]) => ({ key, label, type: 'datetime-local', optional: true })),
+      // Rentang perkuliahan hanya tanggal; jendela lain memakai tanggal dan jam.
+      ...WINDOWS.map(([key, label]) => ({ key, label, type: key.startsWith('class') ? 'date' : 'datetime-local', optional: true })),
     ],
   },
   'mata-kuliah': {
@@ -225,7 +231,7 @@ export default function MasterPage({ config }) {
   function openEdit(row) {
     setFormErrors({});
     const form = Object.fromEntries(config.fields.map((f) => [
-      f.key, f.type === 'datetime-local' ? toLocalInput(row[f.key]) : (row[f.key] ?? ''),
+      f.key, f.type === 'datetime-local' ? toLocalInput(row[f.key]) : f.type === 'date' ? (row[f.key] ?? '').slice(0, 10) : (row[f.key] ?? ''),
     ]));
     setEditing({ id: row.id, form, row });
   }

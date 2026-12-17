@@ -13,6 +13,7 @@ use App\Models\Room;
 use App\Models\StudyProgram;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 
 /** Data contoh master data untuk pengembangan lokal (dummy). */
 class MasterDataSeeder extends Seeder
@@ -20,12 +21,14 @@ class MasterDataSeeder extends Seeder
     public function run(): void
     {
         // Idempoten: aman dijalankan ulang. Jendela KRS dibuat lebar agar demo bisa dicoba kapan saja.
+        // Jam jendela KRS ditulis dalam jam kampus (WIB) lalu disimpan sebagai UTC; kuliah hanya memakai tanggal.
+        $campus = fn (string $at) => Carbon::parse($at, config('academic.timezone'))->utc();
         $period = AcademicPeriod::updateOrCreate(['academic_year' => '2026/2027', 'semester' => 'ganjil'], [
             'status' => 'aktif',
-            'krs_open_at' => '2026-12-01 00:00:00',
-            'krs_close_at' => '2027-01-03 23:59:00',
-            'krs_change_open_at' => '2027-01-04 00:00:00',
-            'krs_change_close_at' => '2027-01-17 23:59:00',
+            'krs_open_at' => $campus('2026-12-01 00:00:00'),
+            'krs_close_at' => $campus('2027-01-03 23:59:00'),
+            'krs_change_open_at' => $campus('2027-01-04 00:00:00'),
+            'krs_change_close_at' => $campus('2027-01-17 23:59:00'),
             'class_start_at' => '2027-01-04 00:00:00',
             'class_end_at' => '2027-04-30 00:00:00',
         ]);
