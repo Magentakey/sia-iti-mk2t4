@@ -11,7 +11,7 @@ class AssignmentSubmission extends Model
 {
     use HasUlids;
 
-    protected $fillable = ['assignment_id', 'student_id', 'body', 'file_path', 'file_name', 'file_size', 'submitted_at', 'score', 'feedback', 'graded_at'];
+    protected $fillable = ['assignment_id', 'student_id', 'body', 'body_format', 'file_path', 'file_name', 'file_size', 'submitted_at', 'score', 'feedback', 'graded_at'];
 
     protected function casts(): array
     {

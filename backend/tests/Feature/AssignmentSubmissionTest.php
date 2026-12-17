@@ -139,4 +139,11 @@ class AssignmentSubmissionTest extends TestCase
         $this->kumpul(['file' => UploadedFile::fake()->createWithContent('jawaban.txt', 'isi')])->assertOk();
         $this->assertSame('Berkas: jawaban.txt (1 KB)', AssignmentSubmissionLog::firstOrFail()->entry);
     }
+
+    public function test_jawaban_berformat_dibersihkan_dan_log_tetap_teks(): void
+    {
+        $this->kumpul(['body' => '<p><b>Tebal</b></p><script>x</script>', 'format' => 'html'])->assertOk()
+            ->assertJsonPath('data.body', '<p><b>Tebal</b></p>')->assertJsonPath('data.bodyFormat', 'html');
+        $this->assertSame('Tebal', AssignmentSubmissionLog::firstOrFail()->entry);
+    }
 }

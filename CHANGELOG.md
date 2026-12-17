@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 17/12/2026 · v1.44.0 · Editor teks berformat untuk jawaban tugas
+- Mahasiswa menulis jawaban dengan tebal, miring, garis bawah, judul, serta daftar poin dan nomor. Tempelan masuk sebagai teks polos.
+- Server membersihkan HTML: hanya tag format dasar, semua atribut dibuang. Log kiriman tetap teks.
+- **Migrasi baru:** kolom `assignment_submissions.body_format`; jawaban lama tetap teks polos.
+- Tes: `RichTextTest` (baru, 2 tes), `AssignmentSubmissionTest` (tambah 1 tes).
+
 ### 17/12/2026 · v1.43.0 · Bobot tugas dan isi nilai komponen
 - Tiap tugas punya bobot 1-10 (bawaan 1).
 - Di halaman Nilai, **Isi dari nilai tugas** mengisi komponen pilihan dengan jumlah (nilai x bobot) / jumlah bobot. Dosen bisa mengubahnya sebelum disimpan.

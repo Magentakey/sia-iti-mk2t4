@@ -13,6 +13,7 @@ use App\Support\AssignmentScore;
 use App\Support\AttendanceStats;
 use App\Support\Audit;
 use App\Support\Notifier;
+use App\Support\RichText;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -45,7 +46,8 @@ class AssignmentSubmissionController extends Controller
             throw ValidationException::withMessages(['body' => 'Tenggat sudah lewat dan tugas ini tidak menerima keterlambatan.']);
         }
         $in = $request->validate([
-            'body' => ['nullable', 'string', 'max:10000'],
+            'body' => ['nullable', 'string', $request->input('format') === 'html' ? 'max:30000' : 'max:10000'],
+            'format' => ['nullable', 'in:text,html'],
             'file' => ['nullable', 'file', 'max:5120', 'mimes:'.self::MIMES],
         ]);
         $user = $request->user();
@@ -53,7 +55,11 @@ class AssignmentSubmissionController extends Controller
         if ($s->graded_at) {
             throw ValidationException::withMessages(['body' => 'Tugas sudah dinilai, tidak bisa diubah.']);
         }
+        $format = $in['format'] ?? 'text';
         $body = trim((string) ($in['body'] ?? ''));
+        if ($format === 'html') {
+            $body = RichText::clean($body);
+        }
         $file = $request->file('file');
         if ($body === '' && ! $file && ! $s->file_path) {
             throw ValidationException::withMessages(['body' => 'Isi jawaban atau lampirkan berkas.']);
@@ -69,12 +75,13 @@ class AssignmentSubmissionController extends Controller
             $s->file_size = (int) $file->getSize();
         }
         $s->body = $body !== '' ? $body : null;
+        $s->body_format = $format;
         $s->submitted_at = now();
 
         DB::transaction(function () use ($request, $s, $task, $user, $old) {
             $action = $s->exists ? 'kirim_ulang' : 'kirim';
             $s->save();
-            $lines = [$s->body];
+            $lines = [$s->body !== null && $s->body_format === 'html' ? RichText::toText($s->body) : $s->body];
             if ($s->file_name) {
                 $lines[] = "Berkas: {$s->file_name} (".max(1, (int) round($s->file_size / 1024)).' KB)'.($request->hasFile('file') ? '' : ', tidak diganti');
             }
@@ -195,7 +202,7 @@ class AssignmentSubmissionController extends Controller
     private function present(AssignmentSubmission $s, ClassAssignment $task): array
     {
         return [
-            'id' => $s->id, 'body' => $s->body, 'submittedAt' => $s->submitted_at->toIso8601String(),
+            'id' => $s->id, 'body' => $s->body, 'bodyFormat' => $s->body_format ?? 'text', 'submittedAt' => $s->submitted_at->toIso8601String(),
             'late' => $s->submitted_at->gt($task->due_at),
             'file' => $s->file_path ? ['name' => $s->file_name, 'size' => $s->file_size] : null,
             'score' => $s->score, 'feedback' => $s->feedback, 'gradedAt' => $s->graded_at?->toIso8601String(),

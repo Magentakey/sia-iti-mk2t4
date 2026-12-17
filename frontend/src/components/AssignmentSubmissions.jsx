@@ -2,9 +2,19 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Alert, Badge, Button, Input } from './ui';
+import { RichEditor } from './RichEditor';
 import { Textarea } from '../pages/recordsShared';
 
 const wib = (iso) => new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' });
+
+// Jawaban lama berupa teks polos, jadi di-escape dulu sebelum masuk editor.
+const toHtml = (d) => {
+  if (!d?.body) return '';
+  if (d.bodyFormat === 'html') return d.body;
+  const el = document.createElement('div');
+  el.textContent = d.body;
+  return el.innerHTML.replace(/\n/g, '<br>');
+};
 
 async function download(s) {
   const blob = await api(`/assignment-submissions/${s.id}/file`, { as: 'blob' });
@@ -22,7 +32,8 @@ function Answer({ s, onError }) {
   return (
     <>
       <div className="t-caption muted">Dikumpulkan {wib(s.submittedAt)} WIB {s.late && <Badge tone="warning">Terlambat</Badge>}</div>
-      {s.body && <p className="t-body" style={{ whiteSpace: 'pre-wrap' }}>{s.body}</p>}
+      {s.body && s.bodyFormat === 'html' && <div className="t-body" dangerouslySetInnerHTML={{ __html: s.body }} />}
+      {s.body && s.bodyFormat !== 'html' && <p className="t-body" style={{ whiteSpace: 'pre-wrap' }}>{s.body}</p>}
       {s.file && <Button variant="secondary" onClick={() => download(s).catch((e) => onError(e.message))}>Unduh {s.file.name}</Button>}
     </>
   );
@@ -58,13 +69,14 @@ export function AssignmentSubmissions({ task, manage }) {
   const [busy, setBusy] = useState(false);
   const base = `/class-assignments/${task.id}/${manage ? 'submissions' : 'submission'}`;
   const load = () => api(base)
-    .then((res) => { setData(res.data); setBody(res.data?.body || ''); setError(''); })
+    .then((res) => { setData(res.data); setBody(manage ? '' : toHtml(res.data)); setError(''); })
     .catch((e) => setError(e.message));
   const toggle = () => { if (!open) load(); setOpen(!open); };
 
   async function submit() {
     const form = new FormData();
     form.append('body', body);
+    form.append('format', 'html');
     if (file) form.append('file', file);
     setBusy(true);
     try {
@@ -93,7 +105,7 @@ export function AssignmentSubmissions({ task, manage }) {
           {!data?.gradedAt && closed && <p className="muted">Tenggat sudah lewat.</p>}
           {!data?.gradedAt && !closed && (
             <>
-              <Textarea label="Jawaban" value={body} maxLength={10000} onChange={(e) => setBody(e.target.value)} />
+              <RichEditor key={data?.submittedAt || 'baru'} initial={toHtml(data)} onChange={setBody} />
               <input type="file" key={data?.submittedAt || 'baru'} accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.txt,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] || null)} />
               <Button disabled={busy} onClick={submit}>{data ? 'Kirim ulang' : 'Kumpulkan'}</Button>
             </>
