@@ -97,7 +97,7 @@ Catatan v1.30.1: `letter.revoke` (cabut surat yang sudah terbit) hanya Staf Akad
 Izin tulis master data mengikuti ringkasan peran di `openapi.yaml` (misalnya periode hanya Staf Akademik). Matriks ini draf awal dari openapi dan domain. Tim perlu menyetujui sebelum modul terkait dibangun.
 
 ## Audit log
-Tabel `audit_logs` bersifat append-only (R-03): model menolak update/delete, dan trigger PostgreSQL menolak `UPDATE`/`DELETE` langsung. Tidak ada endpoint ubah atau hapus. Endpoint baca `GET /audit-logs` hanya untuk Admin.
+Tabel `audit_logs` bersifat append-only (R-03): model menolak update/delete, dan trigger PostgreSQL menolak `UPDATE`/`DELETE` langsung. Tidak ada endpoint ubah atau hapus. Endpoint baca `GET /audit-logs` hanya untuk Admin. Filter: `action`, `userId`, `objectType`, `actor` (sebagian username), `from` dan `to` (hari WIB). Halaman Admin: `/admin/audit-log`.
 
 Mencatat kejadian dari kode: `Audit::record('aksi', actor: $user, objectType: ..., objectId: ..., old: [...], new: [...], reason: '...')`.
 Field yang namanya memuat `password`, `token`, `secret`, atau `otp` otomatis dibuang dari nilai lama/baru.

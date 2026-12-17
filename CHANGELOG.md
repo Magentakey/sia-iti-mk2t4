@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 17/12/2026 · v1.35.0 · Halaman Audit log Admin dan menu Kelas saya Dosen
+- **Audit log (Admin):** halaman baru `/admin/audit-log` (menu Administrasi > Audit log), hanya baca. Filter aksi, pelaku, jenis objek, dan rentang tanggal; baris bisa dibuka untuk melihat alasan, IP, nilai lama, dan nilai baru. Waktu ditampilkan WIB.
+- **API:** `GET /audit-logs` menambah filter `objectType`, `actor` (sebagian username, tidak peka huruf besar kecil), `from` dan `to` (hari WIB, `to` tidak boleh sebelum `from`). Izin tetap `audit.read` (Admin saja). Tanpa migrasi, tanpa izin baru.
+- **Kelas saya (Dosen):** menu tidak lagi "Segera hadir". Halaman `/kelas-saya` menampilkan kelas yang diampu per periode (terisi/kuota, jadwal) dengan pintasan ke presensi, nilai, dan jadwal. Memakai API yang sudah ada (`GET /class-offerings?lecturerId=`). **Materi dan tugas per kelas belum dibangun**, begitu juga unggah berkas bukti dan pemblokiran ujian otomatis (presensi di bawah 75%).
+- Tes: `AuditLogFilterTest` (baru, 7: filter objek, pelaku, wildcard, tanggal WIB, validasi tanggal, izin, daftar kelas Dosen). Lint 21 peringatan lama 0 error, build lulus. **`php artisan test` belum dijalankan** (sandbox hanya PHP 8.3, lock file butuh 8.4) dan belum diuji di browser.
+
 ### 10:29 17/12/2026 · v1.34.3 · Panduan demo masuk repo
 - Panduan demo di `docs/panduan-demo/`, beserta tes `DemoGuideTest` dan penyesuaian `docs/README.md` serta `docs/demo-data.md`.
 - Disusun sebelum v1.34.2 tetapi belum ikut di-commit. Tanpa migrasi, tanpa perubahan API atau frontend. Belum diuji ulang terhadap v1.34.2.

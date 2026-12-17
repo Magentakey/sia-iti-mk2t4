@@ -76,7 +76,7 @@ export const NAV = {
     { title: 'Akademik', items: [krsReview('Persetujuan KRS'), { label: 'Konsultasi mahasiswa PA', to: '/konsultasi', icon: ChatsCircle }, statusSem, supportM, finalM] },
     { title: 'Mengajar', items: [
       { label: 'Jadwal mengajar', to: '/jadwal', icon: CalendarBlank },
-      { label: 'Kelas saya', to: '/kelas-saya', icon: ChalkboardTeacher, soon: true },
+      { label: 'Kelas saya', to: '/kelas-saya', icon: ChalkboardTeacher },
       { label: 'Presensi', to: '/presensi', icon: ClipboardText },
       { label: 'Nilai', to: '/nilai', icon: ListChecks },
     ] },
@@ -98,7 +98,7 @@ export const NAV = {
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, report] },
     { title: 'Layanan mahasiswa', items: [letters, statusSem, finalM, graduationM] },
-    { title: 'Administrasi', items: [{ label: 'Akun pengguna', to: '/master/akun', icon: UsersThree }] },
+    { title: 'Administrasi', items: [{ label: 'Akun pengguna', to: '/master/akun', icon: UsersThree }, { label: 'Audit log', to: '/admin/audit-log', icon: ListChecks }] },
   ],
   pimpinan: [
     { items: common },

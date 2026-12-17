@@ -2468,6 +2468,22 @@ paths:
         - name: userId
           in: query
           schema: { $ref: '#/components/schemas/Ulid' }
+        - name: objectType
+          in: query
+          description: Filter jenis objek persis
+          schema: { type: string, maxLength: 100 }
+        - name: actor
+          in: query
+          description: Sebagian username pelaku, tidak peka huruf besar kecil
+          schema: { type: string, maxLength: 100 }
+        - name: from
+          in: query
+          description: Tanggal awal (YYYY-MM-DD), dibaca sebagai awal hari WIB
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Tanggal akhir (YYYY-MM-DD), dibaca sebagai akhir hari WIB; tidak boleh sebelum `from`
+          schema: { type: string, format: date }
       responses:
         '200': { $ref: '#/components/responses/AuditLogList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
