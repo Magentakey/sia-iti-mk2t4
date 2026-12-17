@@ -2627,6 +2627,14 @@ paths:
       responses:
         '200': { description: OK }
         '404': { description: Tidak ditemukan }
+  /class-offerings/{id}/assignment-scores:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Saran nilai tugas berbobot per mahasiswa (Dosen pengampu)
+      responses:
+        '200': { description: OK }
+        '404': { description: Tidak ditemukan }
   /assignment-submissions/{id}/grade:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

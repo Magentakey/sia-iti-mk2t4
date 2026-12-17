@@ -203,6 +203,7 @@ Route::prefix('v1')->group(function () {
         // Nilai (v1.17.0). Dosen pengampu mengelola nilai kelasnya; relasi dicek di controller.
         Route::get('/class-offerings/{id}/grades', [GradeController::class, 'show'])->middleware('permission:grade.class.read');
         Route::middleware('permission:grade.manage')->group(function () {
+            Route::get('/class-offerings/{id}/assignment-scores', [AssignmentSubmissionController::class, 'scores']);
             Route::put('/class-offerings/{id}/grade-components', [GradeController::class, 'saveComponents']);
             Route::put('/class-offerings/{id}/grades', [GradeController::class, 'saveScores']);
             Route::post('/class-offerings/{id}/grades/lock', [GradeController::class, 'lock']);

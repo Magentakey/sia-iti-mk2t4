@@ -22,6 +22,7 @@ export default function GradeEntryPage() {
   const [edits, setEdits] = useState({});          // `${studentId}:${componentId}` -> teks
   const [busy, setBusy] = useState(false);
   const [confirmLock, setConfirmLock] = useState(false);
+  const [target, setTarget] = useState('');        // komponen yang diisi dari nilai tugas
 
   function apply(d) {
     setData(d);
@@ -68,6 +69,17 @@ export default function GradeEntryPage() {
       const e = firstErrors(err);
       setError(Object.values(e)[0] || err.message);
     } finally { setBusy(false); }
+  }
+
+  async function fillFromTasks() {
+    setError(''); setNotice('');
+    try {
+      const res = await api(`${base}/assignment-scores`);
+      const filled = res.data.filter((r) => r.score !== null);
+      setEdits((prev) => ({ ...prev, ...Object.fromEntries(filled.map((r) => [`${r.studentId}:${target}`, String(r.score)])) }));
+      const pending = res.data.filter((r) => r.provisional).length;
+      setNotice(`${filled.length} nilai diisikan, belum disimpan. ${pending ? `${pending} mahasiswa masih sementara (ada tugas yang belum dinilai atau masih terbuka). ` : ''}Periksa, ubah bila perlu, lalu Simpan nilai.`);
+    } catch (err) { setError(err.message); }
   }
 
   async function lock() {
@@ -164,6 +176,15 @@ export default function GradeEntryPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {editable && data.students.length > 0 && data.components.length > 0 && (
+          <div className="toolbar toolbar-wide" style={{ marginTop: 'var(--space-16)' }}>
+            <select className="input" aria-label="Komponen tujuan nilai tugas" value={target} onChange={(e) => setTarget(e.target.value)}>
+              <option value="">Pilih komponen</option>
+              {data.components.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <Button variant="secondary" type="button" disabled={!data.components.some((c) => c.id === target)} onClick={fillFromTasks}>Isi dari nilai tugas</Button>
           </div>
         )}
         {editable && data.students.length > 0 && data.components.length > 0 && (

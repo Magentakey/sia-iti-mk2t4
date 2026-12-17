@@ -271,6 +271,7 @@ class ClassMaterialController extends Controller
             'url' => ['nullable', 'string', 'max:500', 'url:http,https'],
             'dueAt' => ['nullable', 'date'],
             'allowLate' => ['nullable', 'boolean'],
+            'weight' => ['nullable', 'integer', 'between:1,10'],
         ]);
         if (! ClassMeeting::where('class_id', $class->id)->whereKey($in['meetingId'])->exists()) {
             throw ValidationException::withMessages(['meetingId' => 'Pertemuan tidak ditemukan di kelas ini.']);
@@ -292,7 +293,8 @@ class ClassMaterialController extends Controller
             'body' => isset($in['body']) && trim($in['body']) !== '' ? $in['body'] : null,
             'url' => $in['url'] ?? null,
             'due_at' => empty($in['dueAt']) ? null : Carbon::parse($in['dueAt'], 'Asia/Jakarta')->utc(),
-        ] + ($in['kind'] === 'tugas' && array_key_exists('allowLate', $in) ? ['allow_late' => (bool) $in['allowLate']] : []);
+        ] + ($in['kind'] === 'tugas' && array_key_exists('allowLate', $in) ? ['allow_late' => (bool) $in['allowLate']] : [])
+          + ($in['kind'] === 'tugas' && isset($in['weight']) ? ['weight' => (int) $in['weight']] : []);
     }
 
     private function notify(ClassOffering $class, ClassMaterial $m, string $what): void
@@ -315,6 +317,7 @@ class ClassMaterialController extends Controller
             'id' => $m->id, 'classId' => $m->class_id, 'meetingId' => $m->meeting_id, 'meetingNumber' => $m->meeting?->number, 'commentCount' => (int) ($m->comments_count ?? $m->comments()->count()), 'kind' => $m->kind, 'title' => $m->title, 'body' => $m->body, 'url' => $m->url,
             'dueAt' => $m->due_at?->toIso8601String(), 'createdAt' => $m->created_at?->toIso8601String(), 'updatedAt' => $m->updated_at?->toIso8601String(),
             'allowLate' => (bool) $m->allow_late,
+            'weight' => $m->weight,
             'file' => $m->file_path ? ['name' => $m->file_name, 'size' => $m->file_size, 'mime' => $m->file_mime] : null,
         ];
     }

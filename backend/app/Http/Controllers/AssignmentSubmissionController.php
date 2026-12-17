@@ -9,6 +9,7 @@ use App\Models\ClassAssignment;
 use App\Models\ClassOffering;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\AssignmentScore;
 use App\Support\AttendanceStats;
 use App\Support\Audit;
 use App\Support\Notifier;
@@ -101,6 +102,17 @@ class AssignmentSubmissionController extends Controller
                 'studentId' => $s->student_id, 'studentName' => $s->student?->name, 'studentUsername' => $s->student?->username,
             ])->all(),
         ]);
+    }
+
+    /** Saran nilai tugas berbobot untuk halaman Nilai. Tidak menyimpan apa pun. */
+    public function scores(Request $request, string $id): JsonResponse
+    {
+        $class = ClassOffering::findOrFail($id);
+        if ($class->lecturer_id !== $request->user()->id) {
+            throw new ModelNotFoundException;
+        }
+
+        return ApiResponse::success(AssignmentScore::forClass($class));
     }
 
     /** Riwayat kiriman satu Mahasiswa pada satu tugas, hanya untuk Dosen pengampu. */

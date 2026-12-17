@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 17/12/2026 · v1.43.0 · Bobot tugas dan isi nilai komponen
+- Tiap tugas punya bobot 1-10 (bawaan 1).
+- Di halaman Nilai, **Isi dari nilai tugas** mengisi komponen pilihan dengan jumlah (nilai x bobot) / jumlah bobot. Dosen bisa mengubahnya sebelum disimpan.
+- Tidak mengumpulkan pada tugas yang tertutup dihitung 0; yang belum dinilai atau masih terbuka belum dihitung dan ditandai sementara.
+- API `GET /class-offerings/{id}/assignment-scores`.
+- **Migrasi baru:** kolom `class_assignments.weight`.
+- Tes: `AssignmentScoreTest` (baru, 3 tes).
+
 ### 17/12/2026 · v1.42.0 · Log kiriman tugas
 - Setiap kirim dan kirim ulang tugas tercatat per tugas per Mahasiswa: waktu, tanda Terlambat, teks jawaban, dan nama berkas (teks saja, berkas lama tidak disimpan).
 - Hanya Dosen pengampu yang bisa melihat, di `/kelas-saya/{kelas}/pertemuan/{no}/tugas/{tugas}/{mahasiswa}`.
