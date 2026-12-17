@@ -1762,7 +1762,7 @@ paths:
       tags: [Presensi]
       operationId: getClassMeetingQr
       summary: Token QR presensi saat ini (Dosen pengampu)
-      description: Token berganti tiap 5 detik (HMAC, tanpa tabel) dan dianggap berlaku sekitar 10-15 detik. `records` berisi status presensi yang sudah masuk per mahasiswa, dipakai layar dosen untuk menyegarkan centang. 409 `meeting_not_open` bila pertemuan belum mulai, ditutup, terkunci, atau dibatalkan.
+      description: Token berganti tiap 5 detik (HMAC, tanpa tabel) dan dianggap berlaku sekitar 1 menit. `records` berisi status presensi yang sudah masuk per mahasiswa, dipakai layar dosen untuk menyegarkan centang. 409 `meeting_not_open` bila pertemuan belum mulai, ditutup, terkunci, atau dibatalkan.
       responses:
         '200':
           description: Token QR.

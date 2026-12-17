@@ -13,7 +13,7 @@ class AttendanceQr
 {
     public const INTERVAL = 5;
 
-    public const GRACE = 2;
+    public const GRACE = 12;
 
     public static function make(string $meetingId, ?int $window = null): string
     {

@@ -826,16 +826,16 @@ class AttendanceTest extends TestCase
         $this->assertSame(1, Attendance::where('meeting_id', $id)->where('student_id', $this->m1->id)->count());
     }
 
-    public function test_qr_berlaku_singkat_lalu_kedaluwarsa(): void
+    public function test_qr_berlaku_sekitar_semenit_lalu_kedaluwarsa(): void
     {
         $id = $this->bukaQr();
         $token = $this->tokenQr($id);
 
-        $this->jam('2026-12-14 08:30:08');
+        $this->jam('2026-12-14 08:30:50');
         $this->masuk($this->m1);
         $this->pindai($token)->assertOk();
 
-        $this->jam('2026-12-14 08:30:30');
+        $this->jam('2026-12-14 08:31:10');
         $this->pindai($token)->assertStatus(422)->assertJsonPath('error.type', 'qr_expired');
         $this->masuk($this->m2);
         $this->pindai($token)->assertStatus(422);

@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.45.1 · Masa berlaku token QR presensi
+- Token QR yang sudah dipindai kini berlaku sekitar **1 menit** (sebelumnya 10-15 detik) supaya jeda buka link dan muat halaman tidak membuat scan ditolak. QR di layar dosen tetap berganti tiap 5 detik.
+- Tanpa migrasi, tanpa perubahan API selain keterangan masa berlaku di `docs/openapi.yaml`.
+- Tes: `AttendanceTest` (tes kedaluwarsa disesuaikan: diterima di detik 50, ditolak di 1 menit 10 detik).
+
 ### 18/12/2026 · v1.45.0 · Presensi QR untuk dosen
 - Di halaman presensi pertemuan (pertemuan terbuka), Dosen pengampu menekan **Tampilkan QR**. QR berganti tiap **5 detik** dan memuat link `/presensi/scan/{token}`; link juga ditampilkan di bawah QR untuk uji tanpa HP.
 - Mahasiswa memindai, login bila perlu (setelah login kembali ke link tadi), lalu langsung tercatat **Hadir** dari akun yang login. Token HMAC berlaku sekitar 10-15 detik, bukan tabel baru.
