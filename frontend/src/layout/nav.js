@@ -53,6 +53,7 @@ export const NAV = {
       { label: 'KRS', to: '/krs', icon: ClipboardText },
       { label: 'Jadwal', to: '/jadwal', icon: CalendarBlank },
       { label: 'Presensi', to: '/presensi', icon: ClipboardText },
+      { label: 'Materi dan tugas', to: '/materi-kelas', icon: Books },
       { label: 'KHS dan transkrip', to: '/nilai', icon: ListChecks },
       { label: 'Riwayat KRS', to: '/krs/riwayat', icon: ClipboardText },
       { label: 'Evaluasi dosen (EDOM)', to: '/evaluasi', icon: ListChecks },

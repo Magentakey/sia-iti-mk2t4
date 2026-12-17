@@ -24,6 +24,7 @@ tags:
   - name: Tagihan
   - name: Notifikasi
   - name: Audit
+  - name: Materi kelas
 
 paths:
   /health-check:
@@ -2455,6 +2456,138 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /class-offerings/{id}/materials:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Materi kelas]
+      operationId: listClassMaterials
+      summary: Materi dan tugas satu kelas (Dosen pengampu)
+      description: Terbaru di atas. Kelas yang bukan milik Dosen dijawab 404.
+      responses:
+        '200':
+          description: Daftar materi dan tugas
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/ClassMaterial' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Materi kelas]
+      operationId: createClassMaterial
+      summary: Tambah materi atau tugas (Dosen pengampu)
+      description: >
+        Hanya teks dan tautan http(s). Tugas wajib punya `dueAt`, materi tidak boleh. `dueAt` tanpa offset dibaca sebagai WIB.
+        Isi keterangan atau tautan wajib salah satu. Maksimal 200 per kelas; kelas di periode selesai terkunci (422 `classId`).
+        Peserta (KRS disetujui) diberi notifikasi. Audit `class_material.create`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassMaterialInput' }
+      responses:
+        '201':
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ClassMaterial' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-materials/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [Materi kelas]
+      operationId: updateClassMaterial
+      summary: Ubah materi atau tugas (Dosen pengampu)
+      description: Mengubah tenggat tugas memberi notifikasi ke peserta; mengubah judul atau isi saja tidak. Audit `class_material.update` dengan nilai lama dan baru.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassMaterialInput' }
+      responses:
+        '200':
+          description: Tersimpan
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ClassMaterial' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Materi kelas]
+      operationId: deleteClassMaterial
+      summary: Hapus materi atau tugas (Dosen pengampu)
+      description: Audit `class_material.delete`. Kelas di periode selesai terkunci (422).
+      responses:
+        '200': { description: Dihapus }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /materials/mine:
+    get:
+      tags: [Materi kelas]
+      operationId: listMyMaterials
+      summary: Materi dan tugas dari kelas milik Mahasiswa pada periode aktif
+      description: Hanya kelas dengan KRS disetujui. `period` null bila tidak ada periode aktif.
+      responses:
+        '200':
+          description: Daftar materi dan tugas dengan keterangan kelas
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          period:
+                            nullable: true
+                            type: object
+                            properties:
+                              id: { $ref: '#/components/schemas/Ulid' }
+                              label: { type: string }
+                          items:
+                            type: array
+                            items:
+                              allOf:
+                                - { $ref: '#/components/schemas/ClassMaterial' }
+                                - type: object
+                                  properties:
+                                    courseCode: { type: string }
+                                    courseName: { type: string }
+                                    className: { type: string }
+                                    lecturerName: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /audit-logs:
     get:
       tags: [Audit]
@@ -4167,6 +4300,29 @@ components:
                   examBlockReasons:
                     type: array
                     items: { type: string, enum: [presensi, tagihan] }
+
+    ClassMaterial:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        classId: { $ref: '#/components/schemas/Ulid' }
+        kind: { type: string, enum: [materi, tugas] }
+        title: { type: string, maxLength: 150 }
+        body: { type: string, nullable: true, maxLength: 5000 }
+        url: { type: string, nullable: true, maxLength: 500, description: Hanya http atau https }
+        dueAt: { type: string, format: date-time, nullable: true, description: Hanya untuk tugas }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ClassMaterialInput:
+      type: object
+      required: [kind, title]
+      properties:
+        kind: { type: string, enum: [materi, tugas] }
+        title: { type: string, minLength: 3, maxLength: 150 }
+        body: { type: string, nullable: true, maxLength: 5000 }
+        url: { type: string, nullable: true, maxLength: 500 }
+        dueAt: { type: string, nullable: true, description: 'Wajib untuk tugas, tidak boleh untuk materi. Tanpa offset dibaca sebagai WIB.', example: '2027-01-10T23:59' }
 
     ScheduleSlot:
       type: object

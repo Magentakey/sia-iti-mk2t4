@@ -6,6 +6,7 @@ import { ActivitiesManagePage, ActivitiesMinePage, SkpiPage } from './pages/Acti
 import AdvisoryPage from './pages/AdvisoryPage';
 import AnnouncementsPage from './pages/AnnouncementsPage';
 import AuditLogPage from './pages/AuditLogPage';
+import { ClassMaterialsManagePage, ClassMaterialsMinePage } from './pages/ClassMaterialsPage';
 import { BiodataManagePage, BiodataMinePage } from './pages/BiodataPage';
 import { EvaluationMinePage, EvaluationResultPage } from './pages/EvaluationPage';
 import { FinalProjectMinePage, FinalProjectsManagePage } from './pages/FinalProjectPages';
@@ -153,6 +154,8 @@ export default function App() {
         <Route path="akademik/yudisium" element={only(['staf_akademik', 'staf_prodi', 'admin', 'dekan'], <GraduationManagePage />)} />
         <Route path="admin/audit-log" element={only(['admin'], <AuditLogPage />)} />
         <Route path="kelas-saya" element={only(['dosen'], <TeachingClassesPage />)} />
+        <Route path="kelas-saya/:classId/materi" element={only(['dosen'], <ClassMaterialsManagePage />)} />
+        <Route path="materi-kelas" element={only(['mahasiswa'], <ClassMaterialsMinePage />)} />
         {soonPaths.map((p) => <Route key={p} path={p} element={<Soon />} />)}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

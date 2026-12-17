@@ -44,6 +44,8 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `attendance.class.read` | | ya | ya | ya | ya | |  |  |
 | `attendance.own` | ya | | | | | |  |  |
 | `attendance.correct` | | | ya | | | |  |  |
+| `class_material.manage` | | ya | | | | |  |  |
+| `class_material.mine` | ya | | | | | |  |  |
 | `lecturer.read` | | | ya | ya | ya | |  |  |
 | `user.manage` | | | | | ya | |  |  |
 | `audit.read` | | | | | ya | |  |  |
@@ -165,3 +167,5 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - Cakupan di controller (selain izin): Dosen hanya mahasiswa PA aktifnya (konsultasi, tahap 1 status), kegiatan pendukung yang ia bimbing, TA yang ia bimbing atau uji; Staf Prodi hanya prodinya (biodata, aktivitas, kegiatan, TA, yudisium); di luar cakupan dijawab 404.
 - Admin sengaja tanpa `biodata.*` (minimisasi data pribadi); Dekan, Dosen, dan Pimpinan juga tidak membaca biodata.
 - Izin wave 4 yang berbeda dari rancangan awal: `final.view` dan `final.note` dipisah dari `final.read`/`final.advise` agar Dosen dan Mahasiswa bisa membuka TA miliknya tanpa izin daftar.
+
+Catatan v1.37.0: `class_material.manage` hanya membuka pintu; Dosen hanya mengelola materi dan tugas kelas yang ia ampu (kelas lain dijawab 404). Mahasiswa membaca lewat `class_material.mine`, terbatas pada kelas dengan KRS disetujui. Staf dan Admin belum punya akses.
