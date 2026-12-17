@@ -243,18 +243,13 @@ class MeetingPlanTest extends TestCase
         $this->assertSame(16, ClassMeeting::count());
     }
 
-    public function test_batal_hanya_menandai_nomor_tetap_dan_bisa_diaktifkan_lagi(): void
+    public function test_pertemuan_tidak_bisa_dibatalkan(): void
     {
         MeetingPlanner::sync($this->kelas);
         $this->masuk($this->dosen);
-        $id = $this->ke(1)->id;
-        $this->deleteJson("/api/v1/class-meetings/{$id}")->assertOk();
-        $this->assertSame('dibatalkan', $this->ke(1)->state());
-        $this->assertSame('2026-12-21', $this->tanggal(2));
-        $this->jam('2026-12-14 08:05');
-        $this->putJson("/api/v1/class-meetings/{$id}/attendance", ['entries' => [['studentId' => $this->mhs->id, 'status' => 'hadir']]])
-            ->assertStatus(409)->assertJsonPath('error.type', 'meeting_cancelled');
-        $this->pindah($this->ke(1), '2026-12-17')->assertOk()->assertJsonPath('data.state', 'dijadwalkan');
+        $this->deleteJson("/api/v1/class-meetings/{$this->ke(1)->id}")->assertStatus(405);
+        $this->assertSame('dijadwalkan', $this->ke(1)->state());
+        $this->assertSame(16, ClassMeeting::count());
     }
 
     public function test_penanda_uts_bisa_dipindah_ke_pertemuan_lain(): void
@@ -325,14 +320,12 @@ class MeetingPlanTest extends TestCase
         $this->getJson("/api/v1/schedule/learning/{$this->kelas->id}/1")->assertOk()->assertJsonPath('data.meeting.conflictWith.0', $b->course->code);
     }
 
-    public function test_hanya_ganti_topik_tidak_mengirim_notifikasi_dan_batal_mengirim(): void
+    public function test_hanya_ganti_topik_tidak_mengirim_notifikasi(): void
     {
         MeetingPlanner::sync($this->kelas);
         $this->masuk($this->dosen);
         $this->pindah($this->ke(1), '2026-12-14', '08:00', '10:00', ['topic' => 'Pengantar'])->assertOk();
         $this->assertSame(0, UserNotification::count());
-        $this->deleteJson("/api/v1/class-meetings/{$this->ke(1)->id}")->assertOk();
-        $this->assertSame(1, UserNotification::where('user_id', $this->mhs->id)->where('title', 'like', 'Dibatalkan%')->count());
     }
 
     public function test_jadwal_mingguan_ditolak_bila_menimpa_pertemuan_pindahan(): void

@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Enums\Role;
 use App\Models\AcademicPeriod;
 use App\Models\AuditLog;
+use App\Models\ClassAssignment;
 use App\Models\ClassMaterial;
+use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\Course;
 use App\Models\Krs;
@@ -38,6 +40,8 @@ class ClassMaterialTest extends TestCase
 
     private int $seq = 0;
 
+    private ClassMeeting $pertemuan;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -50,6 +54,7 @@ class ClassMaterialTest extends TestCase
         $this->mhs = User::where('username', 'mahasiswa01')->firstOrFail();
         $this->kelas = $this->buatKelas($this->dosen);
         $this->ikut($this->mhs, $this->kelas);
+        $this->pertemuan = $this->buatPertemuan($this->kelas, 1);
     }
 
     private function masuk(string|User $user): void
@@ -66,6 +71,14 @@ class ClassMaterialTest extends TestCase
         return ClassOffering::create(['course_id' => $mk->id, 'period_id' => $this->period->id, 'lecturer_id' => $dosen->id, 'study_program_id' => $ti->id, 'name' => 'A', 'quota' => 40]);
     }
 
+    private function buatPertemuan(ClassOffering $k, int $nomor): ClassMeeting
+    {
+        return ClassMeeting::create([
+            'class_id' => $k->id, 'number' => $nomor, 'meeting_date' => now()->addDays($nomor * 7)->toDateString(),
+            'start_minute' => 480, 'end_minute' => 600, 'is_planned' => true,
+        ]);
+    }
+
     private function ikut(User $mhs, ClassOffering $k, string $status = 'disetujui'): void
     {
         $krs = Krs::firstOrCreate(['student_id' => $mhs->id, 'period_id' => $this->period->id], ['status' => $status]);
@@ -74,12 +87,12 @@ class ClassMaterialTest extends TestCase
 
     private function materi(array $over = []): array
     {
-        return $over + ['kind' => 'materi', 'title' => 'Pengantar basis data', 'body' => 'Baca bab 1.', 'url' => 'https://contoh.ac.id/bab1'];
+        return $over + ['meetingId' => $this->pertemuan->id, 'kind' => 'materi', 'title' => 'Pengantar basis data', 'body' => 'Baca bab 1.', 'url' => 'https://contoh.ac.id/bab1'];
     }
 
     private function tugas(array $over = []): array
     {
-        return $over + ['kind' => 'tugas', 'title' => 'Tugas ERD', 'body' => 'Buat ERD toko buku.', 'dueAt' => '2027-01-10T23:59'];
+        return $over + ['meetingId' => $this->pertemuan->id, 'kind' => 'tugas', 'title' => 'Tugas ERD', 'body' => 'Buat ERD toko buku.', 'dueAt' => '2027-01-10T23:59'];
     }
 
     private function url(?ClassOffering $k = null): string
@@ -197,7 +210,7 @@ class ClassMaterialTest extends TestCase
         $this->putJson('/api/v1/class-materials/'.$id, $this->tugas(['title' => 'Tugas ERD revisi', 'dueAt' => '2027-01-17T23:59']))
             ->assertOk()->assertJsonPath('data.title', 'Tugas ERD revisi');
         $this->deleteJson('/api/v1/class-materials/'.$id)->assertOk();
-        $this->assertSame(0, ClassMaterial::count());
+        $this->assertSame(0, ClassAssignment::count());
         $this->putJson('/api/v1/class-materials/'.$id, $this->tugas())->assertStatus(404);
     }
 
@@ -305,6 +318,70 @@ class ClassMaterialTest extends TestCase
     {
         $this->expectException(QueryException::class);
         ClassMaterial::create($this->kolom(['kind' => 'kuis', 'title' => 'Jenis liar', 'body' => 'x']));
+    }
+
+    // ---- Terikat pertemuan (v1.39.0) ----
+
+    public function test_materi_wajib_menempel_pada_pertemuan(): void
+    {
+        $this->masuk($this->dosen);
+
+        foreach ([null, '', 'bukan-ulid'] as $nilai) {
+            $this->postJson($this->url(), $this->materi(['meetingId' => $nilai]))->assertStatus(422)->assertJsonValidationErrors(['meetingId'], 'error.details');
+        }
+        $this->assertSame(0, ClassMaterial::count());
+    }
+
+    public function test_e01_pertemuan_kelas_lain_ditolak(): void
+    {
+        $asing = $this->buatPertemuan($this->buatKelas($this->dosen), 1);
+        $this->masuk($this->dosen);
+
+        $this->postJson($this->url(), $this->tugas(['meetingId' => $asing->id]))->assertStatus(422)->assertJsonValidationErrors(['meetingId'], 'error.details');
+    }
+
+    public function test_respons_memuat_nomor_pertemuan_dan_bisa_dipindah(): void
+    {
+        $lima = $this->buatPertemuan($this->kelas, 5);
+        $this->masuk($this->dosen);
+        $id = $this->postJson($this->url(), $this->materi())->assertStatus(201)->assertJsonPath('data.meetingNumber', 1)->json('data.id');
+
+        $this->putJson('/api/v1/class-materials/'.$id, $this->materi(['meetingId' => $lima->id]))->assertOk()->assertJsonPath('data.meetingNumber', 5);
+
+        $this->masuk($this->mhs);
+        $this->getJson('/api/v1/materials/mine')->assertOk()->assertJsonPath('data.items.0.meetingNumber', 5);
+    }
+
+    public function test_tugas_dan_materi_disimpan_di_tabel_terpisah(): void
+    {
+        $this->masuk($this->dosen);
+        $materi = $this->postJson($this->url(), $this->materi())->assertStatus(201)->json('data.id');
+        $tugas = $this->postJson($this->url(), $this->tugas())->assertStatus(201)->json('data.id');
+
+        $this->assertSame([$materi], ClassMaterial::pluck('id')->all());
+        $this->assertSame([$tugas], ClassAssignment::pluck('id')->all());
+        $this->assertFalse(ClassAssignment::findOrFail($tugas)->allow_late);
+    }
+
+    public function test_jenis_tidak_bisa_diubah(): void
+    {
+        $this->masuk($this->dosen);
+        $id = $this->postJson($this->url(), $this->materi())->json('data.id');
+
+        $this->putJson('/api/v1/class-materials/'.$id, $this->tugas())->assertStatus(422)->assertJsonValidationErrors(['kind'], 'error.details');
+        $this->assertSame(0, ClassAssignment::count());
+    }
+
+    public function test_lampiran_tugas_bisa_diunggah_dan_diunduh_peserta(): void
+    {
+        Storage::fake('local');
+        $this->masuk($this->dosen);
+        $id = $this->postJson($this->url(), $this->tugas())->json('data.id');
+        $this->post('/api/v1/class-materials/'.$id.'/file', ['file' => UploadedFile::fake()->create('soal.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.kind', 'tugas');
+
+        $this->masuk($this->mhs);
+        $this->get('/api/v1/class-materials/'.$id.'/file')->assertOk();
     }
 
     // ---- Lampiran berkas (v1.38.0) ----
@@ -500,7 +577,7 @@ class ClassMaterialTest extends TestCase
     private function kolom(array $in, ?ClassOffering $k = null): array
     {
         return [
-            'class_id' => ($k ?? $this->kelas)->id, 'kind' => $in['kind'], 'title' => $in['title'],
+            'class_id' => ($k ?? $this->kelas)->id, 'meeting_id' => $k === null ? $this->pertemuan->id : null, 'kind' => $in['kind'], 'title' => $in['title'],
             'body' => $in['body'] ?? null, 'url' => $in['url'] ?? null, 'due_at' => $in['dueAt'] ?? null, 'created_by' => $this->dosen->id,
         ];
     }

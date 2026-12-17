@@ -3,11 +3,14 @@
 namespace App\Support;
 
 use App\Models\Attendance;
+use App\Models\ClassAssignment;
+use App\Models\ClassMaterial;
 use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\ClassSchedule;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Membuat dan menyelaraskan pertemuan 1 sampai 16 dari slot mingguan. Jadwal mingguan hanya patokan awal: pertemuan
@@ -72,7 +75,14 @@ class MeetingPlanner
             $same = fn (ClassMeeting $m, array $d) => $m->meeting_date->format('Y-m-d') === $d['meeting_date']
                 && $m->start_minute === $d['start_minute'] && $m->end_minute === $d['end_minute'] && $m->room_id === $d['room_id'];
             $changed = collect($desired)->reject(fn ($d, $n) => $replaceable->has($n) && $same($replaceable[$n], $d));
-            $obsolete = $replaceable->reject(fn (ClassMeeting $m, $n) => isset($desired[$n]));
+            // Pertemuan yang sudah punya materi atau tugas tidak pernah dibuang (yang diganti jadwalnya tetap memakai id lama).
+            $used = ClassMaterial::where('class_id', $id)->whereNotNull('meeting_id')->pluck('meeting_id');
+            // Tabel tugas belum ada saat migrasi lama memanggil penyusun jadwal.
+            if (Schema::hasTable('class_assignments')) {
+                $used = $used->merge(ClassAssignment::where('class_id', $id)->whereNotNull('meeting_id')->pluck('meeting_id'));
+            }
+            $used = $used->flip();
+            $obsolete = $replaceable->reject(fn (ClassMeeting $m, $n) => isset($desired[$n]) || $used->has($m->id));
             $total = $changed->count() + $obsolete->count();
             if ($dryRun || $total === 0) {
                 return $total;

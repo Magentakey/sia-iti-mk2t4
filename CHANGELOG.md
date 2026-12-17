@@ -6,6 +6,18 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 17/12/2026 · v1.39.0 · Materi dan tugas terikat pertemuan, pertemuan tidak bisa dibatalkan
+- **Pertemuan:** pembatalan dihapus (tombol dan `DELETE /class-meetings/{id}`, kini 405). Pertemuan hanya bisa dipindah. Migrasi mengaktifkan lagi pertemuan yang sebelumnya dibatalkan.
+- **Materi dan tugas:** wajib menempel pada pertemuan di kelas yang sama (`meetingId`, 422 bila kosong atau milik kelas lain). Respons memuat `meetingId` dan `meetingNumber`. Form Dosen punya pilihan pertemuan; daftar menampilkan "Pertemuan N".
+- **Data lama:** migrasi memindahkan materi dan tugas yang sudah ada ke pertemuan pertama kelasnya. Kelas tanpa jadwal tetap tanpa pertemuan sampai diubah Dosen.
+- **Jadwal mingguan:** pertemuan yang sudah punya materi atau tugas tidak ikut dibuang saat jadwal disusun ulang.
+- **Tabel terpisah:** tugas pindah ke `class_assignments` (id dan lampiran tetap), disiapkan kolom `allow_late` dan `grade_component_id` yang belum dipakai. API tetap sama; jenis tidak bisa diubah (422).
+- **Filter dan rute:** filter pertemuan 1-16, jenis (materi atau tugas), dan kelas (Mahasiswa). Rute per pertemuan `/kelas-saya/{kelas}/pertemuan/{no}/{materi|tugas}` dan `/materi-kelas/{kelas}/pertemuan/{no}/{materi|tugas}`.
+- **Migrasi baru:** kolom `meeting_id` pada `class_materials` dan tabel `class_assignments`.
+- **CI:** perbaikan gaya Pint (urutan import dan spasi operator) yang membuat CI backend v1.38.0 gagal; tanpa perubahan perilaku. `DemoRamaiSeeder` menyebar materi ke pertemuan 1 sampai 3.
+- **Tes:** `ClassMaterialTest` +6, tes pembatalan di `MeetingPlanTest` dan `AttendanceTest` diganti menjadi penolakan.
+- Belum ada: komentar (v1.40), pengumpulan dan penilaian tugas (v1.41).
+
 ### 17/12/2026 · v1.38.0 · Lampiran berkas materi dan tugas, data demo ramai, perbaikan tes v1.37.0
 - **Lampiran berkas:** materi atau tugas kini bisa diberi satu berkas (maksimal 5 MB; pdf, doc, docx, ppt, pptx, xls, xlsx, zip, txt, png, jpg). Jenis diperiksa dari isi berkas, bukan nama; nama di penyimpanan dibuat server (nama asli hanya untuk tampilan dan unduhan); disimpan di disk privat. Hanya Dosen pengampu yang mengunggah, mengganti, atau menghapus; Dosen pengampu dan Mahasiswa peserta (KRS disetujui) mengunduh, selalu sebagai unduhan dengan `nosniff`. Selain itu 404. Berkas lama ikut terhapus saat diganti atau materinya dihapus. Kelas di periode selesai terkunci.
 - **API:** `POST`, `DELETE`, `GET /class-materials/{id}/file`; respons materi memuat `file` (nama, ukuran, tipe; tanpa path). Izin baru `class_material.file` (Dosen, Mahasiswa). Audit `class_material.file_upload` dan `.file_delete` tanpa path. **Migrasi baru:** kolom `file_*` pada `class_materials`.

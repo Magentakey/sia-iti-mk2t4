@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DownloadSimple, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { Alert, Badge, Button, Field, Input, Modal, PageHeader, Select } from '../components/ui';
 import { firstErrors, Textarea } from './recordsShared';
@@ -28,6 +28,50 @@ const wib = (iso) => (iso ? new Date(iso).toLocaleString('id-ID', { timeZone: 'A
 /** Nilai untuk input datetime-local dalam jam WIB (server membaca tanpa offset sebagai WIB). */
 const toWibInput = (iso) => (iso ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).replace(' ', 'T').slice(0, 16) : '');
 
+const MEETING_OPTIONS = [{ value: '', label: 'Semua pertemuan' }, ...Array.from({ length: 16 }, (_, i) => ({ value: String(i + 1), label: `Pertemuan ${i + 1}` }))];
+const FILTER_KINDS = [{ value: '', label: 'Materi dan tugas' }, ...KIND_OPTIONS];
+
+/**
+ * Filter pertemuan, jenis, dan kelas yang tersimpan di alamat. Bila pertemuan dan jenis dipilih (dan kelasnya
+ * diketahui), alamatnya menjadi rute per pertemuan: {root}/{kelas}/pertemuan/{no}/{materi|tugas}.
+ */
+function useFilters(root, basePath, fixedClassId) {
+  const params = useParams();
+  const [search] = useSearchParams();
+  const navigate = useNavigate();
+  const current = {
+    classId: fixedClassId || params.classId || search.get('kelas') || '',
+    no: params.no || search.get('pertemuan') || '',
+    jenis: params.jenis || search.get('jenis') || '',
+  };
+  function change(patch) {
+    const next = { ...current, ...patch };
+    if (next.classId && next.no && next.jenis) {
+      navigate(`${root}/${next.classId}/pertemuan/${next.no}/${next.jenis}`);
+      return;
+    }
+    const q = new URLSearchParams();
+    if (!fixedClassId && next.classId) q.set('kelas', next.classId);
+    if (next.no) q.set('pertemuan', next.no);
+    if (next.jenis) q.set('jenis', next.jenis);
+    navigate(q.size ? `${basePath}?${q}` : basePath);
+  }
+  const match = (m) => (!current.classId || m.classId === current.classId)
+    && (!current.no || String(m.meetingNumber) === current.no)
+    && (!current.jenis || m.kind === current.jenis);
+  return { ...current, change, match };
+}
+
+function Filters({ filters, classes }) {
+  return (
+    <div className="filter-grid">
+      {classes && <Select label="Kelas" value={filters.classId} options={[{ value: '', label: 'Semua kelas' }, ...classes]} onChange={(e) => filters.change({ classId: e.target.value })} />}
+      <Select label="Pertemuan" value={filters.no} options={MEETING_OPTIONS} onChange={(e) => filters.change({ no: e.target.value })} />
+      <Select label="Jenis" value={filters.jenis} options={FILTER_KINDS} onChange={(e) => filters.change({ jenis: e.target.value })} />
+    </div>
+  );
+}
+
 function Item({ m, actions }) {
   const [err, setErr] = useState('');
   return (
@@ -37,6 +81,7 @@ function Item({ m, actions }) {
         <h2 className="t-h20" style={{ margin: 0 }}>{m.title}</h2>
       </div>
       <div className="t-caption muted">
+        {m.meetingNumber ? `Pertemuan ${m.meetingNumber} · ` : 'Belum terkait pertemuan · '}
         {m.courseCode ? `${m.courseCode} ${m.courseName} kelas ${m.className} · ` : ''}Diposting {wib(m.createdAt)}
         {m.dueAt ? ` · Tenggat ${wib(m.dueAt)} WIB` : ''}
       </div>
@@ -58,8 +103,10 @@ function Item({ m, actions }) {
 /** Materi dan tugas satu kelas untuk Dosen pengampu. Kontrak: /class-offerings/{id}/materials, /class-materials/{id}. */
 export function ClassMaterialsManagePage() {
   const { classId } = useParams();
+  const filters = useFilters('/kelas-saya', `/kelas-saya/${classId}/materi`, classId);
   const [info, setInfo] = useState(null);
   const [rows, setRows] = useState([]);
+  const [meetings, setMeetings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -74,6 +121,8 @@ export function ClassMaterialsManagePage() {
 
   useEffect(() => {
     api(`/class-offerings/${classId}`).then((res) => setInfo(res.data)).catch(() => {});
+    // Sekaligus membuat pertemuan 1-16 dari jadwal bila belum ada.
+    api(`/class-offerings/${classId}/meetings`).then((res) => setMeetings(res.data.meetings)).catch((err) => setError(err.message));
     load();
   }, [classId, load]);
 
@@ -82,7 +131,7 @@ export function ClassMaterialsManagePage() {
     setForm((f) => ({ ...f, saving: true, error: '', errors: {} }));
     try {
       const body = {
-        kind: form.kind, title: form.title.trim(), body: form.body.trim() || null, url: form.url.trim() || null,
+        meetingId: form.meetingId || null, kind: form.kind, title: form.title.trim(), body: form.body.trim() || null, url: form.url.trim() || null,
         dueAt: form.kind === 'tugas' ? form.dueAt || null : null,
       };
       const saved = await api(form.id ? `/class-materials/${form.id}` : `/class-offerings/${classId}/materials`, { method: form.id ? 'PUT' : 'POST', body });
@@ -112,24 +161,27 @@ export function ClassMaterialsManagePage() {
     try { await api(`/class-materials/${m.id}`, { method: 'DELETE' }); setNotice('Dihapus.'); load(); } catch (err) { setNotice(''); setError(err.message); }
   }
 
-  const blank = { kind: 'materi', title: '', body: '', url: '', dueAt: '', file: null, removeFile: false, errors: {}, error: '' };
+  const blank = { meetingId: '', kind: 'materi', title: '', body: '', url: '', dueAt: '', file: null, removeFile: false, errors: {}, error: '' };
 
   return (
     <>
       <PageHeader
         title={info ? `Materi dan tugas ${info.courseCode} kelas ${info.name}` : 'Materi dan tugas'}
         subtitle={info?.courseName}
-        actions={<Button icon={Plus} onClick={() => { setNotice(''); setForm(blank); }}>Tambah</Button>}
+        actions={<Button icon={Plus} disabled={meetings.length === 0} onClick={() => { setNotice(''); setForm({ ...blank, meetingId: meetings.find((x) => String(x.number) === filters.no)?.id || '', kind: filters.jenis || 'materi' }); }}>Tambah</Button>}
       />
       <p className="t-body"><Link to="/kelas-saya">Kembali ke Kelas saya</Link></p>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       {loading && <p className="muted">Memuat…</p>}
-      {!loading && rows.length === 0 && !error && <p className="muted">Belum ada materi atau tugas. Hanya teks dan tautan; unggah berkas belum tersedia.</p>}
-      {rows.map((m) => (
+      {!loading && meetings.length === 0 && <p className="muted">Kelas ini belum punya pertemuan. Materi dan tugas baru bisa ditambah setelah jadwalnya ada.</p>}
+      {!loading && rows.length === 0 && !error && <p className="muted">Belum ada materi atau tugas.</p>}
+      <Filters filters={filters} />
+      {!loading && rows.length > 0 && !rows.some(filters.match) && <p className="muted">Tidak ada yang cocok dengan filter.</p>}
+      {rows.filter(filters.match).map((m) => (
         <Item key={m.id} m={m} actions={(
           <div className="row-actions">
-            <Button variant="secondary" icon={PencilSimple} onClick={() => { setNotice(''); setForm({ ...m, body: m.body || '', url: m.url || '', dueAt: toWibInput(m.dueAt), fileInfo: m.file, file: null, removeFile: false, errors: {}, error: '' }); }}>Ubah</Button>
+            <Button variant="secondary" icon={PencilSimple} onClick={() => { setNotice(''); setForm({ ...m, meetingId: m.meetingId || '', body: m.body || '', url: m.url || '', dueAt: toWibInput(m.dueAt), fileInfo: m.file, file: null, removeFile: false, errors: {}, error: '' }); }}>Ubah</Button>
             <Button variant="secondary" icon={Trash} onClick={() => remove(m)}>Hapus</Button>
           </div>
         )} />
@@ -139,7 +191,10 @@ export function ClassMaterialsManagePage() {
           footer={<><Button variant="secondary" onClick={() => setForm(null)}>Batal</Button><Button disabled={form.saving} onClick={save}>Simpan</Button></>}>
           <form className="form-grid" onSubmit={save}>
             {form.error && <Alert>{form.error}</Alert>}
-            <Select label="Jenis" value={form.kind} options={KIND_OPTIONS} onChange={(e) => setForm({ ...form, kind: e.target.value })} />
+            <Select label="Pertemuan" value={form.meetingId} error={form.errors.meetingId}
+              options={[{ value: '', label: 'Pilih pertemuan' }, ...meetings.map((x) => ({ value: x.id, label: `Pertemuan ${x.number} · ${x.date}` }))]}
+              onChange={(e) => setForm({ ...form, meetingId: e.target.value })} />
+            <Select label="Jenis" value={form.kind} options={KIND_OPTIONS} disabled={Boolean(form.id)} onChange={(e) => setForm({ ...form, kind: e.target.value })} />
             <Input label="Judul" value={form.title} error={form.errors.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
             <Textarea label="Keterangan" value={form.body} error={form.errors.body} maxLength={5000} onChange={(e) => setForm({ ...form, body: e.target.value })} />
             <Input label="Tautan (https)" placeholder="https://" value={form.url} error={form.errors.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
@@ -173,6 +228,7 @@ export function ClassMaterialsManagePage() {
 export function ClassMaterialsMinePage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const filters = useFilters('/materi-kelas', '/materi-kelas');
 
   useEffect(() => {
     api('/materials/mine').then((res) => setData(res.data)).catch((err) => setError(err.message));
@@ -185,7 +241,11 @@ export function ClassMaterialsMinePage() {
       {!data && !error && <p className="muted">Memuat…</p>}
       {data && !data.period && <p className="muted">Belum ada periode aktif.</p>}
       {data?.period && data.items.length === 0 && <p className="muted">Belum ada materi atau tugas dari dosen.</p>}
-      {data?.items.map((m) => <Item key={m.id} m={m} />)}
+      {data?.items.length > 0 && (
+        <Filters filters={filters} classes={[...new Map(data.items.map((m) => [m.classId, { value: m.classId, label: `${m.courseCode} ${m.courseName} kelas ${m.className}` }])).values()]} />
+      )}
+      {data?.items.length > 0 && !data.items.some(filters.match) && <p className="muted">Tidak ada yang cocok dengan filter.</p>}
+      {data?.items.filter(filters.match).map((m) => <Item key={m.id} m={m} />)}
     </>
   );
 }

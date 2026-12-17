@@ -4,17 +4,20 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\AcademicPeriod;
+use App\Models\ClassAssignment;
 use App\Models\ClassMaterial;
+use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Support\ApiResponse;
-use App\Support\Audit;
 use App\Support\AttendanceStats;
+use App\Support\Audit;
 use App\Support\Notifier;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -52,7 +55,7 @@ class ClassMaterialController extends Controller
         $class = $this->ownClass($request, $id);
 
         return ApiResponse::success(
-            ClassMaterial::where('class_id', $class->id)->orderByDesc('created_at')->orderByDesc('id')->get()
+            $this->itemsOf([$class->id])
                 ->map(fn (ClassMaterial $m) => $this->present($m))->all(),
         );
     }
@@ -61,14 +64,15 @@ class ClassMaterialController extends Controller
     {
         $class = $this->ownClass($request, $id);
         $this->assertOpen($class);
-        $data = $this->validated($request);
+        $data = $this->validated($request, $class);
 
-        if (ClassMaterial::where('class_id', $class->id)->count() >= self::MAX_PER_CLASS) {
+        if (ClassMaterial::where('class_id', $class->id)->count() + ClassAssignment::where('class_id', $class->id)->count() >= self::MAX_PER_CLASS) {
             throw ValidationException::withMessages(['title' => 'Jumlah materi dan tugas kelas ini sudah mencapai batas '.self::MAX_PER_CLASS.'.']);
         }
 
         $material = DB::transaction(function () use ($request, $class, $data) {
-            $m = ClassMaterial::create($data + ['class_id' => $class->id, 'created_by' => $request->user()->id]);
+            $model = $data['kind'] === 'tugas' ? ClassAssignment::class : ClassMaterial::class;
+            $m = $model::create($data + ['class_id' => $class->id, 'created_by' => $request->user()->id]);
             Audit::record('class_material.create', actor: $request->user(), request: $request, objectType: 'class_material', objectId: $m->id, new: $this->audit($m));
             $this->notify($class, $m, 'baru');
 
@@ -80,15 +84,19 @@ class ClassMaterialController extends Controller
 
     public function update(Request $request, string $id): JsonResponse
     {
-        $material = ClassMaterial::findOrFail($id);
+        $material = $this->find($id);
         $class = $this->ownClass($request, $material->class_id);
         $this->assertOpen($class);
-        $data = $this->validated($request);
+        $data = $this->validated($request, $class);
+        if ($data['kind'] !== $material->kind) {
+            throw ValidationException::withMessages(['kind' => 'Jenis tidak bisa diubah. Hapus lalu buat baru.']);
+        }
         $old = $this->audit($material);
 
         DB::transaction(function () use ($request, $material, $data, $old, $class) {
             $dueChanged = ($data['due_at']?->getTimestamp()) !== $material->due_at?->getTimestamp();
             $material->update($data);
+            $material->unsetRelation('meeting');
             Audit::record('class_material.update', actor: $request->user(), request: $request, objectType: 'class_material', objectId: $material->id, old: $old, new: $this->audit($material->refresh()));
             if ($dueChanged && $material->kind === 'tugas') {
                 $this->notify($class, $material, 'tenggat diubah');
@@ -100,7 +108,7 @@ class ClassMaterialController extends Controller
 
     public function destroy(Request $request, string $id): JsonResponse
     {
-        $material = ClassMaterial::findOrFail($id);
+        $material = $this->find($id);
         $class = $this->ownClass($request, $material->class_id);
         $this->assertOpen($class);
         $old = $this->audit($material);
@@ -120,7 +128,7 @@ class ClassMaterialController extends Controller
     /** Unggah atau ganti lampiran (satu per materi). Maksimal 5 MB; jenis dibatasi daftar FILE_TYPES. */
     public function uploadFile(Request $request, string $id): JsonResponse
     {
-        $material = ClassMaterial::findOrFail($id);
+        $material = $this->find($id);
         $class = $this->ownClass($request, $material->class_id);
         $this->assertOpen($class);
         $request->validate(['file' => ['required', 'file', 'max:'.self::MAX_FILE_KB, 'mimes:'.implode(',', array_keys(self::FILE_TYPES))]]);
@@ -156,7 +164,7 @@ class ClassMaterialController extends Controller
 
     public function deleteFile(Request $request, string $id): JsonResponse
     {
-        $material = ClassMaterial::findOrFail($id);
+        $material = $this->find($id);
         $class = $this->ownClass($request, $material->class_id);
         $this->assertOpen($class);
         $path = $material->file_path;
@@ -176,7 +184,7 @@ class ClassMaterialController extends Controller
     /** Unduh lampiran: Dosen pengampu atau Mahasiswa peserta (KRS disetujui). Selalu sebagai unduhan, tidak dibuka di peramban. */
     public function downloadFile(Request $request, string $id)
     {
-        $material = ClassMaterial::findOrFail($id);
+        $material = $this->find($id);
         $user = $request->user();
         $class = ClassOffering::findOrFail($material->class_id);
         $allowed = $user->role === Role::Dosen
@@ -204,7 +212,7 @@ class ClassMaterialController extends Controller
             ->pluck('krs_items.class_id');
 
         $classes = ClassOffering::with('course', 'lecturer')->whereIn('id', $classIds)->get()->keyBy('id');
-        $items = ClassMaterial::whereIn('class_id', $classIds)->orderByDesc('created_at')->orderByDesc('id')->get()
+        $items = $this->itemsOf($classIds->all())
             ->map(function (ClassMaterial $m) use ($classes) {
                 $c = $classes[$m->class_id];
 
@@ -214,6 +222,21 @@ class ClassMaterialController extends Controller
             })->all();
 
         return ApiResponse::success(['period' => ['id' => $period->id, 'label' => "{$period->academic_year} {$period->semester}"], 'items' => $items]);
+    }
+
+    /** Materi (class_materials) atau tugas (class_assignments) menurut id. */
+    private function find(string $id): ClassMaterial
+    {
+        return ClassMaterial::find($id) ?? ClassAssignment::findOrFail($id);
+    }
+
+    /** Gabungan materi dan tugas beberapa kelas, terbaru di atas. */
+    private function itemsOf(array $classIds): Collection
+    {
+        $get = fn (string $model) => $model::with('meeting')->whereIn('class_id', $classIds)->get()->toBase();
+
+        return $get(ClassMaterial::class)->concat($get(ClassAssignment::class))
+            ->sortByDesc(fn (ClassMaterial $m) => $m->created_at?->format('Y-m-d H:i:s.u').$m->id)->values();
     }
 
     private function ownClass(Request $request, string $classId): ClassOffering
@@ -233,16 +256,20 @@ class ClassMaterialController extends Controller
         }
     }
 
-    /** @return array{kind:string,title:string,body:?string,url:?string,due_at:?Carbon} */
-    private function validated(Request $request): array
+    /** @return array{meeting_id:string,kind:string,title:string,body:?string,url:?string,due_at:?Carbon} */
+    private function validated(Request $request, ClassOffering $class): array
     {
         $in = $request->validate([
+            'meetingId' => ['required', 'string', 'ulid'],
             'kind' => ['required', Rule::in(ClassMaterial::KINDS)],
             'title' => ['required', 'string', 'min:3', 'max:150'],
             'body' => ['nullable', 'string', 'max:5000'],
             'url' => ['nullable', 'string', 'max:500', 'url:http,https'],
             'dueAt' => ['nullable', 'date'],
         ]);
+        if (! ClassMeeting::where('class_id', $class->id)->whereKey($in['meetingId'])->exists()) {
+            throw ValidationException::withMessages(['meetingId' => 'Pertemuan tidak ditemukan di kelas ini.']);
+        }
         if ($in['kind'] === 'materi' && ! empty($in['dueAt'])) {
             throw ValidationException::withMessages(['dueAt' => 'Tenggat hanya untuk tugas.']);
         }
@@ -254,6 +281,7 @@ class ClassMaterialController extends Controller
         }
 
         return [
+            'meeting_id' => $in['meetingId'],
             'kind' => $in['kind'],
             'title' => trim($in['title']),
             'body' => isset($in['body']) && trim($in['body']) !== '' ? $in['body'] : null,
@@ -273,13 +301,13 @@ class ClassMaterialController extends Controller
 
     private function audit(ClassMaterial $m): array
     {
-        return ['kind' => $m->kind, 'title' => $m->title, 'url' => $m->url, 'dueAt' => $m->due_at?->toIso8601String(), 'classId' => $m->class_id];
+        return ['kind' => $m->kind, 'title' => $m->title, 'url' => $m->url, 'dueAt' => $m->due_at?->toIso8601String(), 'classId' => $m->class_id, 'meetingId' => $m->meeting_id];
     }
 
     private function present(ClassMaterial $m): array
     {
         return [
-            'id' => $m->id, 'classId' => $m->class_id, 'kind' => $m->kind, 'title' => $m->title, 'body' => $m->body, 'url' => $m->url,
+            'id' => $m->id, 'classId' => $m->class_id, 'meetingId' => $m->meeting_id, 'meetingNumber' => $m->meeting?->number, 'kind' => $m->kind, 'title' => $m->title, 'body' => $m->body, 'url' => $m->url,
             'dueAt' => $m->due_at?->toIso8601String(), 'createdAt' => $m->created_at?->toIso8601String(), 'updatedAt' => $m->updated_at?->toIso8601String(),
             'file' => $m->file_path ? ['name' => $m->file_name, 'size' => $m->file_size, 'mime' => $m->file_mime] : null,
         ];

@@ -13,11 +13,16 @@ class ClassMaterial extends Model
 
     public const KINDS = ['materi', 'tugas'];
 
-    protected $fillable = ['class_id', 'kind', 'title', 'body', 'url', 'due_at', 'created_by', 'file_path', 'file_name', 'file_mime', 'file_size'];
+    protected $fillable = ['class_id', 'meeting_id', 'kind', 'title', 'body', 'url', 'due_at', 'created_by', 'file_path', 'file_name', 'file_mime', 'file_size'];
 
     protected function casts(): array
     {
         return ['due_at' => 'datetime'];
+    }
+
+    public function meeting(): BelongsTo
+    {
+        return $this->belongsTo(ClassMeeting::class, 'meeting_id');
     }
 
     public function classOffering(): BelongsTo

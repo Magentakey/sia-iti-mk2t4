@@ -1662,7 +1662,7 @@ paths:
         Sejak v1.31.1 mahasiswa diberi notifikasi dan respons memuat `studentConflicts` (jumlah mahasiswa yang bentrok).
         Sejak v1.31.0 Staf Akademik dan Staf Prodi (prodinya) juga boleh, selama belum ada presensi (409 `meeting_started`).
         Pertemuan terjadwal (`planned`) tidak terikat urutan nomor, tidak bisa dipindah ke hari libur, dan pertemuan lain
-        tidak bergeser. Bentrok dicek berdasarkan dosen dan ruang. Memindah pertemuan `dibatalkan` mengaktifkannya lagi.
+        tidak bergeser. Bentrok dicek berdasarkan dosen dan ruang. Pertemuan tidak bisa dibatalkan atau dihapus (sejak v1.39.0), hanya dipindah.
         Untuk pertemuan yang belum mulai, atau pertemuan yang sudah mulai atau terlewat (mis. dosen sakit, kelas
         Selasa dipindah ke Sabtu) dan seluruh catatan presensinya dihapus, status kembali menjadi
         `dijadwalkan`. Bila ada catatan hadir, izin, sakit, atau koreksi, `reason` (5-500) wajib (422) dan ringkasan
@@ -1693,21 +1693,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '422': { $ref: '#/components/responses/ValidationError' }
-    delete:
-      tags: [Presensi]
-      operationId: cancelClassMeeting
-      summary: Batalkan pertemuan yang belum mulai (Dosen pengampu)
-      description: Hanya sebelum jam mulai (409 `meeting_started`). Pertemuan terjadwal hanya ditandai `dibatalkan` (409 `meeting_cancelled` bila sudah); pertemuan manual dihapus dan, pada kelas tanpa jadwal terencana, nomor sesudahnya turun satu. Audit `attendance.meeting.cancel`.
-      responses:
-        '200': { description: Dibatalkan }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: Pertemuan sudah dimulai (`meeting_started`)
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
 
   /class-meetings/{id}/exam:
     parameters:
@@ -2516,7 +2501,7 @@ paths:
       tags: [Materi kelas]
       operationId: updateClassMaterial
       summary: Ubah materi atau tugas (Dosen pengampu)
-      description: Mengubah tenggat tugas memberi notifikasi ke peserta; mengubah judul atau isi saja tidak. Audit `class_material.update` dengan nilai lama dan baru.
+      description: Sejak v1.39.0 `kind` tidak bisa diubah (422). Mengubah tenggat tugas memberi notifikasi ke peserta; mengubah judul atau isi saja tidak. Audit `class_material.update` dengan nilai lama dan baru.
       requestBody:
         required: true
         content:
@@ -4369,6 +4354,8 @@ components:
       properties:
         id: { $ref: '#/components/schemas/Ulid' }
         classId: { $ref: '#/components/schemas/Ulid' }
+        meetingId: { $ref: '#/components/schemas/Ulid' }
+        meetingNumber: { type: integer, nullable: true, minimum: 1, maximum: 16 }
         kind: { type: string, enum: [materi, tugas] }
         title: { type: string, maxLength: 150 }
         body: { type: string, nullable: true, maxLength: 5000 }
@@ -4387,8 +4374,9 @@ components:
 
     ClassMaterialInput:
       type: object
-      required: [kind, title]
+      required: [meetingId, kind, title]
       properties:
+        meetingId: { $ref: '#/components/schemas/Ulid', description: Pertemuan milik kelas tersebut }
         kind: { type: string, enum: [materi, tugas] }
         title: { type: string, minLength: 3, maxLength: 150 }
         body: { type: string, nullable: true, maxLength: 5000 }

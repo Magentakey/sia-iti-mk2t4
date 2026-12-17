@@ -593,23 +593,17 @@ class AttendanceTest extends TestCase
         $lain = User::factory()->create(['role' => Role::Dosen, 'username' => 'dosen-lain', 'study_program_id' => $this->ti->id]);
         $this->masuk($lain);
         $this->patchJson("/api/v1/class-meetings/{$id}", ['date' => '2026-12-18', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(404);
-        $this->deleteJson("/api/v1/class-meetings/{$id}")->assertStatus(404);
-        // Sejak v1.31.0 Staf Akademik dan Staf Prodi boleh mengganti jadwal (MeetingPlanTest), tetapi tidak membatalkan.
-        foreach (['stafakademik', 'stafprodi'] as $u) {
-            $this->masuk($u);
-            $this->deleteJson("/api/v1/class-meetings/{$id}")->assertStatus(403);
-        }
+        // Sejak v1.31.0 Staf Akademik dan Staf Prodi boleh mengganti jadwal (MeetingPlanTest), tidak ada pembatalan.
         foreach (['admin', 'mahasiswa01'] as $u) {
             $this->masuk($u);
             $this->patchJson("/api/v1/class-meetings/{$id}", ['date' => '2026-12-18', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(403);
-            $this->deleteJson("/api/v1/class-meetings/{$id}")->assertStatus(403);
         }
         $this->assertSame('2026-12-17', ClassMeeting::find($id)->meeting_date->format('Y-m-d'));
 
-        // Sudah dimulai: tidak bisa dibatalkan.
+        // Tidak ada pembatalan bagi siapa pun, termasuk dosen pengampu.
         $this->masuk($this->dosen);
-        $this->jam('2026-12-17 08:30');
-        $this->deleteJson("/api/v1/class-meetings/{$id}")->assertStatus(409)->assertJsonPath('error.type', 'meeting_started');
+        $this->deleteJson("/api/v1/class-meetings/{$id}")->assertStatus(405);
+        $this->assertNotNull(ClassMeeting::find($id));
     }
 
     public function test_kelas_terlewat_dipindah_ke_hari_lain_dan_status_kembali_semula(): void
@@ -688,19 +682,15 @@ class AttendanceTest extends TestCase
         $this->patchJson("/api/v1/class-meetings/{$a}", ['date' => '2026-12-15', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(422);
     }
 
-    public function test_batalkan_pertemuan_menurunkan_nomor_sesudahnya(): void
+    public function test_pertemuan_tidak_bisa_dihapus_dan_nomor_tetap(): void
     {
         $this->jam('2026-12-10 09:00');
         $this->masuk($this->dosen);
         $a = $this->pengganti('2026-12-15')->json('data.id');
         $this->pengganti('2026-12-16');
-        $this->pengganti('2026-12-17');
 
-        $this->deleteJson("/api/v1/class-meetings/{$a}")->assertOk();
+        $this->deleteJson("/api/v1/class-meetings/{$a}")->assertStatus(405);
         $this->assertSame([1, 2], ClassMeeting::orderBy('number')->pluck('number')->all());
-        $this->assertSame(['2026-12-16', '2026-12-17'], ClassMeeting::orderBy('number')->get()->map(fn ($m) => $m->meeting_date->format('Y-m-d'))->all());
-        $this->assertSame(1, AuditLog::where('action', 'attendance.meeting.cancel')->count());
-        $this->getJson("/api/v1/class-meetings/{$a}")->assertStatus(404);
     }
 
     public function test_pertemuan_dijadwalkan_tidak_dihitung_di_rekap(): void

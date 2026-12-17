@@ -257,42 +257,6 @@ class AttendanceController extends Controller
         });
     }
 
-    /**
-     * Batalkan pertemuan yang belum mulai. Pertemuan terjadwal hanya ditandai dibatalkan (nomor 1-16 tetap utuh).
-     * Pertemuan yang dibuka manual dihapus dan nomor sesudahnya turun satu.
-     */
-    public function cancel(Request $request, string $id): JsonResponse
-    {
-        return DB::transaction(function () use ($request, $id) {
-            $meeting = ClassMeeting::whereKey($id)->lockForUpdate()->firstOrFail();
-            $class = ClassOffering::findOrFail($meeting->class_id);
-            $this->assertOwner($request->user(), $class);
-            if (ClassMeeting::now()->greaterThanOrEqualTo($meeting->startsAt()) || $meeting->closed_at !== null) {
-                return ApiResponse::error('Pertemuan sudah dimulai, tidak bisa dibatalkan.', 409, 'meeting_started');
-            }
-            if ($meeting->cancelled_at !== null) {
-                return $this->cancelled();
-            }
-
-            $number = $meeting->number;
-            $info = ['classId' => $class->id, 'number' => $number, 'date' => $meeting->meeting_date->format('Y-m-d')];
-            if ($meeting->is_planned) {
-                $meeting->forceFill(['cancelled_at' => ClassMeeting::now()])->save();
-            } else {
-                $meeting->delete();
-                if (! $this->hasPlan($class->id)) {
-                    foreach (ClassMeeting::where('class_id', $class->id)->where('number', '>', $number)->orderBy('number')->get() as $m) {
-                        $m->forceFill(['number' => $m->number - 1])->save();
-                    }
-                }
-            }
-            Audit::record('attendance.meeting.cancel', actor: $request->user(), request: $request, objectType: 'class_meeting', objectId: $id, old: $info);
-            MeetingChange::cancelled($class->load('course'), $info['number'], $info['date']);
-
-            return ApiResponse::success(null, 'Pertemuan dibatalkan.');
-        });
-    }
-
     /** Presensi satu pertemuan. */
     public function show(Request $request, string $id): JsonResponse
     {

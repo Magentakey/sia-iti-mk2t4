@@ -8,10 +8,10 @@ use App\Http\Controllers\AdvisoryController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuditLogController;
-use App\Http\Controllers\ClassMaterialController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BiodataController;
+use App\Http\Controllers\ClassMaterialController;
 use App\Http\Controllers\ClassOfferingController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CurriculumController;
@@ -217,7 +217,6 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:attendance.manage')->group(function () {
             Route::post('/class-offerings/{id}/meetings', [AttendanceController::class, 'open']);
             Route::put('/class-meetings/{id}/attendance', [AttendanceController::class, 'save']);
-            Route::delete('/class-meetings/{id}', [AttendanceController::class, 'cancel']);
             Route::post('/class-meetings/{id}/close', [AttendanceController::class, 'close']);
             Route::post('/class-meetings/{id}/reopen', [AttendanceController::class, 'reopen']);
         });

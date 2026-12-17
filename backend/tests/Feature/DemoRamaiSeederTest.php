@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AcademicPeriod;
 use App\Models\Announcement;
 use App\Models\BillingWaiver;
+use App\Models\ClassAssignment;
 use App\Models\ClassMaterial;
 use App\Models\ClassOffering;
 use App\Models\Invoice;
@@ -46,7 +47,7 @@ class DemoRamaiSeederTest extends TestCase
     public function test_seeder_idempoten_dan_jumlah_akun_sesuai(): void
     {
         $hitung = fn () => [
-            User::count(), Krs::count(), Invoice::count(), ClassMaterial::count(), UserNotification::count(), Announcement::count(),
+            User::count(), Krs::count(), Invoice::count(), ClassMaterial::count(), ClassAssignment::count(), UserNotification::count(), Announcement::count(),
             DB::table('krs_items')->count(), DB::table('payments')->count(),
         ];
         $sebelum = $hitung();
@@ -107,12 +108,14 @@ class DemoRamaiSeederTest extends TestCase
 
     public function test_setiap_kelas_aktif_punya_materi_dan_tugas_dan_mahasiswa_melihatnya(): void
     {
-        foreach (ClassOffering::where('period_id', $this->periode()->id)->whereNotNull('lecturer_id')->get() as $kelas) {
+        foreach (ClassOffering::where('period_id', $this->periode()->id)->whereNotNull('lecturer_id')->whereHas('schedules')->get() as $kelas) {
             $this->assertTrue(ClassMaterial::where('class_id', $kelas->id)->where('kind', 'materi')->exists(), "materi {$kelas->id}");
-            $this->assertTrue(ClassMaterial::where('class_id', $kelas->id)->where('kind', 'tugas')->exists(), "tugas {$kelas->id}");
+            $this->assertTrue(ClassAssignment::where('class_id', $kelas->id)->exists(), "tugas {$kelas->id}");
         }
-        $this->assertTrue(ClassMaterial::where('kind', 'tugas')->where('due_at', '<', now())->exists(), 'ada tugas lewat tenggat');
-        $this->assertTrue(ClassMaterial::where('kind', 'tugas')->where('due_at', '>', now())->exists(), 'ada tugas yang belum lewat tenggat');
+        $this->assertGreaterThan(0, ClassMaterial::count());
+        $this->assertSame(0, ClassMaterial::whereNull('meeting_id')->count() + ClassAssignment::whereNull('meeting_id')->count(), 'semua terikat pertemuan');
+        $this->assertTrue(ClassAssignment::where('due_at', '<', now())->exists(), 'ada tugas lewat tenggat');
+        $this->assertTrue(ClassAssignment::where('due_at', '>', now())->exists(), 'ada tugas yang belum lewat tenggat');
 
         $siswa = User::whereIn('id', Krs::where('status', Krs::DISETUJUI)->pluck('student_id'))->where('username', 'like', 'mhsti%')->firstOrFail();
         Sanctum::actingAs($siswa);

@@ -47,13 +47,6 @@ class MeetingChange
         return $conflicts->count();
     }
 
-    public static function cancelled(ClassOffering $class, int $number, string $date): void
-    {
-        $students = self::students($class->id);
-        self::afterCommit(fn () => Notifier::send($students, 'pembelajaran', "Dibatalkan: {$class->course?->code} pertemuan {$number}",
-            "{$class->course?->name} kelas {$class->name} pertemuan {$number} tanggal {$date} dibatalkan.", "/jadwal?kelas={$class->id}&pertemuan={$number}"));
-    }
-
     public static function weekly(ClassOffering $class, string $slots): void
     {
         $students = self::students($class->id);

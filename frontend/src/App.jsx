@@ -155,7 +155,9 @@ export default function App() {
         <Route path="admin/audit-log" element={only(['admin'], <AuditLogPage />)} />
         <Route path="kelas-saya" element={only(['dosen'], <TeachingClassesPage />)} />
         <Route path="kelas-saya/:classId/materi" element={only(['dosen'], <ClassMaterialsManagePage />)} />
+        <Route path="kelas-saya/:classId/pertemuan/:no/:jenis" element={only(['dosen'], <ClassMaterialsManagePage />)} />
         <Route path="materi-kelas" element={only(['mahasiswa'], <ClassMaterialsMinePage />)} />
+        <Route path="materi-kelas/:classId/pertemuan/:no/:jenis" element={only(['mahasiswa'], <ClassMaterialsMinePage />)} />
         {soonPaths.map((p) => <Route key={p} path={p} element={<Soon />} />)}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

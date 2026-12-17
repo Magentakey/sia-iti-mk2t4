@@ -9,7 +9,9 @@ use App\Models\AdvisorAssignment;
 use App\Models\Announcement;
 use App\Models\BillingRate;
 use App\Models\BillingWaiver;
+use App\Models\ClassAssignment;
 use App\Models\ClassMaterial;
+use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
@@ -18,6 +20,7 @@ use App\Models\Payment;
 use App\Models\StudyProgram;
 use App\Models\User;
 use App\Models\UserNotification;
+use App\Support\MeetingPlanner;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -245,7 +248,13 @@ class DemoRamaiSeeder extends Seeder
     {
         $classes = ClassOffering::with('course')->where('period_id', $period->id)->get();
         foreach ($classes as $c) {
-            if ($c->lecturer_id === null || ClassMaterial::where('class_id', $c->id)->exists()) {
+            if ($c->lecturer_id === null || ClassMaterial::where('class_id', $c->id)->exists() || ClassAssignment::where('class_id', $c->id)->exists()) {
+                continue;
+            }
+            // Materi dan tugas wajib menempel pada pertemuan; kelas tanpa jadwal dilewati.
+            MeetingPlanner::sync($c);
+            $meetings = ClassMeeting::where('class_id', $c->id)->orderBy('number')->pluck('id', 'number');
+            if ($meetings->isEmpty()) {
                 continue;
             }
             $code = $c->course?->code;
@@ -258,9 +267,10 @@ class DemoRamaiSeeder extends Seeder
                 ['tugas', "Tugas 2 {$name}", 'Buat ringkasan satu halaman dari materi minggu ini.', null, now()->addDays(21), 5],
                 ['tugas', "Kuis mandiri {$code}", 'Kuis latihan, sudah lewat tenggat (contoh tugas lama).', null, now()->subDays(5), 25],
             ];
-            foreach ($items as [$kind, $title, $body, $url, $due, $daysAgo]) {
-                $m = ClassMaterial::create([
-                    'class_id' => $c->id, 'kind' => $kind, 'title' => mb_substr($title, 0, 150), 'body' => $body, 'url' => $url,
+            foreach ($items as $n => [$kind, $title, $body, $url, $due, $daysAgo]) {
+                $model = $kind === 'tugas' ? ClassAssignment::class : ClassMaterial::class;
+                $m = $model::create(($kind === 'tugas' ? [] : ['kind' => $kind]) + [
+                    'class_id' => $c->id, 'meeting_id' => $meetings[[1, 1, 2, 1, 3, 2][$n]] ?? $meetings->first(), 'title' => mb_substr($title, 0, 150), 'body' => $body, 'url' => $url,
                     'due_at' => $due?->setTimezone('Asia/Jakarta')->setTime(23, 59)->utc(), 'created_by' => $c->lecturer_id,
                 ]);
                 $m->forceFill(['created_at' => now()->subDays($daysAgo), 'updated_at' => now()->subDays($daysAgo)])->save();

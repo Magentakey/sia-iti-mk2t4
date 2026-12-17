@@ -1,0 +1,21 @@
+<?php
+
+namespace App\Models;
+
+/** Tugas satu pertemuan. Perilaku sama dengan materi, tabelnya sendiri dan selalu bertenggat. */
+class ClassAssignment extends ClassMaterial
+{
+    protected $table = 'class_assignments';
+
+    protected $fillable = ['class_id', 'meeting_id', 'title', 'body', 'url', 'due_at', 'allow_late', 'grade_component_id', 'created_by', 'file_path', 'file_name', 'file_mime', 'file_size'];
+
+    protected function casts(): array
+    {
+        return parent::casts() + ['allow_late' => 'boolean'];
+    }
+
+    public function getKindAttribute(): string
+    {
+        return 'tugas';
+    }
+}

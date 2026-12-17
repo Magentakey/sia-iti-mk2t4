@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Eye, PencilSimple as Pencil, Plus, Trash as Trash2 } from '@phosphor-icons/react';
+import { Eye, PencilSimple as Pencil, Plus } from '@phosphor-icons/react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { Alert, Badge, Button, DataTable, Modal, PageHeader } from '../components/ui';
@@ -77,18 +77,6 @@ export default function AttendanceClassPage() {
     setTick((t) => t + 1);
   }
 
-  async function cancelMeeting(id) {
-    if (!window.confirm(info.planned ? 'Batalkan pertemuan ini?' : 'Batalkan pertemuan ini? Nomor pertemuan sesudahnya akan bergeser.')) return;
-    setBusy(true); setError('');
-    try {
-      await api(`/class-meetings/${id}`, { method: 'DELETE' });
-    } catch (err) {
-      setError(Object.values(firstErrors(err))[0] || err.message);
-    }
-    setBusy(false);
-    setTick((t) => t + 1);
-  }
-
   function startMove(r) {
     setMove({ row: r, date: r.date, startTime: r.startTime, endTime: r.endTime, roomId: r.roomId || '', topic: r.topic || '', reason: '', error: '' });
   }
@@ -127,9 +115,6 @@ export default function AttendanceClassPage() {
         <button className="icon-btn" onClick={() => navigate(`/presensi/pertemuan/${r.id}`)} aria-label={`Buka pertemuan ${r.number}`}><Eye size={18} /></button>
         {info.canReschedule && (
           <button className="icon-btn" onClick={() => startMove(r)} aria-label={`Ganti jadwal pertemuan ${r.number}`} title="Ganti jadwal"><Pencil size={18} /></button>
-        )}
-        {info.canManage && r.state === 'dijadwalkan' && (
-          <button className="icon-btn" onClick={() => cancelMeeting(r.id)} aria-label={`Batalkan pertemuan ${r.number}`}><Trash2 size={18} /></button>
         )}
       </span>
     ) },

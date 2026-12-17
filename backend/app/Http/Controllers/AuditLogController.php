@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Support\ApiResponse;
-use Illuminate\Http\JsonResponse;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AuditLogController extends Controller
