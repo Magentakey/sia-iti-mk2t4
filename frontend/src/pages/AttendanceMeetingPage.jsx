@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { Alert, Badge, Button, Input, Modal, PageHeader, Select } from '../components/ui';
 import { firstErrors } from './gradeShared';
+import AttendanceQrPanel from '../components/AttendanceQrPanel';
 import { ATT_STATUS, fmtDay, MEETING_STATE } from './attendanceShared';
 
 /**
@@ -17,6 +18,7 @@ export default function AttendanceMeetingPage() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [correcting, setCorrecting] = useState(null); // { student, status, reason, error }
+  const [showQr, setShowQr] = useState(false);
 
   function apply(d) { setData(d); setEdits({}); }
 
@@ -36,6 +38,11 @@ export default function AttendanceMeetingPage() {
       api(`/class-meetings/${meetingId}`).then((r) => apply(r.data)).catch(() => {});
       return false;
     } finally { setBusy(false); }
+  }
+
+  // Hasil scan masuk ke status tersimpan; pilihan dosen yang belum disimpan (edits) tidak disentuh.
+  function mergeRecords(rec) {
+    setData((d) => (d ? { ...d, students: d.students.map((s) => (rec[s.studentId] && rec[s.studentId] !== s.status ? { ...s, status: rec[s.studentId] } : s)) } : d));
   }
 
   const base = `/class-meetings/${meetingId}`;
@@ -98,6 +105,7 @@ export default function AttendanceMeetingPage() {
           {data.canEdit && (
             <>
               <Button variant="secondary" type="button" disabled={busy} onClick={() => markAll('hadir')}>Semua hadir</Button>
+              <Button variant="secondary" type="button" onClick={() => setShowQr((v) => !v)}>{showQr ? 'Sembunyikan QR' : 'Tampilkan QR'}</Button>
               <Button type="button" disabled={busy || !dirty} onClick={save}>Simpan presensi</Button>
               <Button variant="secondary" type="button" disabled={busy || dirty} onClick={() => run(() => api(`${base}/close`, { method: 'POST' }), 'Pertemuan ditutup. Mahasiswa tanpa catatan dicatat alpa.')}>Tutup pertemuan</Button>
             </>
@@ -105,6 +113,7 @@ export default function AttendanceMeetingPage() {
           {data.canReopen && <Button type="button" disabled={busy} onClick={() => run(() => api(`${base}/reopen`, { method: 'POST' }), 'Pertemuan dibuka lagi.')}>Buka lagi</Button>}
         </div>
       )}
+      {data.canEdit && showQr && <AttendanceQrPanel meetingId={meetingId} onRecords={mergeRecords} />}
       {data.canEdit && dirty && <p className="t-caption muted">Simpan perubahan sebelum menutup pertemuan.</p>}
 
       {correcting && (

@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import AppShell from './layout/AppShell';
 import { NAV } from './layout/nav';
@@ -22,6 +22,7 @@ import AdvisorPage from './pages/AdvisorPage';
 import AttendanceClassPage from './pages/AttendanceClassPage';
 import AttendanceClassesPage from './pages/AttendanceClassesPage';
 import AttendanceMeetingPage from './pages/AttendanceMeetingPage';
+import AttendanceScanPage from './pages/AttendanceScanPage';
 import AttendanceMinePage from './pages/AttendanceMinePage';
 import BillingMinePage from './pages/BillingMinePage';
 import BillingPage from './pages/BillingPage';
@@ -61,8 +62,10 @@ const CURRICULUM_ROLES = ['staf_akademik', 'staf_prodi', 'admin'];
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return null;
-  return user ? children : <Navigate to="/login" replace />;
+  // Simpan tujuan awal (mis. link QR presensi) supaya setelah login kembali ke sana.
+  return user ? children : <Navigate to="/login" replace state={{ from: location.pathname }} />;
 }
 
 export default function App() {
@@ -124,6 +127,7 @@ export default function App() {
         />
         <Route path="presensi/kelas/:classId" element={ATTENDANCE_READ_ROLES.includes(user?.role) ? <AttendanceClassPage /> : <Navigate to="/" replace />} />
         <Route path="presensi/pertemuan/:meetingId" element={ATTENDANCE_READ_ROLES.includes(user?.role) ? <AttendanceMeetingPage /> : <Navigate to="/" replace />} />
+        <Route path="presensi/scan/:token" element={only(['mahasiswa'], <AttendanceScanPage />)} />
         <Route path="tagihan" element={user?.role === 'mahasiswa' ? <BillingMinePage /> : <Navigate to="/" replace />} />
         <Route path="keuangan/tagihan" element={user?.role === 'staf_keuangan' ? <BillingPage /> : <Navigate to="/" replace />} />
         <Route path="akademik/status-pembayaran" element={['staf_akademik', 'staf_prodi'].includes(user?.role) ? <BillingStatusPage /> : <Navigate to="/" replace />} />

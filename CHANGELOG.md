@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.45.0 · Presensi QR untuk dosen
+- Di halaman presensi pertemuan (pertemuan terbuka), Dosen pengampu menekan **Tampilkan QR**. QR berganti tiap **5 detik** dan memuat link `/presensi/scan/{token}`; link juga ditampilkan di bawah QR untuk uji tanpa HP.
+- Mahasiswa memindai, login bila perlu (setelah login kembali ke link tadi), lalu langsung tercatat **Hadir** dari akun yang login. Token HMAC berlaku sekitar 10-15 detik, bukan tabel baru.
+- Server menolak: token salah atau kedaluwarsa (422), bukan peserta kelas (404), pertemuan belum mulai, ditutup, terkunci, atau dibatalkan (409). Izin, Sakit, dan Alpa dari dosen tidak ditimpa (409). Scan ulang tetap Hadir tanpa data ganda. Tercatat di audit `attendance.scan`.
+- Layar dosen menyegarkan centang tiap 5 detik; pilihan manual yang belum disimpan tidak hilang. Presensi manual dan **Semua hadir** tidak berubah.
+- API baru `GET /class-meetings/{id}/qr` dan `POST /attendance/scan`; izin baru `attendance.scan` (Mahasiswa).
+- Tanpa migrasi. Tes: `AttendanceTest` (tambah 10 tes `test_qr_*`).
+
 ### 17/12/2026 · v1.44.0 · Editor teks berformat untuk jawaban tugas
 - Mahasiswa menulis jawaban dengan tebal, miring, garis bawah, judul, serta daftar poin dan nomor. Tempelan masuk sebagai teks polos.
 - Server membersihkan HTML: hanya tag format dasar, semua atribut dibuang. Log kiriman tetap teks.

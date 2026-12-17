@@ -8,6 +8,7 @@ use App\Http\Controllers\AdvisoryController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AssignmentSubmissionController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceQrController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BillingController;
@@ -220,6 +221,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:attendance.manage')->group(function () {
             Route::post('/class-offerings/{id}/meetings', [AttendanceController::class, 'open']);
             Route::put('/class-meetings/{id}/attendance', [AttendanceController::class, 'save']);
+            Route::get('/class-meetings/{id}/qr', [AttendanceQrController::class, 'show']);
             Route::post('/class-meetings/{id}/close', [AttendanceController::class, 'close']);
             Route::post('/class-meetings/{id}/reopen', [AttendanceController::class, 'reopen']);
         });
@@ -228,6 +230,7 @@ Route::prefix('v1')->group(function () {
             Route::patch('/class-meetings/{id}/exam', [AttendanceController::class, 'exam']);
         });
         Route::post('/class-meetings/{id}/attendance/correction', [AttendanceController::class, 'correct'])->middleware('permission:attendance.correct');
+        Route::post('/attendance/scan', [AttendanceQrController::class, 'scan'])->middleware(['permission:attendance.scan', 'throttle:30,1']);
         Route::get('/attendance/mine', [AttendanceController::class, 'mine'])->middleware('permission:attendance.own');
         Route::get('/class-offerings/{id}/materials', [ClassMaterialController::class, 'index'])->middleware('permission:class_material.manage');
         Route::post('/class-offerings/{id}/materials', [ClassMaterialController::class, 'store'])->middleware('permission:class_material.manage');

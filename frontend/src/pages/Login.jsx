@@ -16,7 +16,8 @@ export default function Login() {
   const [challenge, setChallenge] = useState(null); // { challenge, emailHint, resendIn } setelah password benar
 
   if (loading) return null;
-  if (user) return <Navigate to="/" replace />;
+  const dest = location.state?.from || '/';
+  if (user) return <Navigate to={dest} replace />;
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -26,7 +27,7 @@ export default function Login() {
     try {
       const res = await login(username.trim(), password);
       if (res.emailVerification) setChallenge(res);
-      else navigate('/', { replace: true });
+      else navigate(dest, { replace: true });
     } catch (err) {
       const details = err.payload?.error?.details;
       if (details) setErrors(Object.fromEntries(Object.entries(details).map(([k, v]) => [k, v[0]])));
@@ -48,7 +49,7 @@ export default function Login() {
         <EmailCodeStep challenge={challenge.challenge} emailHint={challenge.emailHint} resendIn={challenge.resendIn}
           onExpired={() => backToPassword('Sesi verifikasi berakhir. Masuk ulang dengan password.')}
           onBack={() => backToPassword('')}
-          onFinished={() => navigate('/', { replace: true })} />
+          onFinished={() => navigate(dest, { replace: true })} />
       </div>
     );
   }

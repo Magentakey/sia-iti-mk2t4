@@ -1755,6 +1755,57 @@ paths:
         '409': { $ref: '#/components/responses/MeetingLocked' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /class-meetings/{id}/qr:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Presensi]
+      operationId: getClassMeetingQr
+      summary: Token QR presensi saat ini (Dosen pengampu)
+      description: Token berganti tiap 5 detik (HMAC, tanpa tabel) dan dianggap berlaku sekitar 10-15 detik. `records` berisi status presensi yang sudah masuk per mahasiswa, dipakai layar dosen untuk menyegarkan centang. 409 `meeting_not_open` bila pertemuan belum mulai, ditutup, terkunci, atau dibatalkan.
+      responses:
+        '200':
+          description: Token QR.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      token: { type: string }
+                      path: { type: string, example: /presensi/scan/{token} }
+                      intervalSeconds: { type: integer, example: 5 }
+                      records: { type: object, additionalProperties: { type: string, enum: [hadir, izin, sakit, alpa] } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MeetingLocked' }
+
+  /attendance/scan:
+    post:
+      tags: [Presensi]
+      operationId: scanAttendanceQr
+      summary: Pindai QR presensi (Mahasiswa)
+      description: Mencatat Hadir untuk akun yang login. 422 `qr_expired` bila token salah atau kedaluwarsa, 404 bila bukan peserta kelas, 409 `already_marked` bila dosen sudah mencatat Izin/Sakit/Alpa (tidak ditimpa), 409 `meeting_not_open`. Audit `attendance.scan`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '200': { description: Tercatat hadir (atau sudah hadir sebelumnya). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MeetingLocked' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /class-meetings/{id}/close:
     parameters:
       - { $ref: '#/components/parameters/Id' }

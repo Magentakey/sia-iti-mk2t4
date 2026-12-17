@@ -52,6 +52,7 @@ return [
     'attendance.reschedule' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value],
     'attendance.class.read' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
     'attendance.own' => [Role::Mahasiswa->value],
+    'attendance.scan' => [Role::Mahasiswa->value],
     'attendance.correct' => [Role::StafAkademik->value],
     // Materi dan tugas per kelas (v1.37.0): Dosen pengampu mengelola kelasnya (relasi dicek di controller); Mahasiswa membaca miliknya.
     'class_material.manage' => [Role::Dosen->value],

@@ -761,4 +761,134 @@ class AttendanceTest extends TestCase
         $this->catat($m, $this->m1, 'hadir');
         $tolak(fn () => $this->catat($m, $this->m1, 'izin'), 'Presensi ganda lolos');
     }
+
+    // ---- Presensi QR ----
+
+    /** Buka pertemuan Senin 08:30 sebagai dosen dan kembalikan ID-nya. */
+    private function bukaQr(): string
+    {
+        $this->jam('2026-12-14 08:30:00');
+        $this->masuk($this->dosen);
+
+        return $this->buka()->assertCreated()->json('data.id');
+    }
+
+    private function tokenQr(string $id): string
+    {
+        $this->masuk($this->dosen);
+
+        return $this->getJson("/api/v1/class-meetings/{$id}/qr")->assertOk()->assertJsonPath('data.intervalSeconds', 5)->json('data.token');
+    }
+
+    private function pindai(string $token)
+    {
+        return $this->postJson('/api/v1/attendance/scan', ['token' => $token]);
+    }
+
+    public function test_qr_hanya_dosen_pengampu_yang_bisa_menampilkan(): void
+    {
+        $id = $this->bukaQr();
+        $this->masuk($this->m1);
+        $this->getJson("/api/v1/class-meetings/{$id}/qr")->assertForbidden();
+        $this->masuk(User::factory()->create(['role' => Role::Dosen, 'username' => 'dosen-lain']));
+        $this->getJson("/api/v1/class-meetings/{$id}/qr")->assertNotFound();
+    }
+
+    public function test_qr_tidak_tersedia_untuk_pertemuan_yang_belum_dibuka(): void
+    {
+        $this->jam('2026-12-14 08:30:00');
+        $m = $this->pertemuan('2026-12-14', 660, 720);
+        $this->masuk($this->dosen);
+        $this->getJson("/api/v1/class-meetings/{$m->id}/qr")->assertStatus(409)->assertJsonPath('error.type', 'meeting_not_open')->assertJsonPath('message', 'Pertemuan belum dimulai.');
+    }
+
+    public function test_qr_scan_mencatat_hadir_dan_terlihat_di_layar_dosen(): void
+    {
+        $id = $this->bukaQr();
+        $token = $this->tokenQr($id);
+
+        $this->masuk($this->m1);
+        $this->pindai($token)->assertOk()->assertJsonPath('data.status', 'hadir');
+        $this->assertSame('hadir', Attendance::where('meeting_id', $id)->where('student_id', $this->m1->id)->value('status'));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'attendance.scan', 'object_id' => $id]);
+
+        $this->masuk($this->dosen);
+        $this->getJson("/api/v1/class-meetings/{$id}/qr")->assertJsonPath('data.records.'.$this->m1->id, 'hadir');
+    }
+
+    public function test_qr_scan_dua_kali_tetap_hadir_tanpa_data_ganda(): void
+    {
+        $id = $this->bukaQr();
+        $token = $this->tokenQr($id);
+        $this->masuk($this->m1);
+        $this->pindai($token)->assertOk();
+        $this->pindai($token)->assertOk();
+        $this->assertSame(1, Attendance::where('meeting_id', $id)->where('student_id', $this->m1->id)->count());
+    }
+
+    public function test_qr_berlaku_singkat_lalu_kedaluwarsa(): void
+    {
+        $id = $this->bukaQr();
+        $token = $this->tokenQr($id);
+
+        $this->jam('2026-12-14 08:30:08');
+        $this->masuk($this->m1);
+        $this->pindai($token)->assertOk();
+
+        $this->jam('2026-12-14 08:30:30');
+        $this->pindai($token)->assertStatus(422)->assertJsonPath('error.type', 'qr_expired');
+        $this->masuk($this->m2);
+        $this->pindai($token)->assertStatus(422);
+        $this->assertNull(Attendance::where('meeting_id', $id)->where('student_id', $this->m2->id)->first());
+    }
+
+    public function test_qr_token_palsu_atau_diubah_ditolak(): void
+    {
+        $id = $this->bukaQr();
+        $token = $this->tokenQr($id);
+        $this->masuk($this->m1);
+        $this->pindai('sembarang')->assertStatus(422);
+        $this->pindai(substr($token, 0, -1).(str_ends_with($token, 'a') ? 'b' : 'a'))->assertStatus(422);
+        $this->pindai($id.'.1.abc')->assertStatus(422);
+    }
+
+    public function test_qr_izin_dan_sakit_dari_dosen_tidak_ditimpa(): void
+    {
+        $id = $this->bukaQr();
+        $this->simpan($id, [$this->entri($this->m1, 'izin')])->assertOk();
+        $token = $this->tokenQr($id);
+        $this->masuk($this->m1);
+        $this->pindai($token)->assertStatus(409)->assertJsonPath('error.type', 'already_marked');
+        $this->assertSame('izin', Attendance::where('meeting_id', $id)->where('student_id', $this->m1->id)->value('status'));
+    }
+
+    public function test_qr_bukan_peserta_kelas_ditolak(): void
+    {
+        $id = $this->bukaQr();
+        $token = $this->tokenQr($id);
+        $luar = User::factory()->create(['role' => Role::Mahasiswa, 'username' => 'mhs-luar', 'study_program_id' => $this->ti->id]);
+        $this->masuk($luar);
+        $this->pindai($token)->assertNotFound();
+        $this->assertSame(0, Attendance::where('meeting_id', $id)->where('student_id', $luar->id)->count());
+    }
+
+    public function test_qr_tidak_bisa_dipindai_setelah_pertemuan_ditutup(): void
+    {
+        $id = $this->bukaQr();
+        $token = $this->tokenQr($id);
+        $this->masuk($this->dosen);
+        $this->postJson("/api/v1/class-meetings/{$id}/close")->assertOk();
+        $this->masuk($this->m1);
+        $this->pindai($token)->assertStatus(409)->assertJsonPath('error.type', 'meeting_not_open');
+        $this->masuk($this->dosen);
+        $this->getJson("/api/v1/class-meetings/{$id}/qr")->assertStatus(409);
+    }
+
+    public function test_qr_scan_hanya_untuk_mahasiswa(): void
+    {
+        $id = $this->bukaQr();
+        $token = $this->tokenQr($id);
+        $this->masuk($this->dosen);
+        $this->pindai($token)->assertForbidden();
+    }
 }

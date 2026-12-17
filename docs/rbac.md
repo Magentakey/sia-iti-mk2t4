@@ -43,6 +43,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `attendance.reschedule` | | ya | ya | ya | | |  |  |
 | `attendance.class.read` | | ya | ya | ya | ya | |  |  |
 | `attendance.own` | ya | | | | | |  |  |
+| `attendance.scan` | ya | | | | | |  |  |
 | `attendance.correct` | | | ya | | | |  |  |
 | `class_material.manage` | | ya | | | | |  |  |
 | `class_material.mine` | ya | | | | | |  |  |
