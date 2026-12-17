@@ -9,6 +9,7 @@ use App\Models\Course;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
+use App\Support\ClassDuration;
 use App\Support\Listing;
 use App\Support\ProgramScope;
 use App\Support\ScheduleRules;
@@ -219,6 +220,7 @@ class ClassOfferingController extends Controller
             'courseCode' => $c->course?->code,
             'courseName' => $c->course?->name,
             'courseCredits' => $c->course?->credits,
+            'defaultMinutes' => ClassDuration::minutes($c->course?->credits),
             'periodLabel' => $c->period ? "{$c->period->academic_year} {$c->period->semester}" : null,
             'lecturerName' => $c->lecturer?->name,
             'studyProgramId' => $c->study_program_id,

@@ -4,11 +4,11 @@ import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import RefSelect from '../components/RefSelect';
 import { Alert, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
-import { DAYS, scheduleText } from './scheduleShared';
+import { DAYS, endAfter, scheduleText } from './scheduleShared';
 
 const PER_PAGE = 10;
 const WRITE_ROLES = ['staf_akademik', 'staf_prodi']; // Admin hanya membaca
-const emptySlot = () => ({ day: '1', startTime: '08:00', endTime: '10:00', roomId: '' });
+const emptySlot = (minutes = 100) => ({ day: '1', startTime: '08:00', endTime: endAfter('08:00', minutes), roomId: '' });
 
 /** Jadwal kelas per periode. Kontrak: docs/openapi.yaml (GET/PUT /class-offerings/{id}/schedules). Bentrok diputuskan server. */
 export default function ClassSchedulePage() {
@@ -55,7 +55,7 @@ export default function ClassSchedulePage() {
       cls, errors: {}, error: '', saving: false,
       slots: cls.schedule.length
         ? cls.schedule.map((s) => ({ day: String(s.day), startTime: s.startTime, endTime: s.endTime, roomId: s.roomId, roomCode: s.roomCode }))
-        : [emptySlot()],
+        : [emptySlot(cls.defaultMinutes)],
     });
   }
 
@@ -122,11 +122,11 @@ export default function ClassSchedulePage() {
         >
           <form id="schedule-form" className="form-grid" onSubmit={submit} noValidate>
             {editing.error && <Alert>{editing.error}</Alert>}
-            <p className="t-body muted">Kuota {editing.cls.quota}. Satu kelas punya satu jadwal mingguan (satu hari). Ruang harus aktif dan kapasitasnya cukup. Kosongkan baris untuk menghapus jadwal. Untuk dua jadwal berbeda, buat kelas A dan kelas B.</p>
+            <p className="t-body muted">Kuota {editing.cls.quota}. Satu kelas punya satu jadwal mingguan (satu hari). Ruang harus aktif dan kapasitasnya cukup. Jam selesai terisi otomatis {editing.cls.defaultMinutes} menit setelah jam mulai (1 SKS = 50 menit) dan boleh diubah. Kosongkan baris untuk menghapus jadwal. Untuk dua jadwal berbeda, buat kelas A dan kelas B.</p>
             {editing.slots.map((s, i) => (
               <div key={i} className="toolbar toolbar-wide" style={{ borderBottom: '1px solid var(--neutral-border)', paddingBottom: 'var(--space-12)' }}>
                 <Select label="Hari" value={s.day} onChange={(e) => setSlot(i, { day: e.target.value })} options={DAYS} />
-                <Input label="Mulai" type="time" value={s.startTime} onChange={(e) => setSlot(i, { startTime: e.target.value })} error={editing.errors[`slots.${i}.startTime`]} />
+                <Input label="Mulai" type="time" value={s.startTime} onChange={(e) => setSlot(i, { startTime: e.target.value, endTime: endAfter(e.target.value, editing.cls.defaultMinutes) || s.endTime })} error={editing.errors[`slots.${i}.startTime`]} />
                 <Input label="Selesai" type="time" value={s.endTime} onChange={(e) => setSlot(i, { endTime: e.target.value })} error={editing.errors[`slots.${i}.endTime`]} />
                 <RefSelect
                   label="Ruang" endpoint="/rooms" optionLabel={(o) => `${o.code} (${o.capacity})`} value={s.roomId}
@@ -136,7 +136,7 @@ export default function ClassSchedulePage() {
               </div>
             ))}
             {editing.slots.length < 1 && (
-              <div><Button variant="secondary" type="button" icon={Plus} onClick={() => setEditing((x) => ({ ...x, slots: [...x.slots, emptySlot()] }))}>Tambah jadwal</Button></div>
+              <div><Button variant="secondary" type="button" icon={Plus} onClick={() => setEditing((x) => ({ ...x, slots: [...x.slots, emptySlot(x.cls.defaultMinutes)] }))}>Tambah jadwal</Button></div>
             )}
           </form>
         </Modal>

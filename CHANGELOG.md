@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.46.0 · Durasi bawaan jadwal: 1 SKS = 50 menit
+- Aturan 1 SKS = 50 menit dipakai sebagai nilai awal. Saat jam mulai diubah, jam selesai terisi otomatis (mulai + SKS x 50 menit; MK 2 SKS dari 13:30 jadi 15:10). Jam selesai tetap boleh diubah bebas dan server tidak membatasinya.
+- Berlaku di tiga form: jadwal kelas (Staf), ganti jadwal satu pertemuan, dan kelas pengganti atau tambahan (Dosen). Baris jadwal baru juga memakai durasi SKS.
+- API: `defaultMinutes` ditambahkan di `GET /class-offerings` dan `GET /class-offerings/{id}/meetings`.
+- Tanpa migrasi. Tes: `ClassDurationTest` (baru, 2 tes), `MeetingPlanTest` (tambah 1 tes).
+
 ### 18/12/2026 · v1.45.1 · Masa berlaku token QR presensi
 - Token QR yang sudah dipindai kini berlaku sekitar **1 menit** (sebelumnya 10-15 detik) supaya jeda buka link dan muat halaman tidak membuat scan ditolak. QR di layar dosen tetap berganti tiap 5 detik.
 - Tanpa migrasi, tanpa perubahan API selain keterangan masa berlaku di `docs/openapi.yaml`.

@@ -1578,7 +1578,7 @@ paths:
         Dosen hanya kelas yang ia ampu (lainnya 404); Staf Prodi hanya prodinya (lainnya 404); Staf Akademik dan Admin
         semua. `slots[].openNow` benar bila hari dan jam server berada di dalam slot. `state`: dijadwalkan (belum
         mulai), terbuka, ditutup, terkunci (jam selesai sudah lewat menurut jam server). `extra` benar untuk pertemuan
-        pengganti atau tambahan.
+        pengganti atau tambahan. `defaultMinutes` = SKS x 50 menit, nilai awal jam selesai di klien (boleh diubah).
       responses:
         '200': { $ref: '#/components/responses/ClassMeetings' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -4122,6 +4122,7 @@ components:
         courseCode: { type: string, example: IF101, description: Hanya baca }
         courseName: { type: string, example: Algoritma dan Pemrograman, description: Hanya baca }
         courseCredits: { type: integer, example: 3, description: SKS mata kuliah, hanya baca }
+        defaultMinutes: { type: integer, example: 150, description: Durasi bawaan kuliah = SKS x 50 menit, hanya baca. Dipakai klien mengisi jam selesai otomatis; server tidak membatasi jam selesai }
         periodLabel: { type: string, example: 2026/2027 ganjil, description: Hanya baca }
         lecturerName: { type: string, example: Dosen Contoh 1, description: Hanya baca }
         studyProgramId: { $ref: '#/components/schemas/Ulid' }

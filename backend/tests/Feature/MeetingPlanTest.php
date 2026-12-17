@@ -114,6 +114,15 @@ class MeetingPlanTest extends TestCase
         $this->assertSame(16, ClassMeeting::count());
     }
 
+    public function test_durasi_bawaan_mengikuti_sks_lima_puluh_menit(): void
+    {
+        $this->masuk($this->dosen);
+        $this->getJson("/api/v1/class-offerings/{$this->kelas->id}/meetings")->assertOk()->assertJsonPath('data.defaultMinutes', 150);
+
+        $this->kelas->course->update(['credits' => 2]);
+        $this->getJson("/api/v1/class-offerings/{$this->kelas->id}/meetings")->assertOk()->assertJsonPath('data.defaultMinutes', 100);
+    }
+
     public function test_libur_dilewati_tanpa_menghabiskan_nomor(): void
     {
         AcademicEvent::create(['title' => 'Libur uji', 'kind' => AcademicEvent::NO_CLASS[0], 'start_date' => '2026-12-21', 'end_date' => '2026-12-21']);

@@ -15,6 +15,7 @@ use App\Support\ApiResponse;
 use App\Support\AttendanceStats;
 use App\Support\Audit;
 use App\Support\BillingRules;
+use App\Support\ClassDuration;
 use App\Support\MeetingChange;
 use App\Support\MeetingPlanner;
 use App\Support\ProgramScope;
@@ -661,6 +662,7 @@ class AttendanceController extends Controller
 
         return [
             'classId' => $class->id, 'courseCode' => $class->course?->code, 'courseName' => $class->course?->name, 'className' => $class->name,
+            'defaultMinutes' => ClassDuration::minutes($class->course?->credits),
             'canManage' => $viewer->role === Role::Dosen && $class->lecturer_id === $viewer->id,
             'canReschedule' => $this->canSchedule($viewer, $class),
             'planned' => $this->hasPlan($class->id),

@@ -5,6 +5,7 @@ import { api } from '../api';
 import { Alert, Badge, Button, DataTable, Modal, PageHeader } from '../components/ui';
 import { firstErrors } from './gradeShared';
 import { fmtDay, fmtPercent, MEETING_STATE } from './attendanceShared';
+import { endAfter } from './scheduleShared';
 
 /** Pertemuan dan rekap kehadiran satu kelas. Kontrak: /class-offerings/{id}/meetings, /attendance. */
 export default function AttendanceClassPage() {
@@ -161,9 +162,10 @@ export default function AttendanceClassPage() {
           {info.meetings.length < 16 && (
             <>
               <h3 className="t-h16">Kelas pengganti atau tambahan</h3>
+              <p className="t-caption muted">Jam selesai terisi otomatis {info.defaultMinutes} menit setelah jam mulai (1 SKS = 50 menit) dan boleh diubah.</p>
               <form className="toolbar toolbar-wide" onSubmit={openExtra}>
                 <label className="field"><span className="t-label">Tanggal</span><input className="input" type="date" required value={extra.date} onChange={(e) => setExtra({ ...extra, date: e.target.value })} /></label>
-                <label className="field"><span className="t-label">Mulai</span><input className="input" type="time" required value={extra.startTime} onChange={(e) => setExtra({ ...extra, startTime: e.target.value })} /></label>
+                <label className="field"><span className="t-label">Mulai</span><input className="input" type="time" required value={extra.startTime} onChange={(e) => setExtra({ ...extra, startTime: e.target.value, endTime: endAfter(e.target.value, info.defaultMinutes) || extra.endTime })} /></label>
                 <label className="field"><span className="t-label">Selesai</span><input className="input" type="time" required value={extra.endTime} onChange={(e) => setExtra({ ...extra, endTime: e.target.value })} /></label>
                 <label className="field"><span className="t-label">Topik</span><input className="input" maxLength={200} value={extra.topic} onChange={(e) => setExtra({ ...extra, topic: e.target.value })} /></label>
                 <Button type="submit" icon={Plus} disabled={busy}>Tambah pertemuan</Button>
@@ -183,7 +185,7 @@ export default function AttendanceClassPage() {
           <form onSubmit={submitMove}>
             {move.error && <Alert>{move.error}</Alert>}
             <label className="field"><span className="t-label">Tanggal</span><input className="input" type="date" required value={move.date} onChange={(e) => setMove({ ...move, date: e.target.value })} /></label>
-            <label className="field"><span className="t-label">Mulai</span><input className="input" type="time" required value={move.startTime} onChange={(e) => setMove({ ...move, startTime: e.target.value })} /></label>
+            <label className="field"><span className="t-label">Mulai</span><input className="input" type="time" required value={move.startTime} onChange={(e) => setMove({ ...move, startTime: e.target.value, endTime: endAfter(e.target.value, info.defaultMinutes) || move.endTime })} /></label>
             <label className="field"><span className="t-label">Selesai</span><input className="input" type="time" required value={move.endTime} onChange={(e) => setMove({ ...move, endTime: e.target.value })} /></label>
             <label className="field"><span className="t-label">Ruang</span>
               <select className="input" value={move.roomId} onChange={(e) => setMove({ ...move, roomId: e.target.value })}>
