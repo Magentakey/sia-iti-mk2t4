@@ -1,17 +1,35 @@
 import { useCallback, useEffect, useState } from 'react';
-import { PencilSimple, Plus, Trash } from '@phosphor-icons/react';
+import { DownloadSimple, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Alert, Badge, Button, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Field, Input, Modal, PageHeader, Select } from '../components/ui';
 import { firstErrors, Textarea } from './recordsShared';
 
 const KIND_OPTIONS = [{ value: 'materi', label: 'Materi' }, { value: 'tugas', label: 'Tugas' }];
+
+const FILE_ACCEPT = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.txt,.png,.jpg,.jpeg';
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const fmtSize = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+
+/** Unduh lampiran lewat permintaan berotorisasi (tautan biasa tidak membawa token), lalu simpan sebagai berkas. */
+async function downloadFile(m) {
+  const blob = await api(`/class-materials/${m.id}/file`, { as: 'blob' });
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = m.file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(href);
+}
 
 const wib = (iso) => (iso ? new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : '');
 /** Nilai untuk input datetime-local dalam jam WIB (server membaca tanpa offset sebagai WIB). */
 const toWibInput = (iso) => (iso ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).replace(' ', 'T').slice(0, 16) : '');
 
 function Item({ m, actions }) {
+  const [err, setErr] = useState('');
   return (
     <div className="panel">
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -24,6 +42,14 @@ function Item({ m, actions }) {
       </div>
       {m.body && <p className="t-body" style={{ whiteSpace: 'pre-wrap' }}>{m.body}</p>}
       {m.url && <p className="t-body"><a href={m.url} target="_blank" rel="noopener noreferrer">{m.url}</a></p>}
+      {m.file && (
+        <p className="t-body">
+          <Button variant="secondary" icon={DownloadSimple} onClick={() => downloadFile(m).then(() => setErr('')).catch((e) => setErr(e.message))}>
+            {m.file.name} ({fmtSize(m.file.size)})
+          </Button>
+        </p>
+      )}
+      {err && <Alert>{err}</Alert>}
       {actions}
     </div>
   );
@@ -59,8 +85,22 @@ export function ClassMaterialsManagePage() {
         kind: form.kind, title: form.title.trim(), body: form.body.trim() || null, url: form.url.trim() || null,
         dueAt: form.kind === 'tugas' ? form.dueAt || null : null,
       };
-      await api(form.id ? `/class-materials/${form.id}` : `/class-offerings/${classId}/materials`, { method: form.id ? 'PUT' : 'POST', body });
-      setForm(null); setNotice('Tersimpan. Mahasiswa peserta diberi tahu.'); load();
+      const saved = await api(form.id ? `/class-materials/${form.id}` : `/class-offerings/${classId}/materials`, { method: form.id ? 'PUT' : 'POST', body });
+      const id = saved.data.id;
+      try {
+        if (form.file) {
+          const data = new FormData();
+          data.append('file', form.file);
+          await api(`/class-materials/${id}/file`, { method: 'POST', body: data });
+        } else if (form.removeFile && form.id) {
+          await api(`/class-materials/${id}/file`, { method: 'DELETE' });
+        }
+      } catch (fileErr) {
+        // Materinya sudah tersimpan; hanya berkasnya yang gagal.
+        setForm(null); setNotice(''); setError(`Tersimpan, tetapi berkas gagal: ${fileErr.message}`); load();
+        return;
+      }
+      setForm(null); setNotice('Tersimpan. Mahasiswa peserta diberi tahu.'); setError(''); load();
     } catch (err) {
       const errors = firstErrors(err);
       setForm((f) => ({ ...f, saving: false, errors, error: Object.keys(errors).length ? 'Periksa isian yang ditandai.' : err.message }));
@@ -72,7 +112,7 @@ export function ClassMaterialsManagePage() {
     try { await api(`/class-materials/${m.id}`, { method: 'DELETE' }); setNotice('Dihapus.'); load(); } catch (err) { setNotice(''); setError(err.message); }
   }
 
-  const blank = { kind: 'materi', title: '', body: '', url: '', dueAt: '', errors: {}, error: '' };
+  const blank = { kind: 'materi', title: '', body: '', url: '', dueAt: '', file: null, removeFile: false, errors: {}, error: '' };
 
   return (
     <>
@@ -89,7 +129,7 @@ export function ClassMaterialsManagePage() {
       {rows.map((m) => (
         <Item key={m.id} m={m} actions={(
           <div className="row-actions">
-            <Button variant="secondary" icon={PencilSimple} onClick={() => { setNotice(''); setForm({ ...m, body: m.body || '', url: m.url || '', dueAt: toWibInput(m.dueAt), errors: {}, error: '' }); }}>Ubah</Button>
+            <Button variant="secondary" icon={PencilSimple} onClick={() => { setNotice(''); setForm({ ...m, body: m.body || '', url: m.url || '', dueAt: toWibInput(m.dueAt), fileInfo: m.file, file: null, removeFile: false, errors: {}, error: '' }); }}>Ubah</Button>
             <Button variant="secondary" icon={Trash} onClick={() => remove(m)}>Hapus</Button>
           </div>
         )} />
@@ -103,6 +143,22 @@ export function ClassMaterialsManagePage() {
             <Input label="Judul" value={form.title} error={form.errors.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
             <Textarea label="Keterangan" value={form.body} error={form.errors.body} maxLength={5000} onChange={(e) => setForm({ ...form, body: e.target.value })} />
             <Input label="Tautan (https)" placeholder="https://" value={form.url} error={form.errors.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
+            <Field label="Berkas (opsional, maksimal 5 MB)" error={form.errors.file} hint="PDF, Word, PowerPoint, Excel, ZIP, teks, atau gambar PNG/JPG.">
+              <input type="file" accept={FILE_ACCEPT} onChange={(e) => {
+                const f = e.target.files?.[0] || null;
+                if (f && f.size > MAX_FILE_BYTES) {
+                  setForm({ ...form, file: null, errors: { ...form.errors, file: 'Ukuran berkas maksimal 5 MB.' } }); e.target.value = '';
+                  return;
+                }
+                setForm({ ...form, file: f, removeFile: false, errors: { ...form.errors, file: undefined } });
+              }} />
+              {form.id && form.fileInfo && !form.file && (
+                <label className="t-caption" style={{ display: 'block', marginTop: 4 }}>
+                  <input type="checkbox" checked={form.removeFile} onChange={(e) => setForm({ ...form, removeFile: e.target.checked })} />{' '}
+                  Hapus berkas saat ini ({form.fileInfo.name})
+                </label>
+              )}
+            </Field>
             {form.kind === 'tugas' && (
               <Input label="Tenggat (WIB)" type="datetime-local" value={form.dueAt} error={form.errors.dueAt} onChange={(e) => setForm({ ...form, dueAt: e.target.value })} />
             )}

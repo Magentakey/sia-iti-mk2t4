@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Role;
 use App\Models\AcademicPeriod;
 use App\Models\ClassMaterial;
 use App\Models\ClassOffering;
@@ -13,7 +14,10 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -25,6 +29,23 @@ use Illuminate\Validation\ValidationException;
 class ClassMaterialController extends Controller
 {
     private const MAX_PER_CLASS = 200;
+
+    private const MAX_FILE_KB = 5120;
+
+    /** Jenis lampiran yang diterima. Tipe respons diambil dari sini, bukan dari klien. */
+    private const FILE_TYPES = [
+        'pdf' => 'application/pdf',
+        'doc' => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'ppt' => 'application/vnd.ms-powerpoint',
+        'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'xls' => 'application/vnd.ms-excel',
+        'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'zip' => 'application/zip',
+        'txt' => 'text/plain',
+        'png' => 'image/png',
+        'jpg' => 'image/jpeg',
+    ];
 
     public function index(Request $request, string $id): JsonResponse
     {
@@ -84,12 +105,90 @@ class ClassMaterialController extends Controller
         $this->assertOpen($class);
         $old = $this->audit($material);
 
-        DB::transaction(function () use ($request, $material, $old) {
+        $path = $material->file_path;
+        DB::transaction(function () use ($request, $material, $old, $path) {
             $material->delete();
             Audit::record('class_material.delete', actor: $request->user(), request: $request, objectType: 'class_material', objectId: $material->id, old: $old);
+            if ($path) {
+                DB::afterCommit(fn () => Storage::disk('local')->delete($path));
+            }
         });
 
         return ApiResponse::success(null, 'Dihapus');
+    }
+
+    /** Unggah atau ganti lampiran (satu per materi). Maksimal 5 MB; jenis dibatasi daftar FILE_TYPES. */
+    public function uploadFile(Request $request, string $id): JsonResponse
+    {
+        $material = ClassMaterial::findOrFail($id);
+        $class = $this->ownClass($request, $material->class_id);
+        $this->assertOpen($class);
+        $request->validate(['file' => ['required', 'file', 'max:'.self::MAX_FILE_KB, 'mimes:'.implode(',', array_keys(self::FILE_TYPES))]]);
+
+        /** @var UploadedFile $file */
+        $file = $request->file('file');
+        $ext = strtolower((string) $file->guessExtension());
+        $ext = $ext === 'jpeg' ? 'jpg' : $ext;
+        if (! isset(self::FILE_TYPES[$ext])) {
+            throw ValidationException::withMessages(['file' => 'Jenis berkas tidak diterima.']);
+        }
+
+        $old = $material->file_path;
+        $dir = "class-materials/{$class->id}";
+        $name = Str::ulid().'.'.$ext;
+        Storage::disk('local')->putFileAs($dir, $file, $name);
+        $shown = Str::limit(trim((string) preg_replace('/[^\p{L}\p{N}\-_. ()]/u', '_', basename($file->getClientOriginalName()))), 150, '');
+
+        DB::transaction(function () use ($request, $material, $dir, $name, $ext, $shown, $file, $old) {
+            $material->update([
+                'file_path' => "{$dir}/{$name}", 'file_name' => $shown !== '' ? $shown : "berkas.{$ext}",
+                'file_mime' => self::FILE_TYPES[$ext], 'file_size' => (int) $file->getSize(),
+            ]);
+            Audit::record('class_material.file_upload', actor: $request->user(), request: $request, objectType: 'class_material', objectId: $material->id,
+                new: ['fileName' => $material->file_name, 'fileSize' => $material->file_size], old: $old ? ['replaced' => true] : null);
+            if ($old) {
+                DB::afterCommit(fn () => Storage::disk('local')->delete($old));
+            }
+        });
+
+        return ApiResponse::success($this->present($material->refresh()), 'Berkas tersimpan');
+    }
+
+    public function deleteFile(Request $request, string $id): JsonResponse
+    {
+        $material = ClassMaterial::findOrFail($id);
+        $class = $this->ownClass($request, $material->class_id);
+        $this->assertOpen($class);
+        $path = $material->file_path;
+        if (! $path) {
+            throw new ModelNotFoundException;
+        }
+
+        DB::transaction(function () use ($request, $material, $path) {
+            Audit::record('class_material.file_delete', actor: $request->user(), request: $request, objectType: 'class_material', objectId: $material->id, old: ['fileName' => $material->file_name]);
+            $material->update(['file_path' => null, 'file_name' => null, 'file_mime' => null, 'file_size' => null]);
+            DB::afterCommit(fn () => Storage::disk('local')->delete($path));
+        });
+
+        return ApiResponse::success($this->present($material->refresh()), 'Berkas dihapus');
+    }
+
+    /** Unduh lampiran: Dosen pengampu atau Mahasiswa peserta (KRS disetujui). Selalu sebagai unduhan, tidak dibuka di peramban. */
+    public function downloadFile(Request $request, string $id)
+    {
+        $material = ClassMaterial::findOrFail($id);
+        $user = $request->user();
+        $class = ClassOffering::findOrFail($material->class_id);
+        $allowed = $user->role === Role::Dosen
+            ? $class->lecturer_id === $user->id
+            : AttendanceStats::participantIds($class)->contains($user->id);
+        if (! $allowed || ! $material->file_path || ! Storage::disk('local')->exists($material->file_path)) {
+            throw new ModelNotFoundException;
+        }
+
+        return Storage::disk('local')->download($material->file_path, $material->file_name, [
+            'Content-Type' => $material->file_mime, 'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /** Materi dan tugas dari kelas milik Mahasiswa (KRS disetujui) pada periode aktif. */
@@ -182,6 +281,7 @@ class ClassMaterialController extends Controller
         return [
             'id' => $m->id, 'classId' => $m->class_id, 'kind' => $m->kind, 'title' => $m->title, 'body' => $m->body, 'url' => $m->url,
             'dueAt' => $m->due_at?->toIso8601String(), 'createdAt' => $m->created_at?->toIso8601String(), 'updatedAt' => $m->updated_at?->toIso8601String(),
+            'file' => $m->file_path ? ['name' => $m->file_name, 'size' => $m->file_size, 'mime' => $m->file_mime] : null,
         ];
     }
 }

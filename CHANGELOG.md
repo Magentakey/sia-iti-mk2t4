@@ -6,6 +6,15 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 17/12/2026 · v1.38.0 · Lampiran berkas materi dan tugas, data demo ramai, perbaikan tes v1.37.0
+- **Lampiran berkas:** materi atau tugas kini bisa diberi satu berkas (maksimal 5 MB; pdf, doc, docx, ppt, pptx, xls, xlsx, zip, txt, png, jpg). Jenis diperiksa dari isi berkas, bukan nama; nama di penyimpanan dibuat server (nama asli hanya untuk tampilan dan unduhan); disimpan di disk privat. Hanya Dosen pengampu yang mengunggah, mengganti, atau menghapus; Dosen pengampu dan Mahasiswa peserta (KRS disetujui) mengunduh, selalu sebagai unduhan dengan `nosniff`. Selain itu 404. Berkas lama ikut terhapus saat diganti atau materinya dihapus. Kelas di periode selesai terkunci.
+- **API:** `POST`, `DELETE`, `GET /class-materials/{id}/file`; respons materi memuat `file` (nama, ukuran, tipe; tanpa path). Izin baru `class_material.file` (Dosen, Mahasiswa). Audit `class_material.file_upload` dan `.file_delete` tanpa path. **Migrasi baru:** kolom `file_*` pada `class_materials`.
+- **Tampilan:** form materi punya pilihan berkas (cek ukuran di klien) dan kotak hapus berkas; daftar Dosen dan Mahasiswa memuat tombol unduh.
+- **Data demo ramai:** `DemoRamaiSeeder` (opsional, `php artisan db:seed --class=DemoRamaiSeeder`) menambah 48 mahasiswa (3 nonaktif) dengan KRS berbagai status di kelas periode aktif, tagihan beragam, materi dan tugas di semua kelas, notifikasi, tujuh pengumuman, dan enam kegiatan akademik. Ringkasan di `docs/demo-data.md`. Presensi belum diisi karena pertemuan periode aktif baru mulai Januari 2027.
+- **Perbaikan tes v1.37.0:** 10 tes validasi di `ClassMaterialTest` gagal karena memeriksa galat dengan struktur bawaan Laravel; proyek ini memakai `error.details`. Hanya tesnya yang diperbaiki, kode tidak berubah. Empat kegagalan 404 pada satu kali jalan penuh tidak muncul lagi pada jalan ulang; mohon dilaporkan bila muncul kembali.
+- Tes: `ClassMaterialTest` +10 tes lampiran (unggah, ganti, hapus, jenis berbahaya, batas 5 MB, unduh, akses, periode terkunci, audit), `DemoRamaiSeederTest` (baru, 7 tes). Lint 21 peringatan lama 0 error, build lulus. **`php artisan test` belum dijalankan dan belum diuji di browser.**
+- Belum ada: pengumpulan dan penilaian tugas, lampiran untuk kegiatan pendukung dan tugas akhir.
+
 ### 17/12/2026 · v1.37.0 · Materi dan tugas per kelas
 - **Dosen:** halaman `/kelas-saya/{kelas}/materi` (ikon buku di Kelas saya) untuk menambah, mengubah, dan menghapus materi atau tugas. Hanya teks dan tautan https; tugas wajib bertenggat (jam WIB), materi tidak boleh. Kelas lain dijawab 404, kelas di periode selesai terkunci, maksimal 200 per kelas.
 - **Mahasiswa:** menu Akademik > Materi dan tugas (`/materi-kelas`) menampilkan materi dan tugas dari kelas KRS-disetujui pada periode aktif.

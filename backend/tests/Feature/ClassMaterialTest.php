@@ -14,7 +14,9 @@ use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -155,15 +157,15 @@ class ClassMaterialTest extends TestCase
     {
         $this->masuk($this->dosen);
 
-        $this->postJson($this->url(), $this->materi($over))->assertStatus(422)->assertJsonValidationErrors($field);
+        $this->postJson($this->url(), $this->materi($over))->assertStatus(422)->assertJsonValidationErrors([$field], 'error.details');
     }
 
     public function test_tugas_wajib_punya_tenggat(): void
     {
         $this->masuk($this->dosen);
 
-        $this->postJson($this->url(), $this->tugas(['dueAt' => null]))->assertStatus(422)->assertJsonValidationErrors('dueAt');
-        $this->postJson($this->url(), $this->tugas(['dueAt' => 'bukan tanggal']))->assertStatus(422)->assertJsonValidationErrors('dueAt');
+        $this->postJson($this->url(), $this->tugas(['dueAt' => null]))->assertStatus(422)->assertJsonValidationErrors(['dueAt'], 'error.details');
+        $this->postJson($this->url(), $this->tugas(['dueAt' => 'bukan tanggal']))->assertStatus(422)->assertJsonValidationErrors(['dueAt'], 'error.details');
     }
 
     public function test_teks_disimpan_apa_adanya_untuk_di_escape_klien(): void
@@ -237,7 +239,7 @@ class ClassMaterialTest extends TestCase
         $this->period->update(['status' => 'selesai']);
 
         $this->masuk($this->dosen);
-        $this->postJson($this->url(), $this->materi())->assertStatus(422)->assertJsonValidationErrors('classId');
+        $this->postJson($this->url(), $this->materi())->assertStatus(422)->assertJsonValidationErrors(['classId'], 'error.details');
         $this->putJson('/api/v1/class-materials/'.$m->id, $this->materi())->assertStatus(422);
         $this->deleteJson('/api/v1/class-materials/'.$m->id)->assertStatus(422);
         $this->getJson($this->url())->assertOk()->assertJsonCount(1, 'data');
@@ -303,6 +305,195 @@ class ClassMaterialTest extends TestCase
     {
         $this->expectException(QueryException::class);
         ClassMaterial::create($this->kolom(['kind' => 'kuis', 'title' => 'Jenis liar', 'body' => 'x']));
+    }
+
+    // ---- Lampiran berkas (v1.38.0) ----
+
+    private function unggah(ClassMaterial $m, UploadedFile $f)
+    {
+        return $this->post('/api/v1/class-materials/'.$m->id.'/file', ['file' => $f], ['Accept' => 'application/json']);
+    }
+
+    private function materiTersimpan(): ClassMaterial
+    {
+        return ClassMaterial::create($this->kolom($this->materi()));
+    }
+
+    public function test_pengampu_mengunggah_lampiran_dan_nama_di_disk_dibuat_server(): void
+    {
+        Storage::fake('local');
+        $m = $this->materiTersimpan();
+        $this->masuk($this->dosen);
+
+        $res = $this->unggah($m, UploadedFile::fake()->create('Modul Bab 1 (revisi).pdf', 100, 'application/pdf'))->assertOk()
+            ->assertJsonPath('data.file.name', 'Modul Bab 1 (revisi).pdf')->assertJsonPath('data.file.mime', 'application/pdf')
+            ->assertJsonPath('data.file.size', 102400);
+
+        $this->assertArrayNotHasKey('path', $res->json('data.file'));
+        $path = $m->refresh()->file_path;
+        $this->assertStringStartsWith('class-materials/'.$this->kelas->id.'/', $path);
+        $this->assertStringEndsWith('.pdf', $path);
+        $this->assertStringNotContainsString('Modul', $path);
+        Storage::disk('local')->assertExists($path);
+    }
+
+    public function test_mengganti_lampiran_menghapus_berkas_lama_dan_menghapus_materi_menghapus_berkas(): void
+    {
+        Storage::fake('local');
+        $m = $this->materiTersimpan();
+        $this->masuk($this->dosen);
+
+        $this->unggah($m, UploadedFile::fake()->create('lama.pdf', 10, 'application/pdf'))->assertOk();
+        $lama = $m->refresh()->file_path;
+        $this->unggah($m, UploadedFile::fake()->create('baru.pdf', 10, 'application/pdf'))->assertOk()->assertJsonPath('data.file.name', 'baru.pdf');
+        $baru = $m->refresh()->file_path;
+
+        Storage::disk('local')->assertMissing($lama);
+        Storage::disk('local')->assertExists($baru);
+
+        $this->deleteJson('/api/v1/class-materials/'.$m->id)->assertOk();
+        Storage::disk('local')->assertMissing($baru);
+    }
+
+    public function test_hapus_lampiran_saja(): void
+    {
+        Storage::fake('local');
+        $m = $this->materiTersimpan();
+        $this->masuk($this->dosen);
+        $this->unggah($m, UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'))->assertOk();
+        $path = $m->refresh()->file_path;
+
+        $this->deleteJson('/api/v1/class-materials/'.$m->id.'/file')->assertOk()->assertJsonPath('data.file', null);
+        Storage::disk('local')->assertMissing($path);
+        $this->deleteJson('/api/v1/class-materials/'.$m->id.'/file')->assertStatus(404);
+        $this->assertSame(1, ClassMaterial::count());
+    }
+
+    public static function berkasDitolak(): array
+    {
+        return [
+            'php' => ['pintu.php', 'text/x-php'],
+            'html' => ['halaman.html', 'text/html'],
+            'svg' => ['gambar.svg', 'image/svg+xml'],
+            'exe' => ['pasang.exe', 'application/x-msdownload'],
+            'sh' => ['skrip.sh', 'application/x-sh'],
+        ];
+    }
+
+    #[DataProvider('berkasDitolak')]
+    public function test_jenis_berkas_berbahaya_ditolak(string $nama, string $mime): void
+    {
+        Storage::fake('local');
+        $m = $this->materiTersimpan();
+        $this->masuk($this->dosen);
+
+        $this->unggah($m, UploadedFile::fake()->create($nama, 10, $mime))->assertStatus(422)->assertJsonValidationErrors(['file'], 'error.details');
+        $this->assertNull($m->refresh()->file_path);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_berkas_di_atas_5_mb_ditolak_dan_tanpa_berkas_ditolak(): void
+    {
+        Storage::fake('local');
+        $m = $this->materiTersimpan();
+        $this->masuk($this->dosen);
+
+        $this->unggah($m, UploadedFile::fake()->create('besar.pdf', 5121, 'application/pdf'))->assertStatus(422)->assertJsonValidationErrors(['file'], 'error.details');
+        $this->unggah($m, UploadedFile::fake()->create('pas.pdf', 5120, 'application/pdf'))->assertOk();
+        $this->postJson('/api/v1/class-materials/'.$m->id.'/file', [])->assertStatus(422)->assertJsonValidationErrors(['file'], 'error.details');
+    }
+
+    public function test_peserta_mengunduh_sebagai_lampiran_dengan_tipe_dari_server(): void
+    {
+        Storage::fake('local');
+        $m = $this->materiTersimpan();
+        $this->masuk($this->dosen);
+        $this->unggah($m, UploadedFile::fake()->createWithContent('modul.pdf', '%PDF-1.4 isi contoh'))->assertOk();
+
+        $this->masuk($this->mhs);
+        $res = $this->get('/api/v1/class-materials/'.$m->id.'/file')->assertOk();
+
+        $this->assertStringContainsString('attachment', $res->headers->get('content-disposition'));
+        $this->assertStringContainsString('modul.pdf', $res->headers->get('content-disposition'));
+        $this->assertSame('nosniff', $res->headers->get('x-content-type-options'));
+        $this->assertSame('application/pdf', $res->headers->get('content-type'));
+        $this->assertSame('%PDF-1.4 isi contoh', $res->streamedContent());
+    }
+
+    public function test_i01_hanya_pengampu_dan_peserta_yang_bisa_mengunduh(): void
+    {
+        Storage::fake('local');
+        $m = $this->materiTersimpan();
+        $this->masuk($this->dosen);
+        $this->unggah($m, UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'))->assertOk();
+        $url = '/api/v1/class-materials/'.$m->id.'/file';
+
+        $this->get($url)->assertOk();   // pengampu
+
+        $luar = User::factory()->create(['role' => Role::Mahasiswa, 'username' => 'mhsluar2']);
+        $draf = User::factory()->create(['role' => Role::Mahasiswa, 'username' => 'mhsdraf2']);
+        $this->ikut($draf, $this->kelas, 'draf');
+        $lain = User::factory()->create(['role' => Role::Dosen, 'username' => 'dosenlain2']);
+        foreach ([$luar, $draf, $lain] as $u) {
+            $this->masuk($u);
+            $this->getJson($url)->assertStatus(404);
+        }
+        foreach (['admin', 'stafakademik', 'stafprodi', 'pimpinan'] as $u) {
+            $this->masuk($u);
+            $this->getJson($url)->assertStatus(403);
+        }
+    }
+
+    public function test_unduh_tanpa_lampiran_404_dan_butuh_login(): void
+    {
+        $m = $this->materiTersimpan();
+        $this->getJson('/api/v1/class-materials/'.$m->id.'/file')->assertStatus(401);
+
+        $this->masuk($this->mhs);
+        $this->getJson('/api/v1/class-materials/'.$m->id.'/file')->assertStatus(404);
+    }
+
+    public function test_hanya_dosen_pengampu_mengelola_lampiran(): void
+    {
+        Storage::fake('local');
+        $m = $this->materiTersimpan();
+        $berkas = fn () => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf');
+
+        $this->masuk($this->mhs);
+        $this->unggah($m, $berkas())->assertStatus(403);
+        $this->deleteJson('/api/v1/class-materials/'.$m->id.'/file')->assertStatus(403);
+
+        $lain = User::factory()->create(['role' => Role::Dosen, 'username' => 'dosenlain3']);
+        $this->masuk($lain);
+        $this->unggah($m, $berkas())->assertStatus(404);
+        $this->deleteJson('/api/v1/class-materials/'.$m->id.'/file')->assertStatus(404);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_periode_selesai_mengunci_lampiran(): void
+    {
+        Storage::fake('local');
+        $m = $this->materiTersimpan();
+        $this->period->update(['status' => 'selesai']);
+
+        $this->masuk($this->dosen);
+        $this->unggah($m, UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'))->assertStatus(422)->assertJsonValidationErrors(['classId'], 'error.details');
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_lampiran_tampil_di_materi_saya_dan_audit_tanpa_path(): void
+    {
+        Storage::fake('local');
+        $m = $this->materiTersimpan();
+        $this->masuk($this->dosen);
+        $this->unggah($m, UploadedFile::fake()->create('slide.pptx', 20, 'application/vnd.openxmlformats-officedocument.presentationml.presentation'))->assertOk();
+
+        $this->masuk($this->mhs);
+        $this->getJson('/api/v1/materials/mine')->assertOk()->assertJsonPath('data.items.0.file.name', 'slide.pptx');
+
+        $log = AuditLog::where('action', 'class_material.file_upload')->firstOrFail();
+        $this->assertSame('slide.pptx', $log->new_values['fileName']);
+        $this->assertStringNotContainsString('class-materials/', json_encode($log->new_values));
     }
 
     /** Kolom tabel untuk membuat baris langsung (melewati API). */

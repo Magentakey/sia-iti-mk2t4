@@ -69,3 +69,18 @@ Libur nasional dan cuti bersama 2026 dan 2027 resmi (SKB 3 Menteri, `source=resm
 
 ## Periode lampau
 Enam periode selesai (2023/2024 sampai 2025/2026, ganjil dan genap) dengan kelas dan nilai terkunci (UTS 30, UAS 40, Tugas 30), dipakai untuk prasyarat lulus atau belum dan untuk uji KHS serta transkrip. `mahasiswa04` punya riwayat enam semester (IPK kumulatif naik dari 2,55 ke 3,12 dengan 49 SKS); `mahasiswa02` mengulang IF104 (nilai E lalu lulus), jadi transkripnya menampilkan 2 percobaan; `mahasiswa08` (SI) punya dua semester. `mahasiswa09` sampai `mahasiswa13` punya enam semester dengan 102 SKS (`mahasiswa10` sampai `mahasiswa12`) atau 144 SKS (`mahasiswa09`, `mahasiswa13`).
+
+## Data ramai untuk melihat banyak kondisi sekaligus (v1.38.0)
+Opsional, terpisah dari DemoSeeder dan aman dijalankan ulang. Dijalankan setelah `php artisan db:seed`:
+
+```bat
+php artisan db:seed --class=DemoRamaiSeeder
+```
+
+- **Akun** (sandi `password`): `mhsti01` sampai `mhsti36` (TI, tiga terakhir **nonaktif**) dan `mhssi01` sampai `mhssi12` (SI). Angkatan 2023, 2024, 2025 bergantian. Setiap akun aktif punya Dosen PA dari pasangan PA yang sudah ada.
+- **KRS periode aktif:** mata kuliah sesuai angkatan, kelas A dan B bergantian, kuota tidak pernah terlampaui. Pola status berulang: 60% disetujui, lalu diajukan, disetujui PA, draf, ditolak, sehingga antrean Dosen PA dan Staf Prodi terisi.
+- **Tagihan:** lunas, sebagian, belum bayar, draf, dan belum bayar tetapi berdispensasi, dalam proporsi tetap menurut urutan akun.
+- **Materi dan tugas:** setiap kelas periode aktif berisi 3 materi dan 3 tugas (tenggat depan dan satu yang sudah lewat), tanpa lampiran.
+- **Lainnya:** notifikasi (sebagian belum dibaca) untuk semua mahasiswa aktif, tujuh pengumuman untuk semua peran, dan enam kegiatan akademik baru (cuti, workshop, sidang, beasiswa, yudisium, wisuda).
+- **Belum ada data presensi:** pertemuan periode aktif baru mulai Januari 2027, jadi tidak ada pertemuan selesai untuk diisi. Status "Ditahan" (presensi di bawah 75%) baru terlihat setelah pertemuan berjalan.
+- Akun ramai tidak ada di daftar pindah akun demo (`docs/demo-switch.md`); masuk biasa dengan kata sandi di atas.

@@ -75,4 +75,5 @@ Login dengan akun Google (`google_email`) dan TOTP authenticator tidak dipakai. 
 
 ## Materi dan tugas per kelas (v1.37.0)
 - Dosen pengampu menulis materi (teks dan tautan http/https) dan tugas (wajib bertenggat) untuk kelasnya; Mahasiswa dengan KRS disetujui membaca. Tenggat tanpa offset dibaca sebagai WIB dan disimpan UTC. Kelas di periode selesai terkunci. Maksimal 200 per kelas.
-- Peserta diberi notifikasi saat materi atau tugas baru terbit dan saat tenggat tugas berubah. Belum ada pengumpulan tugas, penilaian tugas, atau unggah berkas.
+- Peserta diberi notifikasi saat materi atau tugas baru terbit dan saat tenggat tugas berubah. Belum ada pengumpulan tugas atau penilaian tugas.
+- Lampiran (v1.38.0): satu berkas per materi atau tugas, maksimal 5 MB, jenis dibatasi (pdf, Office, zip, txt, png, jpg) dan diperiksa dari isi berkas. Disimpan di disk privat dengan nama buatan server, hanya bisa diunduh Dosen pengampu dan Mahasiswa peserta, selalu sebagai unduhan.

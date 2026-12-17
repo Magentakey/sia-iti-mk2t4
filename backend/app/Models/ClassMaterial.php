@@ -13,7 +13,7 @@ class ClassMaterial extends Model
 
     public const KINDS = ['materi', 'tugas'];
 
-    protected $fillable = ['class_id', 'kind', 'title', 'body', 'url', 'due_at', 'created_by'];
+    protected $fillable = ['class_id', 'kind', 'title', 'body', 'url', 'due_at', 'created_by', 'file_path', 'file_name', 'file_mime', 'file_size'];
 
     protected function casts(): array
     {

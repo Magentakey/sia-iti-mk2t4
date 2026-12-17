@@ -2549,6 +2549,69 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /class-materials/{id}/file:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Materi kelas]
+      operationId: uploadClassMaterialFile
+      summary: Unggah atau ganti lampiran materi atau tugas (Dosen pengampu)
+      description: >
+        Multipart, field `file`, maksimal 5 MB. Jenis diterima: pdf, doc, docx, ppt, pptx, xls, xlsx, zip, txt, png, jpg
+        (diperiksa dari isi berkas, bukan nama). Nama di penyimpanan dibuat server; berkas lama dihapus saat diganti.
+        Kelas di periode selesai terkunci (422 `classId`). Audit `class_material.file_upload` (tanpa path).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Tersimpan
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ClassMaterial' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Materi kelas]
+      operationId: deleteClassMaterialFile
+      summary: Hapus lampiran (Dosen pengampu)
+      description: 404 bila tidak ada lampiran. Audit `class_material.file_delete`.
+      responses:
+        '200': { description: Dihapus }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    get:
+      tags: [Materi kelas]
+      operationId: downloadClassMaterialFile
+      summary: Unduh lampiran (Dosen pengampu atau Mahasiswa peserta)
+      description: >
+        Selalu sebagai unduhan (header attachment dan nosniff); tipe dari server.
+        Selain pengampu dan peserta KRS disetujui dijawab 404.
+      responses:
+        '200':
+          description: Isi berkas
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /materials/mine:
     get:
       tags: [Materi kelas]
@@ -4311,6 +4374,14 @@ components:
         body: { type: string, nullable: true, maxLength: 5000 }
         url: { type: string, nullable: true, maxLength: 500, description: Hanya http atau https }
         dueAt: { type: string, format: date-time, nullable: true, description: Hanya untuk tugas }
+        file:
+          nullable: true
+          type: object
+          description: Lampiran (tanpa path penyimpanan); unduh lewat GET /class-materials/{id}/file
+          properties:
+            name: { type: string }
+            size: { type: integer, description: Byte }
+            mime: { type: string }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 

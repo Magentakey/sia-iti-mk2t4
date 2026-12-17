@@ -20,7 +20,7 @@ async function request(path, { method = 'GET', body, as } = {}) {
     headers: {
       // FormData: biarkan browser menulis Content-Type beserta boundary.
       ...(isForm ? {} : { 'Content-Type': 'application/json' }),
-      Accept: as === 'blob' ? 'image/*' : 'application/json',
+      Accept: as === 'blob' ? '*/*' : 'application/json',
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
     body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
