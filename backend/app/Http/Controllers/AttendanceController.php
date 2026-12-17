@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\AttendanceStats;
 use App\Support\Audit;
+use App\Support\BillingRules;
 use App\Support\MeetingChange;
 use App\Support\MeetingPlanner;
 use App\Support\ProgramScope;
@@ -461,14 +462,30 @@ class AttendanceController extends Controller
         $ids = AttendanceStats::participantIds($class);
         $stats = AttendanceStats::summarize($meetings, $ids);
 
-        $students = User::whereIn('id', $ids)->orderBy('name')->get(['id', 'name', 'identity_number'])->map(fn (User $u) => [
-            'studentId' => $u->id, 'studentName' => $u->name, 'studentIdentity' => $u->identity_number,
-        ] + $stats[$u->id])->values()->all();
+        // Penahanan ujian otomatis: presensi di bawah batas; tagihan belum lunas hanya terlihat oleh peran yang memang
+        // boleh melihat status tagihan (Staf Akademik, Staf Prodi), tidak oleh Dosen atau Admin.
+        $period = $class->period;
+        $seeBilling = in_array($request->user()->role, [Role::StafAkademik, Role::StafProdi], true);
+
+        $students = User::whereIn('id', $ids)->orderBy('name')->get(['id', 'name', 'identity_number'])->map(function (User $u) use ($stats, $period, $seeBilling) {
+            $reasons = [];
+            if ($stats[$u->id]['eligible'] === false) {
+                $reasons[] = 'presensi';
+            }
+            if ($seeBilling && $period && BillingRules::blocksKrs($u, $period)) {
+                $reasons[] = 'tagihan';
+            }
+
+            return [
+                'studentId' => $u->id, 'studentName' => $u->name, 'studentIdentity' => $u->identity_number,
+            ] + $stats[$u->id] + ['examAllowed' => $reasons === [], 'examBlockReasons' => $reasons];
+        })->values()->all();
 
         return ApiResponse::success([
             'classId' => $class->id, 'courseCode' => $class->course?->code, 'courseName' => $class->course?->name, 'className' => $class->name,
             'minPercent' => Attendance::MIN_PERCENT,
             'finishedMeetings' => $meetings->filter(fn (ClassMeeting $m) => $m->isFinished())->count(),
+            'examBlockedCount' => count(array_filter($students, fn ($r) => ! $r['examAllowed'])),
             'students' => $students,
         ]);
     }

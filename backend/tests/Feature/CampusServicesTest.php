@@ -263,6 +263,54 @@ class CampusServicesTest extends TestCase
         $this->assertStringStartsWith('UAS-', $res->json('data.cardNumber'));
     }
 
+    public function test_rekap_kelas_menahan_ujian_karena_presensi(): void
+    {
+        $k = $this->kelas('TI401');
+        $this->ikut($this->mhs, $k);
+        foreach (['hadir', 'alpa', 'alpa', 'alpa'] as $i => $status) {
+            $m = ClassMeeting::create(['class_id' => $k->id, 'number' => $i + 1, 'meeting_date' => now()->subDays(20 - $i)->toDateString(), 'start_minute' => 480, 'end_minute' => 600, 'closed_at' => now()->subDays(20 - $i), 'created_by' => $this->dosen->id]);
+            Attendance::create(['meeting_id' => $m->id, 'student_id' => $this->mhs->id, 'status' => $status, 'recorded_by' => $this->dosen->id]);
+        }
+
+        $this->masuk($this->dosen);
+        $res = $this->getJson("/api/v1/class-offerings/{$k->id}/attendance")->assertOk()
+            ->assertJsonPath('data.examBlockedCount', 1)
+            ->assertJsonPath('data.students.0.examAllowed', false)
+            ->assertJsonPath('data.students.0.examBlockReasons', ['presensi']);
+        $this->assertFalse($res->json('data.students.0.eligible'));
+    }
+
+    public function test_rekap_kelas_tanpa_pertemuan_selesai_tidak_menahan_ujian(): void
+    {
+        $k = $this->kelas('TI402');
+        $this->ikut($this->mhs, $k);
+
+        $this->masuk($this->dosen);
+        $this->getJson("/api/v1/class-offerings/{$k->id}/attendance")->assertOk()
+            ->assertJsonPath('data.examBlockedCount', 0)
+            ->assertJsonPath('data.students.0.examAllowed', true)
+            ->assertJsonPath('data.students.0.examBlockReasons', []);
+    }
+
+    public function test_tagihan_belum_lunas_menahan_ujian_hanya_terlihat_staf_yang_berhak(): void
+    {
+        $k = $this->kelas('TI403');
+        $this->ikut($this->mhs, $k);
+        Invoice::create(['student_id' => $this->mhs->id, 'period_id' => $this->period->id, 'status' => Invoice::TERBIT, 'total' => 1000000]);
+
+        // Dosen tidak boleh mengetahui status tagihan: hanya presensi yang dipakai.
+        $this->masuk($this->dosen);
+        $this->getJson("/api/v1/class-offerings/{$k->id}/attendance")->assertOk()
+            ->assertJsonPath('data.students.0.examAllowed', true)
+            ->assertJsonPath('data.students.0.examBlockReasons', []);
+
+        $this->masuk('stafakademik');
+        $this->getJson("/api/v1/class-offerings/{$k->id}/attendance")->assertOk()
+            ->assertJsonPath('data.examBlockedCount', 1)
+            ->assertJsonPath('data.students.0.examAllowed', false)
+            ->assertJsonPath('data.students.0.examBlockReasons', ['tagihan']);
+    }
+
     public function test_kartu_tertahan_bila_tagihan_belum_lunas(): void
     {
         $this->ikut($this->mhs, $this->kelas('TI201'));

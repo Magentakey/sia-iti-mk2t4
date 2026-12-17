@@ -1632,6 +1632,8 @@ paths:
         Persen = hadir / pertemuan selesai x 100 (izin dan sakit tidak dihitung hadir; pertemuan selesai tanpa catatan
         dihitung alpa). Pertemuan selesai = ditutup dosen atau jam selesai lewat. `eligible` benar bila persen
         minimal `minPercent` (75), null bila belum ada pertemuan selesai. Cakupan sama dengan daftar pertemuan.
+        Tiap peserta memuat `examAllowed` (false = ditahan dari ujian) dan `examBlockReasons` (`presensi`; `tagihan` hanya
+        untuk Staf Akademik dan Staf Prodi, yang memang boleh melihat status tagihan). `examBlockedCount` = jumlah ditahan.
       responses:
         '200': { $ref: '#/components/responses/ClassAttendance' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -4150,6 +4152,7 @@ components:
         className: { type: string }
         minPercent: { type: integer, example: 75 }
         finishedMeetings: { type: integer }
+        examBlockedCount: { type: integer, description: Jumlah peserta yang ditahan dari ujian }
         students:
           type: array
           items:
@@ -4160,6 +4163,10 @@ components:
                   studentId: { $ref: '#/components/schemas/Ulid' }
                   studentName: { type: string }
                   studentIdentity: { type: string, nullable: true }
+                  examAllowed: { type: boolean, description: false bila ditahan dari ujian }
+                  examBlockReasons:
+                    type: array
+                    items: { type: string, enum: [presensi, tagihan] }
 
     ScheduleSlot:
       type: object

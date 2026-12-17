@@ -71,14 +71,16 @@ export default function AuditLogPage() {
     <>
       <PageHeader title="Audit log" subtitle="Catatan aksi penting di sistem. Hanya baca: tidak bisa diubah atau dihapus." />
       {error && <Alert>{error}</Alert>}
-      <form className="toolbar" onSubmit={submit}>
-        <Input label="Aksi" placeholder="mis. auth.login_failed" value={draft.action} onChange={set('action')} />
-        <Input label="Pelaku (username)" value={draft.actor} onChange={set('actor')} />
+      <form className="filter-grid" onSubmit={submit}>
+        <Input label="Aksi" placeholder="auth.login_failed" value={draft.action} onChange={set('action')} />
+        <Input label="Pelaku" value={draft.actor} onChange={set('actor')} />
         <Input label="Jenis objek" value={draft.objectType} onChange={set('objectType')} />
         <Input label="Dari tanggal" type="date" value={draft.from} onChange={set('from')} />
         <Input label="Sampai tanggal" type="date" value={draft.to} onChange={set('to')} />
-        <button className="btn" type="submit"><MagnifyingGlass size={16} /> Cari</button>
-        <button className="btn" type="button" onClick={reset}>Atur ulang</button>
+        <div className="filter-actions">
+          <button className="btn" type="submit"><MagnifyingGlass size={16} /> Cari</button>
+          <button className="btn" type="button" onClick={reset}>Atur ulang</button>
+        </div>
       </form>
       <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={(p) => { setLoading(true); setPage(p); }} empty="Tidak ada catatan yang cocok." />
     </>

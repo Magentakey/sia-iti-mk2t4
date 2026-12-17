@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 17/12/2026 · v1.36.0 · Penahanan ujian otomatis di rekap kelas, rapikan form audit log
+- **Penahanan ujian otomatis:** rekap presensi kelas (`GET /class-offerings/{id}/attendance`) kini memuat per peserta `examAllowed` dan `examBlockReasons`, serta `examBlockedCount`. Peserta ditahan bila kehadiran di bawah 75% (kelas tanpa pertemuan selesai tidak ditahan). Alasan `tagihan` (tagihan periode belum lunas dan tanpa dispensasi, aturan yang sama dengan kartu ujian) hanya dihitung dan terlihat untuk Staf Akademik dan Staf Prodi yang memang boleh melihat status tagihan; Dosen dan Admin hanya melihat alasan presensi. Kartu ujian mahasiswa sudah menolak kelas di bawah batas sejak sebelumnya, jadi aturannya kini sama di kedua sisi.
+- **Tampilan:** halaman Presensi kelas menampilkan badge "Ditahan: presensi di bawah 75%" dan jumlah yang ditahan.
+- **Perbaikan tampilan Audit log:** form filter tidak lagi menyempit (kelas `.toolbar` dibatasi 480 px sehingga input dan label terhimpit). Kini grid kolom sama lebar dengan tombol sejajar (`.filter-grid`).
+- Tanpa migrasi, tanpa izin baru. Tes: 3 tambahan di `CampusServicesTest` (ditahan karena presensi, tanpa pertemuan selesai tidak ditahan, tagihan hanya terlihat staf yang berhak). Lint 21 peringatan lama 0 error, build lulus. **`php artisan test` belum dijalankan dan belum diuji di browser.**
+- Belum dikerjakan: materi dan tugas per kelas, unggah berkas bukti.
+
 ### 17/12/2026 · v1.35.1 · Perbaikan tes daftar kelas Dosen
 - Tes `test_dosen_melihat_kelas_yang_diampunya_lewat_filter_dosen` salah mengira `dosen01` sudah punya kelas; di lingkungan tes seeder hanya membuat akun inti. Kini tes membuat dua kelas (milik `dosen01` dan dosen lain) dan memastikan filter `lecturerId` hanya mengembalikan milik `dosen01`. Tanpa perubahan kode aplikasi.
 - Hasil lokal sebelum perbaikan: 821 lulus, 1 gagal (tes ini).

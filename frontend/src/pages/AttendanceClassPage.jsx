@@ -142,7 +142,16 @@ export default function AttendanceClassPage() {
     { key: 'sakit', header: 'Sakit', num: true },
     { key: 'alpa', header: 'Alpa', num: true },
     { key: 'percent', header: 'Kehadiran', num: true, render: (r) => fmtPercent(r.percent) },
-    { key: 'eligible', header: 'Ujian', render: (r) => (r.eligible === null ? '-' : <Badge tone={r.eligible ? 'success' : 'danger'}>{r.eligible ? 'Layak' : 'Belum layak'}</Badge>) },
+    {
+      key: 'eligible', header: 'Ujian',
+      render: (r) => {
+        if (!r.examAllowed) {
+          const alasan = r.examBlockReasons.map((x) => (x === 'tagihan' ? 'tagihan' : `presensi di bawah ${summary.minPercent}%`)).join(', ');
+          return <Badge tone="danger">{`Ditahan: ${alasan}`}</Badge>;
+        }
+        return r.eligible === null ? '-' : <Badge tone="success">Layak</Badge>;
+      },
+    },
   ];
 
   return (
@@ -206,7 +215,7 @@ export default function AttendanceClassPage() {
 
       <section>
         <h2 className="t-h20">Rekap kehadiran</h2>
-        <p className="t-body muted">{summary.finishedMeetings} pertemuan selesai. Layak ujian bila hadir minimal {summary.minPercent}%; izin dan sakit tidak dihitung hadir.</p>
+        <p className="t-body muted">{summary.finishedMeetings} pertemuan selesai. Peserta ditahan dari ujian otomatis bila hadir di bawah {summary.minPercent}% ({summary.examBlockedCount} ditahan); izin dan sakit tidak dihitung hadir.</p>
         <DataTable columns={summaryColumns} rows={summary.students.map((s) => ({ ...s, id: s.studentId }))} empty="Belum ada peserta." />
       </section>
     </>
