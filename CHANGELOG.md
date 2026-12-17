@@ -6,6 +6,10 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 10:29 17/12/2026 · v1.34.3 · Panduan demo masuk repo
+- Panduan demo di `docs/panduan-demo/`, beserta tes `DemoGuideTest` dan penyesuaian `docs/README.md` serta `docs/demo-data.md`.
+- Disusun sebelum v1.34.2 tetapi belum ikut di-commit. Tanpa migrasi, tanpa perubahan API atau frontend. Belum diuji ulang terhadap v1.34.2.
+
 ### 10:09 17/12/2026 · v1.34.2 · Antrean beranda lengkap dan zona waktu jendela periode
 - **Perbaikan beranda:** pengajuan yudisium memunculkan notifikasi Staf Akademik tetapi tidak tampil di kotak "Perlu tindakan". Antrean lain yang juga terlewat ditambahkan:
   - Staf Akademik: yudisium, biodata, aktivitas, kegiatan pendukung.

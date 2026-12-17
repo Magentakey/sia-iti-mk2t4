@@ -2,6 +2,8 @@
 
 Hanya untuk lingkungan lokal (`APP_ENV=local`). Di lingkungan tes dan produksi seeder hanya membuat tujuh akun inti. Semua password: `password`. Semua data fiktif.
 
+Panduan langkah demi langkah untuk dibagikan (persiapan, akun, alur per modul dengan tangkapan layar, rundown 15 sampai 20 menit, reset): [`panduan-demo/panduan-demo-sia.pdf`](panduan-demo/panduan-demo-sia.pdf).
+
 ## Verifikasi login lewat email di demo
 Setiap login meminta kode 6 digit yang dikirim ke email akun (`MAIL_MAILER=log`: isi email ada di `backend/storage/logs/laravel.log`). Cara cepat tanpa membuka log: setelah login dengan password, jalankan `php artisan login:code mahasiswa01` (hanya `APP_ENV=local`). Akun tanpa email tidak bisa login. Untuk pengingat dan sinkron libur: `php artisan schedule:work` di terminal terpisah.
 
