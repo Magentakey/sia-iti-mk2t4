@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarBlank, ClipboardText, ListChecks } from '@phosphor-icons/react';
+import { BookOpenText, CalendarBlank, ClipboardText, ListChecks } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
@@ -8,7 +8,7 @@ import { scheduleText } from './scheduleShared';
 
 /**
  * Kelas saya (Dosen): kelas yang diampu per periode, dengan pintasan ke presensi, nilai, dan jadwal.
- * Materi dan tugas per kelas belum ada (menunggu penyimpanan berkas yang aman).
+ * Materi dan tugas per kelas hanya teks dan tautan (unggah berkas menunggu penyimpanan yang aman).
  */
 export default function TeachingClassesPage() {
   const { user } = useAuth();
@@ -47,6 +47,7 @@ export default function TeachingClassesPage() {
       key: '_act', header: '',
       render: (r) => (
         <span style={{ display: 'inline-flex', gap: 4 }}>
+          <button className="icon-btn" onClick={() => navigate(`/kelas-saya/${r.id}/materi`)} aria-label={`Materi dan tugas ${r.courseCode} kelas ${r.name}`}><BookOpenText size={18} /></button>
           <button className="icon-btn" onClick={() => navigate(`/presensi/kelas/${r.id}`)} aria-label={`Presensi ${r.courseCode} kelas ${r.name}`}><ClipboardText size={18} /></button>
           <button className="icon-btn" onClick={() => navigate(`/nilai/kelas/${r.id}`)} aria-label={`Nilai ${r.courseCode} kelas ${r.name}`}><ListChecks size={18} /></button>
           <button className="icon-btn" onClick={() => navigate('/jadwal')} aria-label="Jadwal mengajar"><CalendarBlank size={18} /></button>
@@ -57,7 +58,7 @@ export default function TeachingClassesPage() {
 
   return (
     <>
-      <PageHeader title="Kelas saya" subtitle="Kelas yang Anda ampu. Ikon di kanan membuka presensi, nilai, dan jadwal kelas." />
+      <PageHeader title="Kelas saya" subtitle="Kelas yang Anda ampu. Ikon di kanan membuka materi dan tugas, presensi, nilai, dan jadwal kelas." />
       {error && <Alert>{error}</Alert>}
       <div className="toolbar">
         <Select

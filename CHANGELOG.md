@@ -6,6 +6,15 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 17/12/2026 · v1.37.0 · Materi dan tugas per kelas
+- **Dosen:** halaman `/kelas-saya/{kelas}/materi` (ikon buku di Kelas saya) untuk menambah, mengubah, dan menghapus materi atau tugas. Hanya teks dan tautan https; tugas wajib bertenggat (jam WIB), materi tidak boleh. Kelas lain dijawab 404, kelas di periode selesai terkunci, maksimal 200 per kelas.
+- **Mahasiswa:** menu Akademik > Materi dan tugas (`/materi-kelas`) menampilkan materi dan tugas dari kelas KRS-disetujui pada periode aktif.
+- **Notifikasi:** peserta diberi tahu saat materi atau tugas baru terbit dan saat tenggat tugas berubah (bukan saat judul atau isi saja diubah).
+- **API:** `GET` dan `POST /class-offerings/{id}/materials`, `PUT` dan `DELETE /class-materials/{id}`, `GET /materials/mine`. Izin baru `class_material.manage` (Dosen) dan `class_material.mine` (Mahasiswa). Audit `class_material.create`, `.update`, `.delete`. **Migrasi baru:** tabel `class_materials` dengan CHECK jenis dan tenggat hanya untuk tugas. Jalankan `php artisan migrate`.
+- **Perubahan kecil:** kolom rekap presensi kelas yang bernama "Ujian" diganti "Kelayakan ujian" agar tidak tertukar dengan kolom penanda UTS/UAS di tabel pertemuan.
+- Belum ada: pengumpulan dan penilaian tugas, unggah berkas (lampiran dan bukti), pemblokiran per tugas.
+- Tes: `ClassMaterialTest` (baru, 20 tes atau 31 kasus dengan data provider: izin, validasi, tenggat WIB, cakupan Dosen dan Mahasiswa, periode terkunci, notifikasi, audit, field asing, batasan database). Lint 21 peringatan lama 0 error, build lulus. **`php artisan test` belum dijalankan (PHP sandbox 8.3, proyek 8.4) dan belum diuji di browser.**
+
 ### 17/12/2026 · v1.36.0 · Penahanan ujian otomatis di rekap kelas, rapikan form audit log
 - **Penahanan ujian otomatis:** rekap presensi kelas (`GET /class-offerings/{id}/attendance`) kini memuat per peserta `examAllowed` dan `examBlockReasons`, serta `examBlockedCount`. Peserta ditahan bila kehadiran di bawah 75% (kelas tanpa pertemuan selesai tidak ditahan). Alasan `tagihan` (tagihan periode belum lunas dan tanpa dispensasi, aturan yang sama dengan kartu ujian) hanya dihitung dan terlihat untuk Staf Akademik dan Staf Prodi yang memang boleh melihat status tagihan; Dosen dan Admin hanya melihat alasan presensi. Kartu ujian mahasiswa sudah menolak kelas di bawah batas sejak sebelumnya, jadi aturannya kini sama di kedua sisi.
 - **Tampilan:** halaman Presensi kelas menampilkan badge "Ditahan: presensi di bawah 75%" dan jumlah yang ditahan.

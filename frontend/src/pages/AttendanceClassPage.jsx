@@ -143,7 +143,7 @@ export default function AttendanceClassPage() {
     { key: 'alpa', header: 'Alpa', num: true },
     { key: 'percent', header: 'Kehadiran', num: true, render: (r) => fmtPercent(r.percent) },
     {
-      key: 'eligible', header: 'Ujian',
+      key: 'eligible', header: 'Kelayakan ujian',
       render: (r) => {
         if (!r.examAllowed) {
           const alasan = r.examBlockReasons.map((x) => (x === 'tagihan' ? 'tagihan' : `presensi di bawah ${summary.minPercent}%`)).join(', ');

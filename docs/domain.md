@@ -72,3 +72,7 @@ Login dengan akun Google (`google_email`) dan TOTP authenticator tidak dipakai. 
 - UTS (awalnya pertemuan 8) dan UAS (awalnya 16) adalah penanda yang bisa dipindah.
 - Perubahan jadwal yang membuat mahasiswa bentrok tetap diizinkan; mahasiswa diperingatkan dan Staf Akademik diberi tahu.
 - Presensi yang sudah disimpan langsung dihitung untuk mahasiswa tersebut (v1.31.1).
+
+## Materi dan tugas per kelas (v1.37.0)
+- Dosen pengampu menulis materi (teks dan tautan http/https) dan tugas (wajib bertenggat) untuk kelasnya; Mahasiswa dengan KRS disetujui membaca. Tenggat tanpa offset dibaca sebagai WIB dan disimpan UTC. Kelas di periode selesai terkunci. Maksimal 200 per kelas.
+- Peserta diberi notifikasi saat materi atau tugas baru terbit dan saat tenggat tugas berubah. Belum ada pengumpulan tugas, penilaian tugas, atau unggah berkas.

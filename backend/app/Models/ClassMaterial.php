@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/** Materi atau tugas satu kelas (teks dan tautan). Ditulis oleh Dosen pengampu. */
+class ClassMaterial extends Model
+{
+    use HasUlids;
+
+    public const KINDS = ['materi', 'tugas'];
+
+    protected $fillable = ['class_id', 'kind', 'title', 'body', 'url', 'due_at', 'created_by'];
+
+    protected function casts(): array
+    {
+        return ['due_at' => 'datetime'];
+    }
+
+    public function classOffering(): BelongsTo
+    {
+        return $this->belongsTo(ClassOffering::class, 'class_id');
+    }
+}
