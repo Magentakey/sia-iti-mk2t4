@@ -70,6 +70,11 @@ export function SupportManagePage() {
     try { await api(`/support-activities/${sel.item.id}/decision`, { method: 'POST', body: { decision, supervisor_id: sel.supervisor || undefined, note: sel.note.trim() || undefined } }); setSel(null); setNotice('Keputusan tersimpan.'); reload(); }
     catch (err) { const f = firstErrors(err); setSel((s) => ({ ...s, saving: false, error: f.supervisor_id || f.note || err.message })); }
   }
+  async function revoke(action) {
+    setSel((s) => ({ ...s, saving: true, error: '' }));
+    try { await api(`/support-activities/${sel.item.id}/revoke`, { method: 'POST', body: { action, note: sel.note.trim() } }); setSel(null); setNotice('Persetujuan dibatalkan.'); reload(); }
+    catch (err) { const f = firstErrors(err); setSel((s) => ({ ...s, saving: false, error: f.note || err.message })); }
+  }
   async function complete() {
     try { await api(`/support-activities/${sel.item.id}/complete`, { method: 'POST' }); setSel(null); setNotice('Kegiatan diselesaikan.'); reload(); } catch (err) { setSel((s) => ({ ...s, error: err.message })); }
   }
@@ -94,10 +99,11 @@ export function SupportManagePage() {
         <Modal title={`${TYPE_LABEL[sel.item.type]} · ${sel.item.studentName}`} onClose={() => setSel(null)}
           footer={canManage && (sel.item.status === 'diajukan'
             ? <><Button variant="secondary" disabled={sel.saving} onClick={() => decide('tolak')}>Tolak</Button><Button disabled={sel.saving} onClick={() => decide('setuju')}>Setujui</Button></>
-            : sel.item.status === 'disetujui' && <Button onClick={complete}>Tandai selesai</Button>)}>
+            : sel.item.status === 'disetujui' && <><Button variant="secondary" disabled={sel.saving} onClick={() => revoke('tolak')}>Batalkan dan tolak</Button><Button variant="secondary" disabled={sel.saving} onClick={() => revoke('kembalikan')}>Kembalikan ke diajukan</Button><Button disabled={sel.saving} onClick={complete}>Tandai selesai</Button></>)}>
           {sel.error && <Alert>{sel.error}</Alert>}
           <p>{sel.item.title} di {sel.item.institution}<br />{fmtDay(sel.item.startDate)} s.d. {fmtDay(sel.item.endDate)}</p>
           <EvidenceFile path={`/support-activities/${sel.item.id}`} file={sel.item.file} onError={(m) => setSel((x) => ({ ...x, error: m }))} />
+          {canManage && sel.item.status === 'disetujui' && <Textarea label="Alasan bila persetujuan dibatalkan (wajib; pembimbing dilepas dan mahasiswa diberi tahu)" value={sel.note} onChange={(e) => setSel({ ...sel, note: e.target.value })} />}
           {canManage && sel.item.status === 'diajukan' && (
             <>
               <RefSelect label="Dosen pembimbing (wajib bila menyetujui)" endpoint="/lecturers" optionLabel={(o) => o.name} value={sel.supervisor} onChange={(e) => setSel({ ...sel, supervisor: e.target.value })} searchable />

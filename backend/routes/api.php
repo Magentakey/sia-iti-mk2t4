@@ -335,6 +335,7 @@ Route::prefix('v1')->group(function () {
             Route::get("/$path/{id}/file", [EvidenceFileController::class, 'download'])->defaults('kind', $kind)->middleware('permission:evidence.download');
         }
         Route::post('/activities/{id}/decision', [ActivityController::class, 'decision'])->middleware('permission:activity.validate');
+        Route::post('/activities/{id}/revoke', [ActivityController::class, 'revoke'])->middleware('permission:activity.validate');
 
         Route::middleware('permission:support.own')->group(function () {
             Route::get('/support-activities/mine', [SupportActivityController::class, 'mine']);
@@ -344,6 +345,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:support.read')->get('/support-activities', [SupportActivityController::class, 'index']);
         Route::middleware('permission:support.manage')->group(function () {
             Route::post('/support-activities/{id}/decision', [SupportActivityController::class, 'decision']);
+            Route::post('/support-activities/{id}/revoke', [SupportActivityController::class, 'revoke']);
             Route::post('/support-activities/{id}/complete', [SupportActivityController::class, 'complete']);
         });
 

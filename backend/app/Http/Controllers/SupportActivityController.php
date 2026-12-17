@@ -121,6 +121,31 @@ class SupportActivityController extends Controller
         return ApiResponse::success(self::item($a->load(['student:id,name,identity_number', 'supervisor:id,name']), true), 'Keputusan tersimpan.');
     }
 
+    /** Batalkan persetujuan yang keliru (hanya status disetujui, belum selesai): kembali ke diajukan atau ditolak. Alasan wajib. */
+    public function revoke(Request $request, string $id): JsonResponse
+    {
+        $input = $request->validate(['action' => ['required', Rule::in(['kembalikan', 'tolak'])], 'note' => ['required', 'string', 'min:3', 'max:500']]);
+
+        $a = DB::transaction(function () use ($request, $id, $input) {
+            $a = SupportActivity::whereKey($id)->lockForUpdate()->firstOrFail();
+            ProgramScope::hideUnlessManageable($request->user(), User::whereKey($a->student_id)->value('study_program_id'));
+            if ($a->status !== 'disetujui') {
+                throw new HttpResponseException(ApiResponse::error("Kegiatan berstatus {$a->status}, hanya yang disetujui (belum selesai) yang bisa dibatalkan.", 409, 'invalid_state'));
+            }
+            $back = $input['action'] === 'kembalikan';
+            $old = ['status' => 'disetujui', 'supervisor_id' => $a->supervisor_id];
+            $a->update(['status' => $back ? 'diajukan' : 'ditolak', 'supervisor_id' => null, 'note' => $back ? null : $input['note'], 'decided_by' => $back ? null : $request->user()->id, 'decided_at' => $back ? null : now()]);
+            Audit::record('support.revoke', actor: $request->user(), request: $request, objectType: 'support_activity', objectId: $a->id, old: $old, new: ['status' => $a->status], reason: $input['note']);
+
+            return $a;
+        });
+
+        $label = strtoupper($a->type);
+        Notifier::safely(fn () => Notifier::send($a->student_id, 'kegiatan', "Persetujuan $label dibatalkan", "Persetujuan \"{$a->title}\" dibatalkan: {$input['note']}".($a->status === 'diajukan' ? ' Pengajuan akan diputuskan ulang.' : ''), '/kegiatan'));
+
+        return ApiResponse::success(self::item($a->load(['student:id,name,identity_number', 'supervisor:id,name']), true), 'Persetujuan dibatalkan.');
+    }
+
     public function complete(Request $request, string $id): JsonResponse
     {
         $a = DB::transaction(function () use ($request, $id) {

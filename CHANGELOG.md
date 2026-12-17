@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.48.0 · Batalkan persetujuan aktivitas dan kegiatan pendukung
+- **Batal validasi:** Staf Akademik dan Staf Prodi (prodi mahasiswa) bisa membatalkan persetujuan yang keliru: **dikembalikan ke diajukan** (dinilai ulang) atau **ditolak**. Alasan wajib (3-500 karakter), tercatat di audit (`activity.revoke`, `support.revoke`, termasuk poin atau pembimbing lama) dan mahasiswa diberi notifikasi.
+- **Aktivitas:** poin direset ke 0 sehingga total poin mahasiswa ikut turun; mahasiswa bisa mengubah data dan berkas buktinya lagi. **Kegiatan pendukung:** hanya yang masih disetujui; yang sudah selesai, diajukan, atau ditolak dijawab 409. Dosen pembimbing dilepas dan dipilih ulang saat disetujui lagi.
+- **API:** `POST /activities/{id}/revoke` dan `POST /support-activities/{id}/revoke` (`action`: kembalikan atau tolak, `note`). Izin tidak berubah (`activity.validate`, `support.manage`). Tanpa migrasi.
+- **Tampilan:** jendela validasi aktivitas dan kegiatan memuat kolom alasan serta tombol Kembalikan ke diajukan dan Batalkan dan tolak untuk data yang disetujui.
+- Catatan: syarat poin yudisium dibaca langsung dari poin terbaru saat dicek, tetapi pengajuan yudisium yang sudah ada tidak diubah otomatis oleh pembatalan ini.
+- Tes: `RevokeApprovalTest` (baru, 7 tes). Lint 0 error, build lulus.
+
 ### 18/12/2026 · v1.47.0 · Berkas bukti aktivitas dan kegiatan pendukung
 - **Berkas bukti:** aktivitas dan prestasi serta kegiatan pendukung (KKN, KP, PKL, PKM) kini bisa diberi satu berkas bukti (pdf, jpg, png; maksimal 5 MB; jenis diperiksa dari isi berkas). Nama di penyimpanan dibuat server, disimpan di disk privat, selalu diunduh dengan `nosniff`. Berkas lama terhapus saat diganti, saat berkas dihapus, dan saat aktivitas dihapus atau kegiatan dibatalkan.
 - **Siapa yang boleh:** Mahasiswa pemilik mengunggah, mengganti, atau menghapus selagi data belum diputuskan (aktivitas: selain disetujui, jadi bukti bisa ditambahkan setelah ditolak; kegiatan: hanya diajukan). Pembaca: pemilik, Staf Akademik, Staf Prodi (prodi mahasiswa), dan Dosen pembimbing (hanya kegiatan pendukung). Selain itu 404.

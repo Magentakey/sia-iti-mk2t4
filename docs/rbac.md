@@ -181,3 +181,5 @@ Catatan v1.41.0: `assignment.submit` hanya membuka pintu; controller membatasi k
 Catatan v1.40.0: `class_material.comment` hanya membuka pintu; controller membatasi ke Dosen pengampu dan Mahasiswa peserta (selain itu 404).
 
 Catatan v1.47.0: `evidence.upload` dan `evidence.download` mengatur berkas bukti aktivitas dan kegiatan pendukung. Unggah, ganti, dan hapus hanya oleh Mahasiswa pemilik selagi data belum diputuskan (aktivitas: selain disetujui; kegiatan: hanya diajukan). Unduh dicek lagi di controller: pemilik, Staf Akademik, Staf Prodi (prodi mahasiswa), dan Dosen pembimbing (hanya kegiatan pendukung); selain itu 404.
+
+Catatan v1.48.0: pembatalan persetujuan (`POST /activities/{id}/revoke`, `POST /support-activities/{id}/revoke`) memakai izin yang sama dengan memutuskan, yaitu `activity.validate` dan `support.manage` (Staf Akademik dan Staf Prodi; Staf Prodi hanya prodinya, di luar itu 404). Alasan wajib dan masuk audit.

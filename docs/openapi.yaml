@@ -3538,6 +3538,26 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /activities/{id}/revoke:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Aktivitas']
+      operationId: revokeActivity
+      summary: "Batalkan persetujuan aktivitas (poin direset)"
+      description: Hanya data berstatus disetujui (kegiatan: belum selesai); selain itu 409. `action` = kembalikan (ke diajukan) atau tolak; `note` wajib. Tercatat di audit dengan alasan.
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [action, note], properties: { action: { type: string, enum: [kembalikan, tolak] }, note: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Status bukan disetujui }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /skpi/mine:
     get:
       tags: ['Aktivitas']
@@ -3627,6 +3647,26 @@ paths:
         '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /support-activities/{id}/revoke:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Kegiatan pendukung']
+      operationId: revokeSupportActivity
+      summary: "Batalkan persetujuan kegiatan (pembimbing dilepas)"
+      description: Hanya data berstatus disetujui (kegiatan: belum selesai); selain itu 409. `action` = kembalikan (ke diajukan) atau tolak; `note` wajib. Tercatat di audit dengan alasan.
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [action, note], properties: { action: { type: string, enum: [kembalikan, tolak] }, note: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Status bukan disetujui }
         '422': { $ref: '#/components/responses/ValidationError' }
 
   /support-activities/{id}/complete:

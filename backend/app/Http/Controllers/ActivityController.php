@@ -112,6 +112,34 @@ class ActivityController extends Controller
         return ApiResponse::success(self::item($a->load('student:id,name,identity_number'), true), 'Keputusan tersimpan.');
     }
 
+    /**
+     * Batalkan persetujuan yang keliru: kembalikan ke diajukan (poin direset, dinilai ulang) atau tolak. Alasan wajib
+     * dan tercatat di audit; berkas bukti terbuka lagi untuk diubah mahasiswa.
+     */
+    public function revoke(Request $request, string $id): JsonResponse
+    {
+        $input = $request->validate(['action' => ['required', Rule::in(['kembalikan', 'tolak'])], 'note' => ['required', 'string', 'min:3', 'max:500']]);
+
+        $a = DB::transaction(function () use ($request, $id, $input) {
+            $a = StudentActivity::whereKey($id)->lockForUpdate()->firstOrFail();
+            ProgramScope::hideUnlessManageable($request->user(), User::whereKey($a->student_id)->value('study_program_id'));
+            if ($a->status !== 'disetujui') {
+                throw new HttpResponseException(ApiResponse::error("Aktivitas berstatus {$a->status}, hanya yang disetujui yang bisa dibatalkan.", 409, 'invalid_state'));
+            }
+            $back = $input['action'] === 'kembalikan';
+            $old = ['status' => 'disetujui', 'points' => (int) $a->points];
+            $a->update(['status' => $back ? 'diajukan' : 'ditolak', 'points' => 0, 'note' => $back ? null : $input['note'], 'decided_by' => $back ? null : $request->user()->id, 'decided_at' => $back ? null : now()]);
+            Audit::record('activity.revoke', actor: $request->user(), request: $request, objectType: 'student_activity', objectId: $a->id, old: $old, new: ['status' => $a->status, 'points' => 0], reason: $input['note']);
+
+            return $a;
+        });
+
+        Notifier::safely(fn () => Notifier::send($a->student_id, 'aktivitas', 'Persetujuan aktivitas dibatalkan',
+            "Persetujuan \"{$a->title}\" dibatalkan: {$input['note']}".($a->status === 'diajukan' ? ' Aktivitas akan divalidasi ulang.' : ''), '/aktivitas'));
+
+        return ApiResponse::success(self::item($a->load('student:id,name,identity_number'), true), 'Persetujuan dibatalkan.');
+    }
+
     public function skpiMine(Request $request): JsonResponse
     {
         return ApiResponse::success(self::skpi($request->user()));

@@ -75,11 +75,16 @@ export function ActivitiesManagePage() {
     try { await api(`/activities/${sel.item.id}/decision`, { method: 'POST', body: { decision, note: sel.note.trim() || undefined } }); setSel(null); setNotice('Keputusan tersimpan.'); reload(); }
     catch (err) { const f = firstErrors(err); setSel((s) => ({ ...s, saving: false, error: f.note || err.message })); }
   }
+  async function revoke(action) {
+    setSel((s) => ({ ...s, saving: true, error: '' }));
+    try { await api(`/activities/${sel.item.id}/revoke`, { method: 'POST', body: { action, note: sel.note.trim() } }); setSel(null); setNotice('Persetujuan dibatalkan.'); reload(); }
+    catch (err) { const f = firstErrors(err); setSel((s) => ({ ...s, saving: false, error: f.note || err.message })); }
+  }
   const cols = [
     { key: 'studentName', header: 'Mahasiswa', render: (r) => `${r.studentIdentity || '-'} ${r.studentName}` },
     { key: 'title', header: 'Kegiatan' }, { key: 'categoryLabel', header: 'Kategori' }, { key: 'level', header: 'Tingkat' },
     { key: 'status', header: 'Status', render: (r) => <Badge tone={GENERIC_STATUS[r.status][1]}>{GENERIC_STATUS[r.status][0]}</Badge> }, { key: 'points', header: 'Poin', num: true },
-    { key: '_a', header: '', render: (r) => <Button variant="secondary" onClick={() => setSel({ item: r, note: '', error: '' })}>{r.status === 'diajukan' ? 'Validasi' : 'Lihat'}</Button> },
+    { key: '_a', header: '', render: (r) => <Button variant="secondary" onClick={() => setSel({ item: r, note: '', error: '' })}>{r.status === 'diajukan' ? 'Validasi' : r.status === 'disetujui' ? 'Lihat atau batalkan' : 'Lihat'}</Button> },
   ];
   return (
     <>
@@ -93,12 +98,15 @@ export function ActivitiesManagePage() {
       <DataTable columns={cols} rows={rows} loading={loading} meta={meta} onPage={setPage} />
       {sel && (
         <Modal title={sel.item.title} onClose={() => setSel(null)}
-          footer={sel.item.status === 'diajukan' && <><Button variant="secondary" disabled={sel.saving} onClick={() => act('tolak')}>Tolak</Button><Button disabled={sel.saving} onClick={() => act('setuju')}>Setujui</Button></>}>
+          footer={sel.item.status === 'diajukan'
+            ? <><Button variant="secondary" disabled={sel.saving} onClick={() => act('tolak')}>Tolak</Button><Button disabled={sel.saving} onClick={() => act('setuju')}>Setujui</Button></>
+            : sel.item.status === 'disetujui' && <><Button variant="secondary" disabled={sel.saving} onClick={() => revoke('tolak')}>Batalkan dan tolak</Button><Button disabled={sel.saving} onClick={() => revoke('kembalikan')}>Kembalikan ke diajukan</Button></>}>
           {sel.error && <Alert>{sel.error}</Alert>}
           <p>{sel.item.studentName} · {sel.item.categoryLabel} · {sel.item.level} · {sel.item.roleName} · {fmtDay(sel.item.activityDate)}</p>
           {sel.item.description && <p>{sel.item.description}</p>}
           <EvidenceFile path={`/activities/${sel.item.id}`} file={sel.item.file} onError={(m) => setSel((x) => ({ ...x, error: m }))} />
           {sel.item.status === 'diajukan' && <Textarea label="Catatan (wajib bila menolak)" value={sel.note} onChange={(e) => setSel({ ...sel, note: e.target.value })} />}
+          {sel.item.status === 'disetujui' && <Textarea label="Alasan pembatalan (wajib; poin direset dan mahasiswa diberi tahu)" value={sel.note} onChange={(e) => setSel({ ...sel, note: e.target.value })} />}
         </Modal>
       )}
     </>
