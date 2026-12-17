@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { DownloadSimple, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
+import { ClassComments } from '../components/ClassComments';
 import { Alert, Badge, Button, Field, Input, Modal, PageHeader, Select } from '../components/ui';
 import { firstErrors, Textarea } from './recordsShared';
 
@@ -95,6 +96,7 @@ function Item({ m, actions }) {
         </p>
       )}
       {err && <Alert>{err}</Alert>}
+      <ClassComments itemId={m.id} initialCount={m.commentCount} />
       {actions}
     </div>
   );

@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 17/12/2026 · v1.40.0 · Komentar pada materi dan tugas
+- Tiap materi dan tugas punya kolom komentar untuk Dosen pengampu dan Mahasiswa peserta (KRS disetujui), maksimal 1000 karakter. Selain mereka 404 (staf 403). Tidak bisa diubah atau dihapus; ikut terhapus bila materi atau tugasnya dihapus; ditutup di periode selesai.
+- Notifikasi: komentar Dosen ke peserta, komentar Mahasiswa ke Dosen. Dibatasi 20 kiriman per menit.
+- API `GET`/`POST /class-materials/{id}/comments`, respons materi memuat `commentCount`, izin baru `class_material.comment`, audit `class_material.comment` (tanpa isi).
+- **Migrasi baru:** tabel `class_comments`.
+- Tes: `ClassCommentTest` (baru, 7 tes).
+
 ### 17/12/2026 · v1.39.0 · Materi dan tugas terikat pertemuan, pertemuan tidak bisa dibatalkan
 - **Pertemuan:** pembatalan dihapus (tombol dan `DELETE /class-meetings/{id}`, kini 405). Pertemuan hanya bisa dipindah. Migrasi mengaktifkan lagi pertemuan yang sebelumnya dibatalkan.
 - **Materi dan tugas:** wajib menempel pada pertemuan di kelas yang sama (`meetingId`, 422 bila kosong atau milik kelas lain). Respons memuat `meetingId` dan `meetingNumber`. Form Dosen punya pilihan pertemuan; daftar menampilkan "Pertemuan N".

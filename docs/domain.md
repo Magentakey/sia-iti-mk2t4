@@ -77,5 +77,6 @@ Login dengan akun Google (`google_email`) dan TOTP authenticator tidak dipakai. 
 - Dosen pengampu menulis materi (teks dan tautan http/https) dan tugas (wajib bertenggat) untuk kelasnya; Mahasiswa dengan KRS disetujui membaca. Tenggat tanpa offset dibaca sebagai WIB dan disimpan UTC. Kelas di periode selesai terkunci. Maksimal 200 per kelas.
 - Sejak v1.39.0 setiap materi dan tugas wajib menempel pada satu pertemuan (1-16) di kelas yang sama.
 - Materi dan tugas disimpan di tabel terpisah (`class_materials`, `class_assignments`); jenisnya tidak bisa diubah.
+- Komentar (v1.40.0): tiap materi dan tugas punya komentar (maks. 1000 karakter) antara Dosen pengampu dan Mahasiswa peserta. Tidak bisa diubah atau dihapus lewat API, ikut terhapus bila induknya dihapus, ditutup di periode selesai.
 - Peserta diberi notifikasi saat materi atau tugas baru terbit dan saat tenggat tugas berubah. Belum ada pengumpulan tugas atau penilaian tugas.
 - Lampiran (v1.38.0): satu berkas per materi atau tugas, maksimal 5 MB, jenis dibatasi (pdf, Office, zip, txt, png, jpg) dan diperiksa dari isi berkas. Disimpan di disk privat dengan nama buatan server, hanya bisa diunduh Dosen pengampu dan Mahasiswa peserta, selalu sebagai unduhan.

@@ -233,7 +233,7 @@ class ClassMaterialController extends Controller
     /** Gabungan materi dan tugas beberapa kelas, terbaru di atas. */
     private function itemsOf(array $classIds): Collection
     {
-        $get = fn (string $model) => $model::with('meeting')->whereIn('class_id', $classIds)->get()->toBase();
+        $get = fn (string $model) => $model::with('meeting')->withCount('comments')->whereIn('class_id', $classIds)->get()->toBase();
 
         return $get(ClassMaterial::class)->concat($get(ClassAssignment::class))
             ->sortByDesc(fn (ClassMaterial $m) => $m->created_at?->format('Y-m-d H:i:s.u').$m->id)->values();
@@ -307,7 +307,7 @@ class ClassMaterialController extends Controller
     private function present(ClassMaterial $m): array
     {
         return [
-            'id' => $m->id, 'classId' => $m->class_id, 'meetingId' => $m->meeting_id, 'meetingNumber' => $m->meeting?->number, 'kind' => $m->kind, 'title' => $m->title, 'body' => $m->body, 'url' => $m->url,
+            'id' => $m->id, 'classId' => $m->class_id, 'meetingId' => $m->meeting_id, 'meetingNumber' => $m->meeting?->number, 'commentCount' => (int) ($m->comments_count ?? $m->comments()->count()), 'kind' => $m->kind, 'title' => $m->title, 'body' => $m->body, 'url' => $m->url,
             'dueAt' => $m->due_at?->toIso8601String(), 'createdAt' => $m->created_at?->toIso8601String(), 'updatedAt' => $m->updated_at?->toIso8601String(),
             'file' => $m->file_path ? ['name' => $m->file_name, 'size' => $m->file_size, 'mime' => $m->file_mime] : null,
         ];

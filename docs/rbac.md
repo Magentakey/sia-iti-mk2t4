@@ -47,6 +47,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `class_material.manage` | | ya | | | | |  |  |
 | `class_material.mine` | ya | | | | | |  |  |
 | `class_material.file` | ya | ya | | | | |  |  |
+| `class_material.comment` | ya | ya | | | | |  |  |
 | `lecturer.read` | | | ya | ya | ya | |  |  |
 | `user.manage` | | | | | ya | |  |  |
 | `audit.read` | | | | | ya | |  |  |
@@ -170,3 +171,5 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - Izin wave 4 yang berbeda dari rancangan awal: `final.view` dan `final.note` dipisah dari `final.read`/`final.advise` agar Dosen dan Mahasiswa bisa membuka TA miliknya tanpa izin daftar.
 
 Catatan v1.37.0: `class_material.manage` hanya membuka pintu; Dosen hanya mengelola materi dan tugas kelas yang ia ampu (kelas lain dijawab 404). Mahasiswa membaca lewat `class_material.mine`, terbatas pada kelas dengan KRS disetujui. `class_material.file` (unduh lampiran) dicek lagi di controller: hanya Dosen pengampu atau Mahasiswa peserta, selain itu 404. Staf dan Admin belum punya akses.
+
+Catatan v1.40.0: `class_material.comment` hanya membuka pintu; controller membatasi ke Dosen pengampu dan Mahasiswa peserta (selain itu 404).

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
 /** Tugas satu pertemuan. Perilaku sama dengan materi, tabelnya sendiri dan selalu bertenggat. */
 class ClassAssignment extends ClassMaterial
 {
@@ -12,6 +14,11 @@ class ClassAssignment extends ClassMaterial
     protected function casts(): array
     {
         return parent::casts() + ['allow_late' => 'boolean'];
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(ClassComment::class, 'assignment_id');
     }
 
     public function getKindAttribute(): string

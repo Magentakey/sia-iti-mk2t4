@@ -11,6 +11,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BiodataController;
+use App\Http\Controllers\ClassCommentController;
 use App\Http\Controllers\ClassMaterialController;
 use App\Http\Controllers\ClassOfferingController;
 use App\Http\Controllers\CourseController;
@@ -233,6 +234,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/class-materials/{id}/file', [ClassMaterialController::class, 'uploadFile'])->middleware('permission:class_material.manage');
         Route::delete('/class-materials/{id}/file', [ClassMaterialController::class, 'deleteFile'])->middleware('permission:class_material.manage');
         Route::get('/class-materials/{id}/file', [ClassMaterialController::class, 'downloadFile'])->middleware('permission:class_material.file');
+        Route::get('/class-materials/{id}/comments', [ClassCommentController::class, 'index'])->middleware('permission:class_material.comment');
+        Route::post('/class-materials/{id}/comments', [ClassCommentController::class, 'store'])->middleware(['permission:class_material.comment', 'throttle:20,1']);
         Route::get('/materials/mine', [ClassMaterialController::class, 'mine'])->middleware('permission:class_material.mine');
         Route::get('/schedule/academic', [ScheduleController::class, 'academic'])->middleware('permission:schedule.academic.read');
         Route::get('/schedule/learning', [ScheduleController::class, 'learning'])->middleware('permission:schedule.mine');

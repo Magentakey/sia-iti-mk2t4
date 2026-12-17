@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Materi atau tugas satu kelas (teks dan tautan). Ditulis oleh Dosen pengampu. */
 class ClassMaterial extends Model
@@ -18,6 +19,11 @@ class ClassMaterial extends Model
     protected function casts(): array
     {
         return ['due_at' => 'datetime'];
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(ClassComment::class, 'material_id');
     }
 
     public function meeting(): BelongsTo

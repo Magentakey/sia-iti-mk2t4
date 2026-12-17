@@ -2597,6 +2597,38 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /class-materials/{id}/comments:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Materi kelas]
+      operationId: listClassComments
+      summary: Komentar satu materi atau tugas (Dosen pengampu, Mahasiswa peserta)
+      responses:
+        '200': { description: 'Daftar komentar, terlama di atas' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Materi kelas]
+      operationId: createClassComment
+      summary: Kirim komentar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, maxLength: 1000 }
+      responses:
+        '201': { description: Dikirim }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /materials/mine:
     get:
       tags: [Materi kelas]
@@ -4356,6 +4388,7 @@ components:
         classId: { $ref: '#/components/schemas/Ulid' }
         meetingId: { $ref: '#/components/schemas/Ulid' }
         meetingNumber: { type: integer, nullable: true, minimum: 1, maximum: 16 }
+        commentCount: { type: integer, minimum: 0 }
         kind: { type: string, enum: [materi, tugas] }
         title: { type: string, maxLength: 150 }
         body: { type: string, nullable: true, maxLength: 5000 }
