@@ -2069,6 +2069,58 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /billing/invoices/{id}/installments:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Tagihan]
+      operationId: setInstallments
+      summary: Atur rencana cicilan (Staf Keuangan)
+      description: >
+        Sisa tagihan dibagi rata menjadi 2-6 cicilan (sisa rupiah ke cicilan pertama), jatuh tempo pertama hari ini atau setelahnya, jarak 7-120 hari. Mengganti rencana lama. Nominal cicilan ke-1 sudah memuat pembayaran yang masuk. 409 `invalid_status` (tagihan belum terbit atau sisa terlalu kecil), 409 `has_late_fee` (sudah ada denda), 409 `period_closed`. Mahasiswa diberi notifikasi. Audit `billing.installments.set`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [count, firstDueDate, intervalDays]
+              properties:
+                count: { type: integer, minimum: 2, maximum: 6 }
+                firstDueDate: { type: string, format: date }
+                intervalDays: { type: integer, minimum: 7, maximum: 120 }
+      responses:
+        '201':
+          description: Berhasil; detail tagihan memuat `installments` (seq, dueDate, amount, unpaid, state lunas|menunggu|terlambat, feeAmount, feeAppliedAt)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+    delete:
+      tags: [Tagihan]
+      operationId: clearInstallments
+      summary: Hapus rencana cicilan (Staf Keuangan)
+      description: Ditolak 409 `has_late_fee` bila sudah ada denda. Audit `billing.installments.clear`.
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+  /billing/invoices/{id}/late-fees:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Tagihan]
+      operationId: applyLateFees
+      summary: Terapkan denda cicilan terlambat (Staf Keuangan)
+      description: >
+        Denda satu kali per cicilan yang lewat jatuh tempo dan masih ada sisa: `billing.late_fee_percent` (bawaan 2%, `BILLING_LATE_FEE_PERCENT`) dari bagian yang belum dibayar, dibulatkan ke atas. Masuk tagihan sebagai komponen "Denda cicilan ke-N" dan menambah total. 409 `no_late_installment` bila tidak ada yang perlu didenda. Perintah terjadwal `billing:apply-late-fees` (harian 02:00) memakai aturan yang sama. Audit `billing.late_fee.apply`.
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
   /billing/invoices/{id}/cancel:
     parameters:
       - { $ref: '#/components/parameters/Id' }

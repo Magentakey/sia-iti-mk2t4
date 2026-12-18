@@ -273,6 +273,9 @@ Route::prefix('v1')->group(function () {
             Route::post('/billing/invoices/{id}/cancel', [BillingController::class, 'cancel']);
             Route::post('/billing/invoices/{id}/payments', [BillingController::class, 'pay']);
             Route::post('/billing/payments/{id}/reverse', [BillingController::class, 'reverse']);
+            Route::post('/billing/invoices/{id}/installments', [BillingController::class, 'setInstallments']);
+            Route::delete('/billing/invoices/{id}/installments', [BillingController::class, 'clearInstallments']);
+            Route::post('/billing/invoices/{id}/late-fees', [BillingController::class, 'applyLateFees']);
             Route::get('/billing/proofs', [PaymentProofController::class, 'index']);
             Route::get('/billing/proofs/{id}/file', [PaymentProofController::class, 'file']);
             Route::post('/billing/proofs/{id}/approve', [PaymentProofController::class, 'approve']);

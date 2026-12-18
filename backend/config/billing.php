@@ -13,4 +13,7 @@ return [
     ],
     /** Bukti yang masih menunggu per tagihan, supaya antrean Staf Keuangan tidak dibanjiri. */
     'max_pending_proofs' => 3,
+    /** Cicilan dan denda (v1.53.0): denda satu kali per cicilan, persen dari bagian cicilan yang belum dibayar saat lewat jatuh tempo. */
+    'max_installments' => 6,
+    'late_fee_percent' => (float) env('BILLING_LATE_FEE_PERCENT', 2),
 ];

@@ -3,6 +3,7 @@ import { api } from '../api';
 import QrCode from '../components/QrCode';
 import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader } from '../components/ui';
 import { useAuth } from '../auth/AuthContext';
+import BillingInstallments from './BillingInstallments';
 import { firstErrors } from './gradeShared';
 import { PAY_STATE, PROOF_STATUS, REGISTRATION_REASON, REGISTRATION_STATUS, downloadFile, fmtRp, todayIso } from './billingShared';
 
@@ -96,6 +97,8 @@ export default function BillingMinePage() {
             columns={[{ key: 'name', header: 'Komponen' }, { key: 'amount', header: 'Jumlah', num: true, render: (r) => fmtRp(r.amount) }]}
             rows={inv.items.map((it, i) => ({ ...it, id: `${inv.id}-${i}` }))}
           />
+          <BillingInstallments rows={inv.installments} />
+          {inv.installments?.some((c) => c.state === 'terlambat') && <Alert tone="warning">Ada cicilan yang melewati jatuh tempo. Denda dikenakan sekali per cicilan terlambat.</Alert>}
           {inv.payments.length > 0 && (
             <DataTable
               columns={[

@@ -5,6 +5,8 @@ namespace App\Support;
 use App\Models\AcademicPeriod;
 use App\Models\BillingWaiver;
 use App\Models\Invoice;
+use App\Models\InvoiceInstallment;
+use App\Models\InvoiceItem;
 use App\Models\User;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
@@ -55,5 +57,51 @@ class BillingRules
         if (self::blocksKrs($student, $period)) {
             throw new HttpResponseException(ApiResponse::error('Tagihan periode ini belum lunas. Selesaikan pembayaran atau hubungi Staf Keuangan.', 409, 'billing_unpaid'));
         }
+    }
+
+    /**
+     * Cicilan dengan status: pembayaran bersih dialokasikan berurutan ke cicilan (yang lebih awal lebih dulu).
+     * unpaid = bagian cicilan yang belum tertutup; state lunas, menunggu, atau terlambat (lewat jatuh tempo).
+     */
+    public static function installments(Invoice $invoice, int $paid, ?string $today = null): array
+    {
+        $today ??= now(config('academic.timezone'))->toDateString();
+        $cum = 0;
+
+        return $invoice->installments->map(function (InvoiceInstallment $c) use (&$cum, $paid, $today) {
+            $cum += $c->amount;
+            $unpaid = max(0, min($c->amount, $cum - $paid));
+            $due = $c->due_date->toDateString();
+
+            return [
+                'id' => $c->id, 'seq' => $c->seq, 'dueDate' => $due, 'amount' => $c->amount, 'unpaid' => $unpaid,
+                'state' => $unpaid === 0 ? 'lunas' : ($due < $today ? 'terlambat' : 'menunggu'),
+                'feeAmount' => $c->fee_amount, 'feeAppliedAt' => $c->fee_applied_at?->toIso8601String(),
+            ];
+        })->values()->all();
+    }
+
+    /** Denda sekali per cicilan yang lewat jatuh tempo dan masih ada sisa. Mengembalikan daftar denda yang baru dibuat. Panggil dalam transaksi. */
+    public static function applyLateFees(Invoice $invoice): array
+    {
+        $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+        if ($invoice->status !== Invoice::TERBIT || AcademicPeriod::whereKey($invoice->period_id)->value('status') === 'selesai') {
+            return [];
+        }
+        $percent = (float) config('billing.late_fee_percent');
+        $invoice->load('installments');
+        $created = [];
+        foreach (self::installments($invoice, self::paid($invoice->id)) as $row) {
+            if ($row['state'] !== 'terlambat' || $row['feeAmount'] !== null) {
+                continue;
+            }
+            $fee = max(1, (int) ceil($row['unpaid'] * $percent / 100));
+            InvoiceItem::create(['invoice_id' => $invoice->id, 'name' => "Denda cicilan ke-{$row['seq']}", 'amount' => $fee]);
+            InvoiceInstallment::whereKey($row['id'])->update(['fee_amount' => $fee, 'fee_applied_at' => now()]);
+            $invoice->increment('total', $fee);
+            $created[] = ['seq' => $row['seq'], 'amount' => $fee];
+        }
+
+        return $created;
     }
 }

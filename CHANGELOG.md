@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.53.0 · Cicilan dan denda tagihan
+- **Cicilan:** Staf Keuangan membuka tagihan terbit lalu **Atur cicilan**: jumlah (2-6), jatuh tempo pertama, dan jarak antar cicilan (7-120 hari). Sisa tagihan dibagi rata, sisa rupiah ke cicilan pertama (nominal cicilan ke-1 sudah memuat pembayaran yang masuk). Pembayaran tetap bebas nominal dan dialokasikan berurutan ke cicilan; status cicilan (lunas, menunggu, terlambat) dihitung server. Bisa diganti atau dihapus selama belum ada denda. Mahasiswa diberi notifikasi dan melihat tabel Cicilan di Tagihan saya.
+- **Denda:** satu kali per cicilan yang lewat jatuh tempo dan masih ada sisa, besarnya `billing.late_fee_percent` (bawaan 2%, env `BILLING_LATE_FEE_PERCENT`) dari bagian yang belum dibayar, dibulatkan ke atas. Masuk tagihan sebagai komponen **Denda cicilan ke-N** dan menambah total (status lunas dan blokir KRS mengikuti). Diterapkan lewat tombol **Terapkan denda** atau perintah harian `billing:apply-late-fees` (02:00). Periode selesai tidak didenda.
+- **API:** `POST|DELETE /billing/invoices/{id}/installments`, `POST /billing/invoices/{id}/late-fees`; `installments` ada di detail tagihan dan `GET /billing/mine`. Tanpa izin baru (`billing.manage`). Audit `billing.installments.set|clear`, `billing.late_fee.apply`. **Migrasi baru:** tabel `invoice_installments`.
+- Asumsi (perlu disetujui tim): denda persen tetap, sekali per cicilan, tidak berbunga; denda yang sudah terbit tidak bisa dibatalkan (rencana dikunci); mahasiswa tidak mengajukan cicilan sendiri.
+- Tes: `BillingInstallmentTest` (baru, 5 tes: rencana dan tampilan mahasiswa, alokasi pembayaran dan hak akses, denda sekali dan penguncian, perintah terjadwal, validasi dan hapus). Lint 0 error, build lulus.
+
 ### 18/12/2026 · v1.52.0 · Bukti transfer tagihan
 - **Rekening tujuan:** di halaman Tagihan saya, tombol **Transfer bank dan kirim bukti** menampilkan rekening contoh (BNI `0123456789` a.n. Institut Teknologi dan Informasi (CONTOH)), sisa tagihan, dan berita transfer. Bawaan hanya contoh demo dengan peringatan; isi rekening sungguhan lewat `BILLING_BANK_NAME`, `BILLING_BANK_ACCOUNT`, `BILLING_BANK_HOLDER`, `BILLING_BANK_DEMO=false` di `.env` (config baru `billing.php`).
 - **Mahasiswa:** mengirim bukti (jumlah, tanggal transfer, nama dan bank pengirim, catatan, berkas pdf/jpg/png maksimal 5 MB, jenis dari isi berkas) untuk tagihan terbit miliknya. Maksimal 3 bukti menunggu per tagihan, nominal tidak boleh melebihi sisa tagihan, tagihan lunas ditolak. Bukti yang masih menunggu bisa ditarik (berkas ikut terhapus). Status bukti dan alasan penolakan terlihat di bawah tagihan.

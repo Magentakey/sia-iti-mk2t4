@@ -3,6 +3,7 @@ import { Eye, Plus, Trash } from '@phosphor-icons/react';
 import { api } from '../api';
 import RefSelect from '../components/RefSelect';
 import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import BillingInstallments from './BillingInstallments';
 import BillingProofsTab from './BillingProofsTab';
 import { BillingSummaryTable } from './BillingSummary';
 import { INVOICE_STATUS, METHOD_OPTIONS, PAY_STATE, fmtRp, periodLabel, todayIso } from './billingShared';
@@ -98,6 +99,15 @@ function InvoicesTab() {
     }
   }
 
+  async function removePlan() {
+    setDetail((d) => ({ ...d, saving: true, error: '' }));
+    try {
+      const res = await api(`/billing/invoices/${detail.inv.id}/installments`, { method: 'DELETE' });
+      setNotice('Rencana cicilan dihapus.'); load();
+      setDetail((d) => ({ ...d, inv: res.data, saving: false }));
+    } catch (err) { setDetail((d) => ({ ...d, saving: false, error: err.message })); }
+  }
+
   const inv = detail?.inv;
   const columns = [
     { key: 'studentName', header: 'Mahasiswa', render: (r) => `${r.studentIdentity || '-'} ${r.studentName}` },
@@ -158,6 +168,7 @@ function InvoicesTab() {
             {inv.cancelReason && <Alert tone="warning">Dibatalkan: {inv.cancelReason}</Alert>}
             <DataTable columns={[{ key: 'name', header: 'Komponen' }, { key: 'amount', header: 'Jumlah', num: true, render: (r) => fmtRp(r.amount) }]}
               rows={inv.items.map((it, i) => ({ ...it, id: `i${i}` }))} />
+            <BillingInstallments rows={inv.installments} />
             <DataTable
               columns={[
                 { key: 'paidAt', header: 'Tanggal' },
@@ -170,12 +181,30 @@ function InvoicesTab() {
               rows={inv.payments} empty="Belum ada pembayaran."
             />
 
-            {inv.status === 'terbit' && !detail.pay && !detail.reverse && !detail.cancel && !detail.waiver && (
+            {inv.status === 'terbit' && !detail.pay && !detail.plan && !detail.reverse && !detail.cancel && !detail.waiver && (
               <div className="toolbar">
                 {inv.remaining > 0 && <Button onClick={() => setDetail({ ...detail, pay: { amount: String(inv.remaining), paidAt: todayIso(), method: 'transfer', reference: '', note: '' }, error: '' })}>Catat pembayaran</Button>}
+                {inv.remaining > 0 && <Button variant="secondary" onClick={() => setDetail({ ...detail, plan: { count: '3', firstDueDate: todayIso(), intervalDays: '30' }, error: '' })}>{inv.installments?.length ? 'Ganti cicilan' : 'Atur cicilan'}</Button>}
+                {inv.installments?.some((c) => c.state === 'terlambat' && !c.feeAmount) && <Button variant="secondary" disabled={detail.saving} onClick={() => act(`/billing/invoices/${inv.id}/late-fees`, {}, 'Denda diterapkan.', {})}>Terapkan denda</Button>}
+                {inv.installments?.length > 0 && !inv.installments.some((c) => c.feeAmount) && <Button variant="secondary" disabled={detail.saving} onClick={removePlan}>Hapus cicilan</Button>}
                 {!inv.waiverId && inv.state !== 'lunas' && <Button variant="secondary" onClick={() => setDetail({ ...detail, waiver: { reason: '' }, error: '' })}>Beri dispensasi KRS</Button>}
                 <Button variant="secondary" onClick={() => setDetail({ ...detail, cancel: { reason: '' }, error: '' })}>Batalkan tagihan</Button>
               </div>
+            )}
+
+            {detail.plan && (
+              <form className="form-grid" noValidate onSubmit={(e) => {
+                e.preventDefault();
+                act(`/billing/invoices/${inv.id}/installments`, { count: Number(detail.plan.count), firstDueDate: detail.plan.firstDueDate, intervalDays: Number(detail.plan.intervalDays) }, 'Rencana cicilan disimpan.', { plan: null });
+              }}>
+                <Input label="Jumlah cicilan" type="number" min="2" max="6" value={detail.plan.count} onChange={(e) => setDetail({ ...detail, plan: { ...detail.plan, count: e.target.value } })} hint="2 sampai 6. Sisa tagihan dibagi rata." />
+                <Input label="Jatuh tempo pertama" type="date" min={todayIso()} value={detail.plan.firstDueDate} onChange={(e) => setDetail({ ...detail, plan: { ...detail.plan, firstDueDate: e.target.value } })} />
+                <Input label="Jarak antar cicilan (hari)" type="number" min="7" max="120" value={detail.plan.intervalDays} onChange={(e) => setDetail({ ...detail, plan: { ...detail.plan, intervalDays: e.target.value } })} />
+                <div className="toolbar">
+                  <Button type="submit" disabled={detail.saving}>{detail.saving ? 'Menyimpan...' : 'Simpan cicilan'}</Button>
+                  <Button variant="secondary" type="button" onClick={() => setDetail({ ...detail, plan: null })}>Batal</Button>
+                </div>
+              </form>
             )}
 
             {detail.pay && (

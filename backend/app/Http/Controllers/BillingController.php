@@ -23,6 +23,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -207,7 +208,7 @@ class BillingController extends Controller
 
     public function show(Request $request, string $id): JsonResponse
     {
-        $invoice = Invoice::with(['student', 'period', 'items', 'payments.recorder'])->findOrFail($id);
+        $invoice = Invoice::with(['student', 'period', 'items', 'payments.recorder', 'installments'])->findOrFail($id);
 
         return ApiResponse::success($this->detail($invoice));
     }
@@ -382,7 +383,7 @@ class BillingController extends Controller
         $request->validate(['periodId' => ['sometimes', 'string', 'ulid']]);
         $student = $request->user();
 
-        $invoices = Invoice::with(['period', 'items', 'payments', 'proofs'])->where('student_id', $student->id)->where('status', Invoice::TERBIT)
+        $invoices = Invoice::with(['period', 'items', 'payments', 'proofs', 'installments'])->where('student_id', $student->id)->where('status', Invoice::TERBIT)
             ->when($request->query('periodId'), fn ($q, $v) => $q->where('period_id', $v))
             ->orderByDesc('created_at')->get();
         $waivers = BillingWaiver::where('student_id', $student->id)->pluck('period_id')->flip();
@@ -394,6 +395,7 @@ class BillingController extends Controller
                 'id' => $i->id, 'periodId' => $i->period_id, 'periodLabel' => $i->period ? "{$i->period->academic_year} {$i->period->semester}" : null,
                 'total' => $i->total, 'paid' => $paid, 'remaining' => max(0, $i->total - $paid), 'state' => BillingRules::state($i->total, $paid),
                 'waiver' => $waivers->has($i->period_id),
+                'installments' => BillingRules::installments($i, $paid),
                 'items' => $i->items->sortBy('name')->values()->map(fn ($it) => ['name' => $it->name, 'amount' => $it->amount])->all(),
                 'payments' => $i->payments->sortBy('created_at')->values()->map(fn (Payment $p) => [
                     'kind' => $p->kind, 'amount' => $p->amount, 'paidAt' => $p->paid_at?->toDateString(), 'method' => $p->method, 'reference' => $p->reference,
@@ -509,6 +511,91 @@ class BillingController extends Controller
         ]);
     }
 
+    // ---- Cicilan dan denda (v1.53.0) ----
+
+    /** Membuat atau mengganti rencana cicilan: nominal dibagi rata (sisa rupiah ke cicilan pertama), jatuh tempo berjarak tetap. */
+    public function setInstallments(Request $request, string $id): JsonResponse
+    {
+        $today = now(config('academic.timezone'))->toDateString();
+        $input = $request->validate([
+            'count' => ['required', 'integer', 'min:2', 'max:'.config('billing.max_installments')],
+            'firstDueDate' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$today],
+            'intervalDays' => ['required', 'integer', 'min:7', 'max:120'],
+        ]);
+
+        return DB::transaction(function () use ($request, $id, $input) {
+            $invoice = Invoice::whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($invoice->status !== Invoice::TERBIT) {
+                return ApiResponse::error('Cicilan hanya untuk tagihan yang sudah terbit.', 409, 'invalid_status');
+            }
+            $this->assertPeriodOpen($invoice->period_id);
+            if ($invoice->installments()->whereNotNull('fee_applied_at')->exists()) {
+                return ApiResponse::error('Rencana cicilan tidak dapat diganti karena sudah ada denda.', 409, 'has_late_fee');
+            }
+            $remaining = $invoice->total - BillingRules::paid($invoice->id);
+            if ($remaining < $input['count']) {
+                return ApiResponse::error('Sisa tagihan terlalu kecil untuk dicicil.', 409, 'invalid_status');
+            }
+            $base = intdiv($remaining, $input['count']);
+            $first = $remaining - $base * ($input['count'] - 1);
+            $paid = BillingRules::paid($invoice->id);
+            $invoice->installments()->delete();
+            // Cicilan menutup total tagihan: nominal = sisa, tetapi alokasi dihitung dari total, jadi tambahkan terbayar ke cicilan pertama.
+            for ($n = 1; $n <= $input['count']; $n++) {
+                $invoice->installments()->create([
+                    'seq' => $n, 'amount' => ($n === 1 ? $first + $paid : $base),
+                    'due_date' => Carbon::parse($input['firstDueDate'])->addDays($input['intervalDays'] * ($n - 1))->toDateString(),
+                ]);
+            }
+            Audit::record('billing.installments.set', actor: $request->user(), request: $request, objectType: 'invoice', objectId: $invoice->id,
+                new: ['count' => $input['count'], 'firstDueDate' => $input['firstDueDate'], 'intervalDays' => $input['intervalDays'], 'remaining' => $remaining]);
+            Notifier::safely(fn () => Notifier::send($invoice->student_id, 'tagihan', 'Rencana cicilan tagihan',
+                "Tagihan Anda dicicil {$input['count']} kali, jatuh tempo pertama {$input['firstDueDate']}. Keterlambatan dikenai denda.", '/tagihan'));
+
+            return ApiResponse::success($this->detail($invoice->fresh(['student', 'period', 'items', 'payments.recorder', 'installments'])), 'Rencana cicilan disimpan.', 201);
+        });
+    }
+
+    public function clearInstallments(Request $request, string $id): JsonResponse
+    {
+        return DB::transaction(function () use ($request, $id) {
+            $invoice = Invoice::whereKey($id)->lockForUpdate()->firstOrFail();
+            $this->assertPeriodOpen($invoice->period_id);
+            if ($invoice->installments()->whereNotNull('fee_applied_at')->exists()) {
+                return ApiResponse::error('Rencana cicilan tidak dapat dihapus karena sudah ada denda.', 409, 'has_late_fee');
+            }
+            $count = $invoice->installments()->delete();
+            Audit::record('billing.installments.clear', actor: $request->user(), request: $request, objectType: 'invoice', objectId: $invoice->id, old: ['count' => $count]);
+
+            return ApiResponse::success($this->detail($invoice->fresh(['student', 'period', 'items', 'payments.recorder', 'installments'])), 'Rencana cicilan dihapus.');
+        });
+    }
+
+    /** Menerapkan denda pada cicilan yang terlambat (manual; perintah terjadwal memakai aturan yang sama). */
+    public function applyLateFees(Request $request, string $id): JsonResponse
+    {
+        return DB::transaction(function () use ($request, $id) {
+            $invoice = Invoice::findOrFail($id);
+            $created = BillingRules::applyLateFees($invoice);
+            if ($created === []) {
+                return ApiResponse::error('Tidak ada cicilan terlambat yang belum didenda.', 409, 'no_late_installment');
+            }
+            self::auditLateFees($invoice, $created, $request);
+
+            return ApiResponse::success($this->detail($invoice->fresh(['student', 'period', 'items', 'payments.recorder', 'installments'])), 'Denda diterapkan.');
+        });
+    }
+
+    /** Audit dan notifikasi untuk denda baru (dipakai manual dan perintah terjadwal). */
+    public static function auditLateFees(Invoice $invoice, array $created, ?Request $request = null): void
+    {
+        $sum = array_sum(array_column($created, 'amount'));
+        Audit::record('billing.late_fee.apply', actor: $request?->user(), request: $request, objectType: 'invoice', objectId: $invoice->id,
+            new: ['fees' => $created, 'sum' => $sum]);
+        Notifier::safely(fn () => Notifier::send($invoice->student_id, 'tagihan', 'Denda keterlambatan cicilan',
+            'Denda Rp'.number_format($sum, 0, ',', '.').' ditambahkan karena cicilan melewati jatuh tempo.', '/tagihan'));
+    }
+
     // ---- Pembantu ----
 
     private function assertPeriodOpen(string $periodId): void
@@ -558,6 +645,7 @@ class BillingController extends Controller
             'cancelReason' => $i->cancel_reason,
             'cancelledAt' => $i->cancelled_at?->toIso8601String(),
             'waiverId' => $waiver?->id,
+            'installments' => BillingRules::installments($i, $paid),
             'items' => $i->items->sortBy('name')->values()->map(fn (InvoiceItem $it) => ['name' => $it->name, 'amount' => $it->amount])->all(),
             'payments' => $i->payments->sortBy('created_at')->values()->map(fn (Payment $p) => [
                 'id' => $p->id, 'kind' => $p->kind, 'amount' => $p->amount, 'paidAt' => $p->paid_at?->toDateString(), 'method' => $p->method,

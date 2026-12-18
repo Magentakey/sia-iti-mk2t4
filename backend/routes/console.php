@@ -13,3 +13,6 @@ Schedule::command('calendar:sync-holidays')->dailyAt('01:00')->onOneServer();
 
 // Pengingat jadwal akademik (H-1) dan pembelajaran (2 jam sebelum). Butuh `php artisan schedule:work` atau cron schedule:run tiap menit.
 Schedule::command('notifications:remind')->everyFiveMinutes()->onOneServer()->withoutOverlapping();
+
+// Denda cicilan terlambat diterapkan setiap hari (v1.53.0).
+Schedule::command('billing:apply-late-fees')->dailyAt('02:00')->onOneServer();

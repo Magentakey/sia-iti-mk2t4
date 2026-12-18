@@ -34,7 +34,7 @@ Ringkasan untuk kerja harian, diambil dari rancangan dan lembar STRIDE. Nomor BR
 - Pembayaran dicatat manual oleh Staf Keuangan (nominal, tanggal, metode, nomor bukti unik). Tidak boleh melebihi sisa tagihan. Pembayaran tidak diubah atau dihapus; salah catat dibalik dengan entri pembalikan beralasan, sekali per pembayaran. Status belum bayar, sebagian, atau lunas selalu dihitung server dari pembayaran.
 - Tagihan terbit yang belum lunas memblokir pengajuan KRS periode itu (409 `billing_unpaid`) kecuali Staf Keuangan memberi dispensasi beralasan. Tanpa tagihan terbit, KRS tidak diblokir.
 - Mahasiswa melihat tagihan terbit miliknya; Staf Akademik dan Staf Prodi hanya status lunas atau belum; Pimpinan hanya agregat.
-- Belum ada: unggah bukti, cicilan terjadwal, denda, dan integrasi payment gateway.
+- Belum ada: integrasi payment gateway (bukti transfer sejak v1.52.0, cicilan dan denda sejak v1.53.0).
 
 ## Semester, prasyarat, dan tiga jenis jadwal (v1.23.0)
 - Semester mahasiswa = (tahun mulai periode dikurangi angkatan) kali 2, ditambah 1 untuk ganjil atau 2 untuk genap. Angkatan (`users.entry_year`) diisi Admin; bila kosong aturan semester tidak diterapkan.
