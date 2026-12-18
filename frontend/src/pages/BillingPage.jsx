@@ -3,6 +3,7 @@ import { Eye, Plus, Trash } from '@phosphor-icons/react';
 import { api } from '../api';
 import RefSelect from '../components/RefSelect';
 import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import BillingProofsTab from './BillingProofsTab';
 import { BillingSummaryTable } from './BillingSummary';
 import { INVOICE_STATUS, METHOD_OPTIONS, PAY_STATE, fmtRp, periodLabel, todayIso } from './billingShared';
 import { firstErrors } from './gradeShared';
@@ -10,6 +11,7 @@ import { fmtDate } from './krsShared';
 
 const TABS = [
   ['tagihan', 'Tagihan'],
+  ['bukti', 'Bukti transfer'],
   ['tarif', 'Tarif'],
   ['dispensasi', 'Dispensasi KRS'],
   ['ringkasan', 'Ringkasan'],
@@ -30,6 +32,7 @@ export default function BillingPage() {
         ))}
       </div>
       {tab === 'tagihan' && <InvoicesTab />}
+      {tab === 'bukti' && <BillingProofsTab />}
       {tab === 'tarif' && <RatesTab />}
       {tab === 'dispensasi' && <WaiversTab />}
       {tab === 'ringkasan' && <BillingSummaryTable />}

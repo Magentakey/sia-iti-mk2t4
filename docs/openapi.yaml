@@ -2284,6 +2284,161 @@ paths:
         '409':
           description: "`already_paid`"
 
+  /billing/mine/bank:
+    get:
+      tags: [Tagihan]
+      operationId: getBillingBankAccount
+      summary: Rekening tujuan transfer (Mahasiswa)
+      description: >
+        Mengembalikan `bankName`, `accountNumber`, `accountName`, dan `demo`. Nilai bawaan hanya contoh (config `billing.bank`, diisi lewat `.env`); `demo: true` berarti bukan rekening sungguhan.
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /billing/mine/{id}/proofs:
+    post:
+      tags: [Tagihan]
+      operationId: submitPaymentProof
+      summary: Kirim bukti transfer untuk tagihan sendiri (Mahasiswa)
+      description: >
+        `multipart/form-data`: `amount` (1 sampai sisa tagihan), `transferredAt` (Y-m-d, tidak di masa depan), `senderName` (3-100), `senderBank` dan `note` (opsional), `file` (pdf, jpg, png; maksimal 5 MB; jenis dari isi berkas). Hanya tagihan `terbit` milik sendiri (lainnya 404). Status awal `menunggu`; pembayaran baru tercatat setelah Staf Keuangan menerima. Respons tidak memuat path berkas. Maksimal 3 bukti menunggu per tagihan (409 `too_many_pending`), sudah lunas 409 `already_paid`. Dibatasi 10 permintaan per menit.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Ulid' } }
+      responses:
+        '201':
+          description: Terkirim
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`invalid_status`, `already_paid`, `too_many_pending`"
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /billing/mine/proofs/{id}:
+    delete:
+      tags: [Tagihan]
+      operationId: withdrawPaymentProof
+      summary: Tarik bukti transfer yang masih menunggu (Mahasiswa)
+      description: Hanya milik sendiri dan berstatus `menunggu` (sudah diputuskan 409 `locked`). Berkas ikut terhapus.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Ulid' } }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`locked`"
+
+  /billing/mine/proofs/{id}/file:
+    get:
+      tags: [Tagihan]
+      operationId: downloadMyPaymentProof
+      summary: Unduh bukti transfer sendiri (Mahasiswa)
+      description: Selalu diunduh (`Content-Disposition`), dengan `X-Content-Type-Options` nosniff. Milik orang lain 404.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Ulid' } }
+      responses:
+        '200':
+          description: Berkas
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /billing/proofs:
+    get:
+      tags: [Tagihan]
+      operationId: listPaymentProofs
+      summary: Daftar bukti transfer (Staf Keuangan)
+      description: Filter `status` (`menunggu` bawaan, `diterima`, `ditolak`, `semua`), paling lama di atas, maksimal 200. Memuat nama mahasiswa, periode, dan `invoiceRemaining`.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [menunggu, diterima, ditolak, semua] } }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /billing/proofs/{id}/file:
+    get:
+      tags: [Tagihan]
+      operationId: downloadPaymentProof
+      summary: Unduh bukti transfer (Staf Keuangan)
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Ulid' } }
+      responses:
+        '200':
+          description: Berkas
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /billing/proofs/{id}/approve:
+    post:
+      tags: [Tagihan]
+      operationId: approvePaymentProof
+      summary: Terima bukti transfer dan catat pembayaran (Staf Keuangan)
+      description: >
+        Membuat pembayaran `transfer` sebesar nominal bukti dengan nomor bukti `TF-...`. Sudah diputuskan 409 `already_decided`; nominal melebihi sisa tagihan saat ini 409 `exceeds_remaining`. Mahasiswa diberi notifikasi. Audit `billing.proof.approve`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Ulid' } }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`already_decided`, `exceeds_remaining`, `invalid_status`"
+
+  /billing/proofs/{id}/reject:
+    post:
+      tags: [Tagihan]
+      operationId: rejectPaymentProof
+      summary: Tolak bukti transfer (Staf Keuangan)
+      description: Field `note` wajib (3-500 karakter) dan dibaca Mahasiswa. Tidak mencatat pembayaran. Audit `billing.proof.reject`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Ulid' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`already_decided`"
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /registration/mine:
     get:
       tags: [Tagihan]

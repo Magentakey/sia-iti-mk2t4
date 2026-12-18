@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.52.0 · Bukti transfer tagihan
+- **Rekening tujuan:** di halaman Tagihan saya, tombol **Transfer bank dan kirim bukti** menampilkan rekening contoh (BNI `0123456789` a.n. Institut Teknologi dan Informasi (CONTOH)), sisa tagihan, dan berita transfer. Bawaan hanya contoh demo dengan peringatan; isi rekening sungguhan lewat `BILLING_BANK_NAME`, `BILLING_BANK_ACCOUNT`, `BILLING_BANK_HOLDER`, `BILLING_BANK_DEMO=false` di `.env` (config baru `billing.php`).
+- **Mahasiswa:** mengirim bukti (jumlah, tanggal transfer, nama dan bank pengirim, catatan, berkas pdf/jpg/png maksimal 5 MB, jenis dari isi berkas) untuk tagihan terbit miliknya. Maksimal 3 bukti menunggu per tagihan, nominal tidak boleh melebihi sisa tagihan, tagihan lunas ditolak. Bukti yang masih menunggu bisa ditarik (berkas ikut terhapus). Status bukti dan alasan penolakan terlihat di bawah tagihan.
+- **Staf Keuangan:** tab baru **Bukti transfer** (bawaan menunggu verifikasi; filter diterima, ditolak, semua), unduh bukti, **Terima** atau **Tolak** (alasan wajib). Menerima membuat pembayaran metode transfer (nomor bukti `TF-...`, tanggal = tanggal transfer) sehingga status lunas, blokir KRS, dan laporan ikut berubah; bila nominal bukti melebihi sisa tagihan saat diterima dijawab 409 `exceeds_remaining`. Mahasiswa diberi notifikasi; Staf Keuangan diberi tahu saat ada bukti baru.
+- **Keamanan:** nama berkas di disk dibuat server (disk privat), selalu diunduh dengan `nosniff`, bukti milik orang lain 404, kirim dibatasi 10 per menit, respons tanpa path. Audit `billing.proof.submit`, `.approve`, `.reject`, `.withdraw`. Pembayaran tetap tidak pernah diubah atau dihapus (salah catat tetap lewat pembalikan).
+- **API:** `GET /billing/mine/bank`, `POST /billing/mine/{id}/proofs`, `DELETE /billing/mine/proofs/{id}`, `GET /billing/mine/proofs/{id}/file`, `GET /billing/proofs`, `GET /billing/proofs/{id}/file`, `POST /billing/proofs/{id}/approve|reject`; `GET /billing/mine` memuat `proofs` per tagihan. Tanpa izin baru (`billing.own`, `billing.manage`). **Migrasi baru:** tabel `payment_proofs`.
+- Tes: `PaymentProofTest` (baru, 8 tes: kirim dan rekening, validasi dan batas menunggu, terima membuat pembayaran, melebihi sisa, tolak wajib alasan, tarik, akses berkas dan peran, tagihan tidak terbit atau lunas). Lint 0 error, build lulus.
+
 ### 18/12/2026 · v1.51.0 · Seeder kelas ramai: peserta, tugas per pertemuan, dan kiriman
 - **`DemoKelasSeeder` (baru, opsional):** `php artisan db:seed --class=DemoKelasSeeder`. Aman dijalankan ulang. Tidak dipanggil oleh `DatabaseSeeder`, jadi tes dan produksi tidak terpengaruh.
 - **Peserta:** setiap kelas periode aktif berdosen diisi sampai paling sedikit 6 peserta (menghormati kuota) dari 24 akun baru (`mhsklsti01-12`, `mhsklssi01-12`, sandi `password`) dengan KRS disetujui.

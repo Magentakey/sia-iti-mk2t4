@@ -34,6 +34,11 @@ class Invoice extends Model
         return $this->belongsTo(AcademicPeriod::class, 'period_id');
     }
 
+    public function proofs(): HasMany
+    {
+        return $this->hasMany(PaymentProof::class)->orderBy('created_at');
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(InvoiceItem::class);

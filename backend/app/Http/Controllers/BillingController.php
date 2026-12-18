@@ -9,6 +9,7 @@ use App\Models\BillingWaiver;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\Payment;
+use App\Models\PaymentProof;
 use App\Models\StudentStatusRequest;
 use App\Models\StudyProgram;
 use App\Models\User;
@@ -381,7 +382,7 @@ class BillingController extends Controller
         $request->validate(['periodId' => ['sometimes', 'string', 'ulid']]);
         $student = $request->user();
 
-        $invoices = Invoice::with(['period', 'items', 'payments'])->where('student_id', $student->id)->where('status', Invoice::TERBIT)
+        $invoices = Invoice::with(['period', 'items', 'payments', 'proofs'])->where('student_id', $student->id)->where('status', Invoice::TERBIT)
             ->when($request->query('periodId'), fn ($q, $v) => $q->where('period_id', $v))
             ->orderByDesc('created_at')->get();
         $waivers = BillingWaiver::where('student_id', $student->id)->pluck('period_id')->flip();
@@ -397,6 +398,7 @@ class BillingController extends Controller
                 'payments' => $i->payments->sortBy('created_at')->values()->map(fn (Payment $p) => [
                     'kind' => $p->kind, 'amount' => $p->amount, 'paidAt' => $p->paid_at?->toDateString(), 'method' => $p->method, 'reference' => $p->reference,
                 ])->all(),
+                'proofs' => $i->proofs->map(fn (PaymentProof $p) => PaymentProofController::present($p))->values()->all(),
             ];
         })->values()->all());
     }

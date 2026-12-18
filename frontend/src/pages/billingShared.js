@@ -1,3 +1,5 @@
+import { api } from '../api';
+
 export const fmtRp = (v) => (v === null || v === undefined ? '-' : `Rp ${Number(v).toLocaleString('id-ID')}`);
 
 export const PAY_STATE = {
@@ -35,3 +37,22 @@ export const METHOD_OPTIONS = [
 export const periodLabel = (o) => `${o.academicYear} ${o.semester}`;
 
 export const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+
+export const PROOF_STATUS = {
+  menunggu: ['Menunggu verifikasi', 'warning'],
+  diterima: ['Diterima', 'success'],
+  ditolak: ['Ditolak', 'danger'],
+};
+
+/** Unduh berkas lewat API (butuh token), lalu simpan sebagai berkas. */
+export async function downloadFile(path, name) {
+  const blob = await api(path, { as: 'blob' });
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(href);
+}
