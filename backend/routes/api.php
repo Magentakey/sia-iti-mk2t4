@@ -24,6 +24,7 @@ use App\Http\Controllers\DemoSwitchController;
 use App\Http\Controllers\EvaluationController;
 use App\Http\Controllers\EvidenceFileController;
 use App\Http\Controllers\ExamCardController;
+use App\Http\Controllers\ExamExemptionController;
 use App\Http\Controllers\ExamSessionController;
 use App\Http\Controllers\FinalProjectController;
 use App\Http\Controllers\GradeController;
@@ -158,6 +159,11 @@ Route::prefix('v1')->group(function () {
         Route::get('/class-offerings/{id}/evaluation', [EvaluationController::class, 'result'])->middleware('permission:evaluation.read');
         Route::get('/exam-card/mine', [ExamCardController::class, 'mine'])->middleware('permission:exam_card.own');
         Route::get('/exam-sessions', [ExamSessionController::class, 'index'])->middleware('permission:exam.schedule.read');
+        Route::get('/class-offerings/{id}/exam-sessions/{kind}/participants', [ExamExemptionController::class, 'participants'])->middleware('permission:exam.schedule.read');
+        Route::middleware('permission:exam.exemption.manage')->group(function () {
+            Route::put('/class-offerings/{id}/exam-sessions/{kind}/exemptions/{studentId}', [ExamExemptionController::class, 'grant']);
+            Route::delete('/class-offerings/{id}/exam-sessions/{kind}/exemptions/{studentId}', [ExamExemptionController::class, 'revoke']);
+        });
         Route::middleware('permission:exam.schedule.manage')->group(function () {
             Route::put('/class-offerings/{id}/exam-sessions/{kind}', [ExamSessionController::class, 'save']);
             Route::delete('/class-offerings/{id}/exam-sessions/{kind}', [ExamSessionController::class, 'destroy']);

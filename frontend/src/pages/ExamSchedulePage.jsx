@@ -21,6 +21,7 @@ export default function ExamSchedulePage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
+  const [pesertaOf, setPesertaOf] = useState(null);
 
   useEffect(() => {
     api(`/exam-sessions?kind=${kind}`).then((r) => { setD(r.data); setError(''); }).catch((e) => setError(e.message));
@@ -67,6 +68,7 @@ export default function ExamSchedulePage() {
     { key: 'time', header: 'Jam', render: (r) => (r.session ? `${r.session.startTime}-${r.session.endTime}` : '-') },
     { key: 'room', header: 'Ruang', render: (r) => r.session?.roomCode || '-' },
     { key: 'proctor', header: 'Pengawas', render: (r) => r.session?.proctorName || '-' },
+    { key: 'list', header: 'Daftar peserta', render: (r) => <Button variant="secondary" onClick={() => setPesertaOf(r)}>Lihat</Button> },
     { key: 'role', header: 'Peran', render: (r) => (<>{r.isLecturer && <Badge tone="neutral">Pengampu</Badge>}{r.isProctor && <Badge tone="success">Pengawas</Badge>}</>) },
   ];
   if (canManage) {
@@ -106,6 +108,81 @@ export default function ExamSchedulePage() {
             options={[{ value: '', label: 'Belum ditetapkan' }, ...(d.options?.proctors || []).map((u) => ({ value: u.id, label: u.name }))]} />
         </Modal>
       )}
+      {pesertaOf && <ParticipantsModal row={pesertaOf} kind={kind} onClose={() => setPesertaOf(null)} />}
     </>
+  );
+}
+
+const STATUS = {
+  memenuhi: ['Memenuhi', 'success'], kurang: ['Presensi kurang, diblokir', 'danger'],
+  dispensasi: ['Diizinkan ikut', 'warning'], belum_dinilai: ['Belum ada pertemuan selesai', 'neutral'],
+};
+
+/** Daftar peserta ujian satu kelas dengan keterangan presensi; yang kurang bisa diizinkan atau dicabut izinnya. Kontrak: GET .../exam-sessions/{kind}/participants, PUT dan DELETE .../exemptions/{studentId}. */
+function ParticipantsModal({ row, kind, onClose }) {
+  const base = `/class-offerings/${row.classId}/exam-sessions/${kind}`;
+  const [d, setD] = useState(null);
+  const [tick, setTick] = useState(0);
+  const [error, setError] = useState('');
+  const [grant, setGrant] = useState(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api(`${base}/participants`).then((r) => { setD(r.data); setError(''); }).catch((e) => setError(e.message));
+  }, [base, tick]);
+
+  async function submit() {
+    setBusy(true);
+    try {
+      await api(`${base}/exemptions/${grant.studentId}`, { method: 'PUT', body: { reason } });
+      setGrant(null);
+      setReason('');
+      setTick((t) => t + 1);
+    } catch (err) {
+      setError(err.payload?.error?.details?.reason?.[0] || err.message);
+    }
+    setBusy(false);
+  }
+
+  async function revoke(p) {
+    if (!window.confirm(`Cabut izin ${p.name}? Mahasiswa kembali diblokir sesuai presensinya.`)) return;
+    try {
+      await api(`${base}/exemptions/${p.studentId}`, { method: 'DELETE' });
+      setTick((t) => t + 1);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  const columns = [
+    { key: 'identity', header: 'NIM', mono: true, render: (p) => p.identity || '-' },
+    { key: 'name', header: 'Nama' },
+    { key: 'rekap', header: 'H/I/S/A', render: (p) => `${p.hadir}/${p.izin}/${p.sakit}/${p.alpa}` },
+    { key: 'pct', header: 'Presensi', num: true, render: (p) => (p.attendancePercent === null ? '-' : `${p.attendancePercent}%`) },
+    { key: 'status', header: 'Keterangan', render: (p) => (<><Badge tone={STATUS[p.status][1]}>{STATUS[p.status][0]}</Badge>{p.exemption && <div className="t-caption muted">{p.exemption.reason} ({p.exemption.grantedBy || '-'})</div>}</>) },
+  ];
+  if (d?.canGrant) {
+    columns.push({
+      key: 'act', header: 'Aksi',
+      render: (p) => (p.status === 'kurang'
+        ? <Button variant="secondary" onClick={() => { setGrant(p); setReason(''); }}>Izinkan ikut</Button>
+        : p.exempt && <Button variant="secondary" onClick={() => revoke(p)}>Cabut izin</Button>),
+    });
+  }
+
+  return (
+    <Modal wide title={`Peserta ${kind.toUpperCase()}: ${row.courseCode} kelas ${row.className}`} onClose={onClose} footer={<Button variant="secondary" onClick={onClose}>Tutup</Button>}>
+      {error && <Alert>{error}</Alert>}
+      {d && <p className="t-caption">Presensi dihitung dari pertemuan yang sudah selesai, batas {d.minPercent}%. Yang di bawah batas diblokir secara default; {d.canGrant ? 'Anda boleh mengizinkannya ikut.' : 'hanya dosen pengampu, Staf Prodi, atau Staf Akademik yang bisa mengizinkan.'} {d.blockedCount} diblokir, {d.belowCount - d.blockedCount} diizinkan.</p>}
+      <DataTable columns={columns} rows={(d?.participants || []).map((p) => ({ ...p, id: p.studentId }))} loading={!d && !error} empty="Belum ada peserta." />
+      {grant && (
+        <Modal title={`Izinkan ${grant.name} mengikuti ${kind.toUpperCase()}`} onClose={() => setGrant(null)}
+          footer={<><Button variant="secondary" onClick={() => setGrant(null)}>Batal</Button><Button onClick={submit} disabled={busy || reason.trim().length < 3}>Izinkan</Button></>}>
+          <p className="t-caption">Presensi {grant.attendancePercent}% (di bawah {d.minPercent}%). Mahasiswa diberi tahu dan izin tercatat di log audit.</p>
+          <Input label="Alasan" value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Modal>
+      )}
+    </Modal>
   );
 }

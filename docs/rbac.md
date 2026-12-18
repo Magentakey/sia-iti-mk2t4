@@ -74,6 +74,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `exam_card.own` | ya | | | | | | | |
 | `exam.schedule.read` | | ya | ya | ya | ya | | | |
 | `exam.schedule.manage` | | | ya | ya | | | | |
+| `exam.exemption.manage` | | ya | ya | ya | | | | |
 | `advisory.own` | ya | | | | | | | |
 | `advisory.advisor` | | ya | | | | | | |
 | `status_request.own` | ya | | | | | | | |

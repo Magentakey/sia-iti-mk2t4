@@ -67,6 +67,20 @@ class ExamNotice
         });
     }
 
+    /** Izin ikut ujian bagi mahasiswa berpresensi kurang diberikan atau dicabut: hanya mahasiswa itu yang diberi tahu. */
+    public static function exemption(ClassOffering $class, string $kind, string $studentId, bool $granted): void
+    {
+        $label = strtoupper($kind);
+        $code = $class->course?->code;
+        $what = "{$class->course?->name} kelas {$class->name}";
+        $title = $granted ? "Anda diizinkan mengikuti {$label}: {$code}" : "Izin mengikuti {$label} dicabut: {$code}";
+        $body = $granted
+            ? "{$what}: presensi di bawah batas, tetapi Anda diizinkan mengikuti {$label}."
+            : "{$what}: izin mengikuti {$label} dicabut, presensi Anda di bawah batas. Hubungi dosen pengampu atau prodi.";
+
+        self::afterCommit(fn () => Notifier::send($studentId, 'pembelajaran', $title, $body, "/kartu-ujian?kind={$kind}"));
+    }
+
     private static function afterCommit(callable $send): void
     {
         DB::afterCommit(fn () => Notifier::safely($send));

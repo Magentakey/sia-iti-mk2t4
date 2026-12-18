@@ -3726,6 +3726,52 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: Periode selesai }
 
+  /class-offerings/{id}/exam-sessions/{kind}/participants:
+    get:
+      tags: ['Jadwal ujian']
+      operationId: listExamParticipants
+      summary: "Semua peserta ujian satu kelas dengan keterangan presensi (hanya pertemuan yang sudah selesai). status: memenuhi, kurang (diblokir), dispensasi (diizinkan), belum_dinilai. canGrant benar untuk Dosen pengampu, Staf Prodi prodinya, dan Staf Akademik. Dosen lain hanya pengawas kelas itu; di luar cakupan 404."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [uts, uas] } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /class-offerings/{id}/exam-sessions/{kind}/exemptions/{studentId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: kind, in: path, required: true, schema: { type: string, enum: [uts, uas] } }
+      - { name: studentId, in: path, required: true, schema: { type: string } }
+    put:
+      tags: ['Jadwal ujian']
+      operationId: grantExamExemption
+      summary: "Izinkan mahasiswa berpresensi di bawah batas tetap mengikuti ujian (Dosen pengampu, Staf Prodi prodinya, Staf Akademik). Alasan wajib. 422 bila presensi sudah memenuhi syarat; 404 bila bukan peserta atau di luar cakupan; mahasiswa diberi notifikasi."
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 255 } } }
+      responses:
+        '200': { description: Diubah atau tanpa perubahan, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '201': { description: Dibuat, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Periode selesai }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: ['Jadwal ujian']
+      operationId: revokeExamExemption
+      summary: "Cabut izin ikut ujian; mahasiswa kembali diblokir sesuai presensinya dan diberi notifikasi."
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Periode selesai }
+
   /advisory/mine:
     get:
       tags: ['Konsultasi']

@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { Alert, Badge, DataTable, PageHeader, Select } from '../components/ui';
 import { fmtDay, PrintButton } from './recordsShared';
 
-/** Halaman ujian UTS/UAS: jadwal (tanggal, jam, ruang, pengawas) dan kartu ujian (cetak lewat browser). Kelas dengan presensi di bawah batas tidak dicetak. Kontrak: GET /exam-card/mine?kind=. */
+/** Halaman ujian UTS/UAS: jadwal (tanggal, jam, ruang, pengawas) dan kartu ujian (cetak lewat browser). Kelas dengan presensi di bawah batas diblokir kecuali diizinkan dosen atau prodi. Kontrak: GET /exam-card/mine?kind=. */
 export function ExamCardPage() {
   const [params, setParams] = useSearchParams();
   const kind = params.get('kind') === 'uas' ? 'uas' : 'uts';
@@ -22,7 +22,7 @@ export function ExamCardPage() {
       {d && !d.period && <Alert tone="warning">Belum ada periode aktif.</Alert>}
       {d?.blockedByBilling && <Alert tone="warning">Tagihan periode ini belum lunas, kartu ujian belum bisa dicetak. Hubungi Staf Keuangan.</Alert>}
       {d?.period && d.classes.length > 0 && d.scheduledCount < d.classes.length && <Alert tone="warning">{d.scheduledCount} dari {d.classes.length} kelas sudah dijadwalkan. Kelas lain menunggu Staf Akademik atau Staf Prodi; Anda akan diberi notifikasi.</Alert>}
-      {d?.period && !d.blockedByBilling && !d.printable && <Alert tone="warning">Belum ada kelas yang memenuhi syarat presensi (minimal {d.minPercent}%).</Alert>}
+      {d?.period && !d.blockedByBilling && !d.printable && <Alert tone="warning">Belum ada kelas yang memenuhi syarat presensi (minimal {d.minPercent}%). Hubungi dosen pengampu atau prodi untuk meminta izin mengikuti ujian.</Alert>}
       {d?.period && (
         <div className="sheet">
           <h1 className="t-h20">KARTU {kind.toUpperCase()}</h1>
@@ -33,7 +33,7 @@ export function ExamCardPage() {
             <tbody>{d.classes.map((c, i) => (
               <tr key={c.classId}><td>{i + 1}</td><td>{c.courseCode}</td><td>{c.courseName}</td><td>{c.className}</td><td>{c.credits}</td>
                 <td>{c.session ? fmtDay(c.session.date) : 'Belum dijadwalkan'}</td><td>{c.session ? `${c.session.startTime}-${c.session.endTime}` : '-'}</td><td>{c.session?.roomCode || '-'}</td><td>{c.session?.proctorName || '-'}</td>
-                <td>{c.attendancePercent === null ? '-' : `${c.attendancePercent}%`}</td><td>{c.eligible ? 'Boleh mengikuti' : `Tidak memenuhi presensi ${d.minPercent}%`}</td></tr>
+                <td>{c.attendancePercent === null ? '-' : `${c.attendancePercent}%`}</td><td>{c.exempt ? 'Boleh mengikuti (izin khusus)' : c.eligible ? 'Boleh mengikuti' : `Diblokir: presensi di bawah ${d.minPercent}%`}</td></tr>
             ))}</tbody>
           </table>
           <p className="t-caption">Dicetak {fmtDay(today)}. {ok.length} dari {d.classes.length} kelas dapat diikuti.</p>

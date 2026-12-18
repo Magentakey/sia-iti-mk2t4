@@ -99,6 +99,8 @@ return [
     'exam_card.own' => [Role::Mahasiswa->value],
     'exam.schedule.read' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
     'exam.schedule.manage' => [Role::StafAkademik->value, Role::StafProdi->value],
+    // Izin ikut ujian bagi presensi kurang: Dosen hanya kelas yang diampu, Staf Prodi prodinya (dicek di controller).
+    'exam.exemption.manage' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value],
     // Konsultasi Dosen PA: thread per mahasiswa; Dosen hanya mahasiswa bimbingan aktifnya (relasi dicek di controller).
     'advisory.own' => [Role::Mahasiswa->value],
     'advisory.advisor' => [Role::Dosen->value],
