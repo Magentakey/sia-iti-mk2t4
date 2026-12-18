@@ -33,7 +33,7 @@ class ExamCardController extends Controller
             return ApiResponse::success(['period' => null, 'printable' => false, 'classes' => []]);
         }
 
-        $classes = ClassOffering::with('course')->where('period_id', $period->id)
+        $classes = ClassOffering::with(['course', 'lecturer'])->where('period_id', $period->id)
             ->whereIn('id', DB::table('krs_items')->join('krs', 'krs.id', '=', 'krs_items.krs_id')
                 ->where('krs.student_id', $student->id)->where('krs.status', 'disetujui')->select('krs_items.class_id'))
             ->get()->sortBy(fn ($c) => $c->course?->code)->values();
@@ -47,7 +47,7 @@ class ExamCardController extends Controller
             $allowed = $exempt->has($c->id);
 
             return [
-                'classId' => $c->id, 'courseCode' => $c->course?->code, 'courseName' => $c->course?->name, 'className' => $c->name,
+                'classId' => $c->id, 'courseCode' => $c->course?->code, 'courseName' => $c->course?->name, 'className' => $c->name, 'lecturerName' => $c->lecturer?->name,
                 'credits' => (int) $c->course?->credits, 'attendancePercent' => $stat['percent'],
                 'belowMinimum' => $below, 'exempt' => $below && $allowed, 'eligible' => ! $below || $allowed,
                 'session' => $sessions->get($c->id)?->toPayload(),

@@ -60,6 +60,24 @@ export default function ExamSchedulePage() {
     }
   }
 
+  async function align(row) {
+    const w = row.markerWarning;
+    const x = row.session;
+    if (!window.confirm(`Ubah tanggal ${kind.toUpperCase()} ${row.courseCode} kelas ${row.className} menjadi ${fmtDay(w.meetingDate)} (sesuai pertemuan ${w.meetingNumber})? Jam, ruang, dan pengawas tetap. Peserta, dosen, dan pengawas diberi notifikasi.`)) return;
+    setError('');
+    try {
+      await api(`/class-offerings/${row.classId}/exam-sessions/${kind}`, {
+        method: 'PUT',
+        body: { examDate: w.meetingDate, startTime: x.startTime, endTime: x.endTime, roomId: x.roomId || null, proctorId: x.proctorId || null },
+      });
+      setNotice('Tanggal ujian disamakan dengan pertemuan. Peserta, dosen, dan pengawas diberi notifikasi.');
+      setTick((t) => t + 1);
+    } catch (err) {
+      const det = err.payload?.error?.details || {};
+      setError(det.examDate?.[0] || err.message);
+    }
+  }
+
   const setF = (k) => (e) => setEdit((x) => ({ ...x, form: { ...x.form, [k]: e.target.value } }));
   const canManage = !!d?.canManage;
   const columns = [
@@ -80,6 +98,7 @@ export default function ExamSchedulePage() {
       render: (r) => (
         <span style={{ display: 'flex', gap: 8 }}>
           <Button variant="secondary" onClick={() => { setErrors({}); setEdit({ row: r, form: toForm(r.session) }); }}>{r.session ? 'Ubah' : 'Atur'}</Button>
+          {r.session && r.markerWarning && <Button variant="secondary" onClick={() => align(r)}>Samakan dengan pertemuan</Button>}
           {r.session && <Button variant="secondary" onClick={() => remove(r)}>Hapus</Button>}
         </span>
       ),

@@ -8,6 +8,7 @@ use App\Models\ClassOffering;
 use App\Models\Course;
 use App\Models\StudyProgram;
 use App\Models\User;
+use App\Models\UserNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -97,5 +98,25 @@ class ExamMarkerWarningTest extends TestCase
         $this->penanda($this->lain);
         $this->atur($this->tgl)->assertCreated();
         $this->atur($this->tgl)->assertOk()->assertJsonPath('message', 'Tidak ada perubahan.')->assertJsonPath('data.markerWarning.meetingDate', $this->lain);
+    }
+
+    public function test_menyamakan_tanggal_dengan_pertemuan_menghilangkan_peringatan_dan_memberi_notifikasi(): void
+    {
+        $this->penanda($this->lain);
+        $this->atur($this->tgl)->assertCreated();
+
+        $this->atur($this->lain)->assertOk()->assertJsonPath('data.date', $this->lain)->assertJsonPath('data.markerWarning', null);
+        $this->assertNull($this->item()['markerWarning']);
+        $this->assertSame(1, UserNotification::where('user_id', $this->dosen->id)->where('title', 'Jadwal UTS berubah: MW1')->count());
+    }
+
+    public function test_menyamakan_ke_tanggal_pertemuan_yang_sudah_lewat_ditolak(): void
+    {
+        $lampau = ClassMeeting::now()->subDays(3)->format('Y-m-d');
+        $this->penanda($lampau);
+        $this->atur($this->tgl)->assertCreated()->assertJsonPath('data.markerWarning.meetingDate', $lampau);
+
+        $this->atur($lampau)->assertStatus(422);
+        $this->assertSame($this->tgl, $this->item()['session']['date']);
     }
 }

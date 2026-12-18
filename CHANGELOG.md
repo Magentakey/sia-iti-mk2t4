@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.65.0 · Samakan jadwal ujian dengan pertemuan, dan dosen di kartu ujian
+- **Tombol Samakan dengan pertemuan:** pada baris jadwal ujian yang punya peringatan penanda (v1.64.0), Staf Akademik dan Staf Prodi bisa mengubah tanggal ujian menjadi tanggal pertemuan bertanda dalam satu klik (dengan konfirmasi). Jam, ruang, dan pengawas tetap. Memakai `PUT /class-offerings/{id}/exam-sessions/{kind}` yang sudah ada, sehingga semua aturan jadwal tetap berlaku: tanggal lampau 422, bentrok ruang, pengawas, atau peserta 409, dan notifikasi serta audit seperti perubahan jadwal biasa. Tanpa endpoint baru.
+- **Kolom Dosen:** halaman **Ujian UTS/UAS** Mahasiswa dan hasil cetak kartu ujian kini memuat kolom **Dosen** (pengampu) per kelas; `GET /exam-card/mine` memuat `lecturerName`. Halaman Jadwal ujian staf dan jadwal lengkap sudah punya kolom ini sebelumnya.
+- Asumsi (perlu disetujui tim): yang disamakan hanya tanggal, bukan jam pertemuan; bila tanggal pertemuan sudah lewat, penyamaan ditolak dan staf mengubah penanda pertemuan atau jadwal secara manual.
+- Tes: `ExamMarkerWarningTest` +2 tes (penyamaan berhasil dan menghilangkan peringatan, penyamaan ke tanggal lampau ditolak), `ExamCardLecturerTest` (baru, 1 tes). Lint 0 error, build lulus; Pint dan tes PHP belum dijalankan.
+
 ### 18/12/2026 · v1.64.0 · Peringatan penanda UTS/UAS tidak sama dengan jadwal ujian
 - **Peringatan:** bila pertemuan kelas yang bertanda UTS atau UAS (v1.57.0) jatuh pada tanggal yang berbeda dari jadwal ujian kelas itu, halaman **Jadwal ujian** menampilkan lencana peringatan di kolom Tanggal (nomor dan tanggal pertemuan bertanda), dan setelah menyimpan muncul peringatan kuning. Hanya informasi: jadwal tetap tersimpan dan penanda tidak diubah otomatis; tidak ada tombol sesuaikan.
 - **API:** `markerWarning` (`meetingNumber`, `meetingDate`, `examDate`, atau `null`) pada tiap item `GET /exam-sessions` dan pada respons `PUT .../exam-sessions/{kind}`. Pertemuan yang dibatalkan tidak dihitung; kelas tanpa penanda atau tanpa jadwal tidak diperingatkan. Tanpa migrasi dan tanpa izin baru.

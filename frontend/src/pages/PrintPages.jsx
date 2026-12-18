@@ -32,9 +32,9 @@ export function ExamCardPage() {
           <p style={{ textAlign: 'center', margin: 0 }}>Periode {d.period.label}</p>
           <p className="ident">Nama: {d.student.name}<br />NIM: {d.student.identity || '-'}<br />Nomor kartu: {d.cardNumber}</p>
           <table>
-            <thead><tr><th>No</th><th>Kode</th><th>Mata kuliah</th><th>Kelas</th><th>SKS</th><th>Tanggal</th><th>Jam</th><th>Ruang</th><th>Pengawas</th><th>Presensi</th><th>Keterangan</th></tr></thead>
+            <thead><tr><th>No</th><th>Kode</th><th>Mata kuliah</th><th>Kelas</th><th>Dosen</th><th>SKS</th><th>Tanggal</th><th>Jam</th><th>Ruang</th><th>Pengawas</th><th>Presensi</th><th>Keterangan</th></tr></thead>
             <tbody>{d.classes.map((c, i) => (
-              <tr key={c.classId}><td>{i + 1}</td><td>{c.courseCode}</td><td>{c.courseName}</td><td>{c.className}</td><td>{c.credits}</td>
+              <tr key={c.classId}><td>{i + 1}</td><td>{c.courseCode}</td><td>{c.courseName}</td><td>{c.className}</td><td>{c.lecturerName || '-'}</td><td>{c.credits}</td>
                 <td>{c.session ? fmtDay(c.session.date) : 'Belum dijadwalkan'}</td><td>{c.session ? `${c.session.startTime}-${c.session.endTime}` : '-'}</td><td>{c.session?.roomCode || '-'}</td><td>{c.session?.proctorName || '-'}</td>
                 <td>{c.attendancePercent === null ? '-' : `${c.attendancePercent}%`}</td><td>{c.exempt ? 'Boleh mengikuti (izin khusus)' : c.eligible ? 'Boleh mengikuti' : `Diblokir: presensi di bawah ${d.minPercent}%`}</td></tr>
             ))}</tbody>
