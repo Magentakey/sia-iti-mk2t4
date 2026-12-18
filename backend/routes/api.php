@@ -44,6 +44,7 @@ use App\Http\Controllers\PublicLetterVerifyController;
 use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoomController;
+use App\Http\Controllers\RoomLoanController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\StatusRequestController;
@@ -197,6 +198,10 @@ Route::prefix('v1')->group(function () {
             Route::patch('/study-programs/{id}', [StudyProgramController::class, 'update']);
         });
         Route::put('/study-programs/{id}/head', [StudyProgramHeadController::class, 'update'])->middleware('permission:study_program.head');
+        Route::get('/room-loans', [RoomLoanController::class, 'index'])->middleware('permission:room.loan.read');
+        Route::post('/room-loans', [RoomLoanController::class, 'store'])->middleware('permission:room.loan.request');
+        Route::post('/room-loans/{id}/cancel', [RoomLoanController::class, 'cancel'])->middleware('permission:room.loan.request');
+        Route::post('/room-loans/{id}/decision', [RoomLoanController::class, 'decision'])->middleware('permission:room.loan.decide');
         Route::get('/rooms/{id}/day', [RoomController::class, 'day'])->middleware('permission:room.schedule');
         Route::middleware('permission:room.write')->group(function () {
             Route::post('/rooms', [RoomController::class, 'store']);

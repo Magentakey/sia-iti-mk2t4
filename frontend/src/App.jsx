@@ -47,6 +47,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import MasterPage, { MASTER } from './pages/MasterPage';
+import RoomLoansPage from './pages/RoomLoansPage';
 import RoomPlannerPage from './pages/RoomPlannerPage';
 import ResetPassword from './pages/ResetPassword';
 import NotificationsPage from './pages/NotificationsPage';
@@ -103,6 +104,7 @@ export default function App() {
           element={CURRICULUM_ROLES.includes(user?.role) ? <CurriculumPage /> : <Navigate to="/" replace />}
         />
         <Route path="jadwal" element={['mahasiswa', 'dosen'].includes(user?.role) ? <JadwalPage /> : <Navigate to="/" replace />} />
+        <Route path="akademik/peminjaman-ruang" element={['staf_akademik', 'staf_prodi', 'admin'].includes(user?.role) ? <RoomLoansPage /> : <Navigate to="/" replace />} />
         <Route path="akademik/pengatur-ruang" element={['staf_akademik', 'staf_prodi', 'admin'].includes(user?.role) ? <RoomPlannerPage /> : <Navigate to="/" replace />} />
         <Route path="akademik/jadwal-akademik" element={user?.role === 'staf_akademik' ? <AcademicSchedulePage /> : <Navigate to="/" replace />} />
         <Route

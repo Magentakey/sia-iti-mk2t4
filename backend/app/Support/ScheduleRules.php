@@ -8,6 +8,7 @@ use App\Models\ClassSchedule;
 use App\Models\Course;
 use App\Models\Krs;
 use App\Models\Room;
+use App\Models\RoomLoan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -48,8 +49,9 @@ class ScheduleRules
     /**
      * Pesan bila ruang milik prodi lain. Ruang umum boleh dipakai semua kelas; ruang milik prodi hanya untuk kelas
      * prodi itu (mata kuliah umum tanpa prodi dan kelas gabungan hanya boleh di ruang umum). Null bila boleh.
+     * $meetingNumber diisi saat memindah ruang satu pertemuan, supaya pinjaman per pertemuan ikut dihitung.
      */
-    public static function roomOwnerMismatch(Room $room, ClassOffering $class): ?string
+    public static function roomOwnerMismatch(Room $room, ClassOffering $class, ?int $meetingNumber = null): ?string
     {
         if ($room->study_program_id === null) {
             return null;
@@ -57,6 +59,14 @@ class ScheduleRules
         $programId = $class->is_joint ? null : ($class->study_program_id ?? $class->course?->study_program_id);
         if ($programId === $room->study_program_id) {
             return null;
+        }
+        // Pinjaman yang disetujui Staf Prodi pemilik membuka ruang itu untuk kelas ini: semua pertemuan (meetings kosong,
+        // juga jadwal mingguan dan ujian), atau hanya pertemuan bernomor $meetingNumber.
+        $loans = RoomLoan::where('class_id', $class->id)->where('room_id', $room->id)->where('status', RoomLoan::DISETUJUI)->get();
+        foreach ($loans as $loan) {
+            if ($loan->meetings === null || ($meetingNumber !== null && in_array($meetingNumber, $loan->meetings, true))) {
+                return null;
+            }
         }
         $owner = $room->studyProgram?->code ?? 'lain';
 

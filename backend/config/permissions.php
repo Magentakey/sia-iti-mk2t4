@@ -22,6 +22,10 @@ return [
     'study_program.head' => [Role::Admin->value, Role::StafAkademik->value],
     // Ruang: Staf Prodi mengelola ruang prodinya dan ruang umum; Staf Akademik ruang umum; Admin semuanya (dicek di controller).
     'room.write' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value],
+    // Peminjaman ruang antar prodi: Staf Akademik dan Staf Prodi mengajukan; hanya Staf Prodi pemilik ruang yang memutuskan (dicek di controller).
+    'room.loan.read' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value],
+    'room.loan.request' => [Role::StafAkademik->value, Role::StafProdi->value],
+    'room.loan.decide' => [Role::StafProdi->value],
     'room.schedule' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value],
     'advisor.read' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value],
     'advisor.manage' => [Role::StafAkademik->value, Role::StafProdi->value],
