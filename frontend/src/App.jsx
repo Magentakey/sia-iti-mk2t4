@@ -7,6 +7,7 @@ import AdvisoryPage from './pages/AdvisoryPage';
 import AnnouncementsPage from './pages/AnnouncementsPage';
 import AuditLogPage from './pages/AuditLogPage';
 import { AssignmentLogPage } from './pages/AssignmentLogPage';
+import ClassForumPage from './pages/ClassForumPage';
 import { ClassMaterialsManagePage, ClassMaterialsMinePage } from './pages/ClassMaterialsPage';
 import { BiodataManagePage, BiodataMinePage } from './pages/BiodataPage';
 import { EvaluationMinePage, EvaluationResultPage } from './pages/EvaluationPage';
@@ -163,6 +164,7 @@ export default function App() {
         <Route path="kelas-saya/:classId/pertemuan/:no/:jenis" element={only(['dosen'], <ClassMaterialsManagePage />)} />
         <Route path="kelas-saya/:classId/pertemuan/:no/tugas/:assignmentId/:studentId" element={only(['dosen'], <AssignmentLogPage />)} />
         <Route path="materi-kelas" element={only(['mahasiswa'], <ClassMaterialsMinePage />)} />
+        <Route path="forum-kelas" element={only(['dosen', 'mahasiswa'], <ClassForumPage />)} />
         <Route path="materi-kelas/:classId/pertemuan/:no/:jenis" element={only(['mahasiswa'], <ClassMaterialsMinePage />)} />
         {soonPaths.map((p) => <Route key={p} path={p} element={<Soon />} />)}
       </Route>

@@ -5,14 +5,14 @@ import { Textarea } from '../pages/recordsShared';
 
 const when = (iso) => new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' });
 
-/** Kolom komentar satu materi atau tugas. Kontrak: /class-materials/{id}/comments. */
-export function ClassComments({ itemId, initialCount }) {
+/** Kolom komentar satu materi, tugas, atau topik forum. Kontrak: /class-materials/{id}/comments (bawaan) atau path lain yang sebentuk. */
+export function ClassComments({ itemId, initialCount, path }) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState(null);
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
-  const url = `/class-materials/${itemId}/comments`;
+  const url = path || `/class-materials/${itemId}/comments`;
 
   const load = () => api(url).then((res) => { setList(res.data); setError(''); }).catch((e) => setError(e.message));
 

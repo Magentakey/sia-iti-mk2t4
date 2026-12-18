@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.56.0 · Forum kelas
+- **Forum:** menu baru **Forum kelas** (Dosen dan Mahasiswa). Pilih kelas periode aktif (Dosen: kelas yang diampu; Mahasiswa: kelas dengan KRS disetujui). Dosen pengampu menerbitkan topik (judul maksimal 150 huruf, isi maksimal 2000) dan boleh menghapus topiknya beserta komentar. Dosen dan Mahasiswa peserta berkomentar (maksimal 1000 huruf, tanpa ubah atau hapus, memakai komponen komentar materi). Mahasiswa tidak membuat topik.
+- **Aturan:** hanya Dosen pengampu dan Mahasiswa peserta; kelas lain dijawab 404. Periode selesai menutup topik dan komentar baru (422), bacaan tetap terbuka. Maksimal 200 topik per kelas. Teks disimpan apa adanya dan di-escape klien.
+- **Notifikasi:** topik baru ke seluruh peserta (jenis `pengumuman`); komentar Dosen ke peserta dan komentar Mahasiswa ke Dosen pengampu (jenis `komentar`). Keduanya mengikuti preferensi notifikasi v1.55.0.
+- **API:** `GET /forum/classes`, `GET|POST /class-offerings/{id}/forum`, `DELETE /class-forum/{id}`, `GET|POST /class-forum/{id}/comments` (kirim dibatasi 20 per menit). Izin baru `class_forum.read`, `class_forum.comment` (Dosen, Mahasiswa) dan `class_forum.manage` (Dosen). Audit `class_forum.post`, `.delete`, `.comment`. **Migrasi baru:** tabel `class_forum_posts` dan `class_forum_comments`.
+- Asumsi (perlu disetujui tim): hanya Dosen pengampu yang menulis dan menghapus topik; Staf dan Admin belum punya akses; komentar tidak bisa dihapus; tanpa lampiran, sematan topik, atau pencarian.
+- Tes: `ClassForumTest` (baru: login, role lain ditolak, Mahasiswa tidak membuat topik, topik dan notifikasi dan audit, daftar kelas, 404 di luar kelas, komentar dua arah, validasi, periode selesai, hapus topik beserta komentar). Lint 0 error, build lulus.
+
 ### 18/12/2026 · v1.55.0 · Preferensi notifikasi per jenis
 - **Pengaturan:** di halaman Profil, bagian **Notifikasi**, pengguna mengatur jenis **Komentar**, **Pengumuman**, dan **Kalender akademik**: *Lonceng dan email* (bawaan), *Lonceng saja*, atau *Matikan*. Tersimpan saat diubah. Berlaku untuk semua role.
 - **Aturan:** jenis lain (KRS, nilai, tagihan, surat, presensi dan kuliah, konsultasi, status, tugas akhir, yudisium, dan seterusnya) tidak bisa diatur dan selalu aktif karena memuat keputusan atau tenggat. `Notifier::send` menghormati pilihan penerima: *Matikan* tidak membuat baris lonceng maupun email, *Lonceng saja* tidak mengirim email. Preferensi hanya milik sendiri.

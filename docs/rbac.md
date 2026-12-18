@@ -50,6 +50,9 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `class_material.file` | ya | ya | | | | |  |  |
 | `assignment.submit` | ya | | | | | |  |  |
 | `class_material.comment` | ya | ya | | | | |  |  |
+| `class_forum.manage` | | ya | | | | |  |  |
+| `class_forum.read` | ya | ya | | | | |  |  |
+| `class_forum.comment` | ya | ya | | | | |  |  |
 | `lecturer.read` | | | ya | ya | ya | |  |  |
 | `user.manage` | | | | | ya | |  |  |
 | `audit.read` | | | | | ya | |  |  |
@@ -179,6 +182,8 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 Catatan v1.37.0: `class_material.manage` hanya membuka pintu; Dosen hanya mengelola materi dan tugas kelas yang ia ampu (kelas lain dijawab 404). Mahasiswa membaca lewat `class_material.mine`, terbatas pada kelas dengan KRS disetujui. `class_material.file` (unduh lampiran) dicek lagi di controller: hanya Dosen pengampu atau Mahasiswa peserta, selain itu 404. Staf dan Admin belum punya akses.
 
 Catatan v1.41.0: `assignment.submit` hanya membuka pintu; controller membatasi ke Mahasiswa peserta. Penilaian memakai `class_material.manage` dan dibatasi ke Dosen pengampu.
+
+Catatan v1.56.0: `class_forum.*` hanya membuka pintu; controller membatasi ke Dosen pengampu dan Mahasiswa peserta (KRS disetujui), selain itu 404. `class_forum.manage` (tulis dan hapus topik) hanya Dosen pengampu. Periode selesai menutup topik dan komentar baru.
 
 Catatan v1.40.0: `class_material.comment` hanya membuka pintu; controller membatasi ke Dosen pengampu dan Mahasiswa peserta (selain itu 404).
 

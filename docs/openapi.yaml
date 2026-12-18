@@ -3102,6 +3102,96 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /forum/classes:
+    get:
+      tags: [Materi kelas]
+      operationId: listForumClasses
+      summary: Kelas periode aktif yang boleh dibuka forumnya
+      description: Dosen melihat kelas yang diampu; Mahasiswa kelas dengan KRS disetujui. `period` null bila tidak ada periode aktif.
+      responses:
+        '200': { description: 'Periode dan daftar kelas dengan jumlah topik' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /class-offerings/{id}/forum:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Materi kelas]
+      operationId: listClassForum
+      summary: Topik forum satu kelas, terbaru di atas (Dosen pengampu, Mahasiswa peserta)
+      responses:
+        '200': { description: 'Daftar topik dengan commentCount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Materi kelas]
+      operationId: createClassForumPost
+      summary: Terbitkan topik (hanya Dosen pengampu)
+      description: Periode selesai menutup topik baru (422). Maksimal 200 topik per kelas. Peserta diberi notifikasi.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string, maxLength: 150 }
+                body: { type: string, maxLength: 2000 }
+      responses:
+        '201': { description: Dibuat }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-forum/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    delete:
+      tags: [Materi kelas]
+      operationId: deleteClassForumPost
+      summary: Hapus topik beserta komentarnya (hanya Dosen pengampu)
+      responses:
+        '200': { description: Dihapus }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /class-forum/{id}/comments:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Materi kelas]
+      operationId: listClassForumComments
+      summary: Komentar satu topik (Dosen pengampu, Mahasiswa peserta)
+      responses:
+        '200': { description: 'Daftar komentar, terlama di atas' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Materi kelas]
+      operationId: createClassForumComment
+      summary: Kirim komentar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, maxLength: 1000 }
+      responses:
+        '201': { description: Dikirim }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /materials/mine:
     get:
       tags: [Materi kelas]

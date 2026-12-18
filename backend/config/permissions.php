@@ -60,6 +60,10 @@ return [
     'class_material.file' => [Role::Dosen->value, Role::Mahasiswa->value],
     'assignment.submit' => [Role::Mahasiswa->value],
     'class_material.comment' => [Role::Dosen->value, Role::Mahasiswa->value],
+    // Forum kelas (v1.56.0): Dosen pengampu menulis topik; Dosen dan Mahasiswa peserta membaca dan berkomentar (relasi dicek di controller).
+    'class_forum.manage' => [Role::Dosen->value],
+    'class_forum.read' => [Role::Dosen->value, Role::Mahasiswa->value],
+    'class_forum.comment' => [Role::Dosen->value, Role::Mahasiswa->value],
     'lecturer.read' => [Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
     'user.manage' => [Role::Admin->value],
     'audit.read' => [Role::Admin->value],

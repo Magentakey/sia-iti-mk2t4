@@ -54,6 +54,7 @@ export const NAV = {
       { label: 'Jadwal', to: '/jadwal', icon: CalendarBlank },
       { label: 'Presensi', to: '/presensi', icon: ClipboardText },
       { label: 'Materi dan tugas', to: '/materi-kelas', icon: Books },
+      { label: 'Forum kelas', to: '/forum-kelas', icon: ChatsCircle },
       { label: 'KHS dan transkrip', to: '/nilai', icon: ListChecks },
       { label: 'Riwayat KRS', to: '/krs/riwayat', icon: ClipboardText },
       { label: 'Evaluasi dosen (EDOM)', to: '/evaluasi', icon: ListChecks },
@@ -78,6 +79,7 @@ export const NAV = {
     { title: 'Mengajar', items: [
       { label: 'Jadwal mengajar', to: '/jadwal', icon: CalendarBlank },
       { label: 'Kelas saya', to: '/kelas-saya', icon: ChalkboardTeacher },
+      { label: 'Forum kelas', to: '/forum-kelas', icon: ChatsCircle },
       { label: 'Presensi', to: '/presensi', icon: ClipboardText },
       { label: 'Nilai', to: '/nilai', icon: ListChecks },
     ] },
