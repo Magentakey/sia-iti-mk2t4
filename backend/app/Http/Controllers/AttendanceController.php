@@ -19,6 +19,7 @@ use App\Support\ClassDuration;
 use App\Support\MeetingChange;
 use App\Support\MeetingPlanner;
 use App\Support\ProgramScope;
+use App\Support\ScheduleConflict;
 use App\Support\ScheduleRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -565,36 +566,15 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Bentrok dinilai dari dosen dan ruang: waktu sama dengan ruang dan dosen berbeda boleh. Pertemuan nyata selalu
-     * diperiksa; slot mingguan hanya untuk kelas lain yang belum punya pertemuan terjadwal.
+     * Bentrok dinilai dari dosen dan ruang: waktu sama dengan ruang dan dosen berbeda boleh. Pesan menyebut kelas yang
+     * bentrok beserta periode jamnya (ScheduleConflict). Ruang ke `roomId`, dosen ke $key.
      */
     private function assertFree(ClassOffering $class, string $date, int $start, int $end, ?string $roomId, ?string $exceptId, string $key): void
     {
-        $lecturerMsg = 'Dosen sudah punya pertemuan atau kelas lain pada tanggal dan jam itu.';
-        $roomMsg = 'Ruang sudah dipakai pada tanggal dan jam itu.';
-
-        $meetings = ClassMeeting::query()
-            ->join('class_offerings as c', 'c.id', '=', 'class_meetings.class_id')
-            ->whereDate('meeting_date', $date)->whereNull('cancelled_at')
-            ->where('start_minute', '<', $end)->where('end_minute', '>', $start)
-            ->when($exceptId, fn ($q) => $q->where('class_meetings.id', '!=', $exceptId))
-            ->get(['class_meetings.room_id', 'c.lecturer_id']);
-
-        $slots = ClassSchedule::query()
-            ->join('class_offerings as c', 'c.id', '=', 'class_schedules.class_id')
-            ->where('c.period_id', $class->period_id)->where('c.id', '!=', $class->id)
-            ->where('day', CarbonImmutable::parse($date, ClassMeeting::tz())->dayOfWeekIso)
-            ->where('start_minute', '<', $end)->where('end_minute', '>', $start)
-            ->whereNotIn('c.id', ClassMeeting::where('is_planned', true)->select('class_id'))
-            ->get(['class_schedules.room_id', 'c.lecturer_id']);
-
-        foreach ($meetings->toBase()->merge($slots->toBase()) as $other) {
-            if ($other->lecturer_id === $class->lecturer_id) {
-                throw ValidationException::withMessages([$key => $lecturerMsg]);
-            }
-            if ($roomId !== null && $other->room_id === $roomId) {
-                throw ValidationException::withMessages(['roomId' => $roomMsg]);
-            }
+        $found = ScheduleConflict::find($class, $date, $start, $end, $roomId, $exceptId);
+        $errors = array_filter(['roomId' => $found['room'], $key => $found['lecturer']]);
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
         }
     }
 

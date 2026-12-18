@@ -19,7 +19,7 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
   const [error, setError] = useState('');
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
-  const [move, setMove] = useState(null); // { id, date, startTime, endTime, topic, reason, minutes, saving, error }
+  const [move, setMove] = useState(null); // { id, roomId, rooms, date, startTime, endTime, topic, reason, minutes, saving, error }
   const [notice, setNotice] = useState('');
   const base = `/schedule/learning/${classId}/${number}`;
 
@@ -57,7 +57,9 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
       const res = await api(`/class-offerings/${classId}/meetings`);
       const row = res.data.meetings.find((x) => x.number === number);
       if (!row) { setError('Pertemuan belum terbentuk. Buka halaman presensi kelas ini terlebih dahulu.'); return; }
-      setMove({ id: row.id, date: row.date, startTime: row.startTime, endTime: row.endTime, topic: row.topic || '', reason: '', minutes: res.data.defaultMinutes, saving: false, error: '' });
+      // Hanya ruang yang boleh dipakai kelas ini: ruang umum, ruang prodinya, atau ruang pinjaman yang disetujui.
+      const rooms = await api(`/rooms?classId=${classId}&perPage=100`).then((r) => r.data).catch(() => []);
+      setMove({ id: row.id, roomId: row.roomId || '', rooms, date: row.date, startTime: row.startTime, endTime: row.endTime, topic: row.topic || '', reason: '', minutes: res.data.defaultMinutes, saving: false, error: '' });
     } catch (err) { setError(err.message); }
   }
 
@@ -67,7 +69,7 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
     try {
       const res = await api(`/class-meetings/${move.id}`, {
         method: 'PATCH',
-        body: { date: move.date, startTime: move.startTime, endTime: move.endTime, topic: move.topic || null, reason: move.reason.trim() || null },
+        body: { date: move.date, startTime: move.startTime, endTime: move.endTime, roomId: move.roomId || null, topic: move.topic || null, reason: move.reason.trim() || null },
       });
       setMove(null);
       setNotice(res.data.studentConflicts > 0 ? `Jadwal diubah. ${res.data.studentConflicts} mahasiswa bentrok dengan kelas lain; mereka sudah diberi tahu.` : 'Jadwal diubah.');
@@ -75,7 +77,7 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
       onChanged?.();
     } catch (err) {
       const d = err.payload?.error?.details;
-      setMove((v) => ({ ...v, saving: false, error: (d && Object.values(d)[0]?.[0]) || err.message }));
+      setMove((v) => ({ ...v, saving: false, error: (d && Object.values(d).map((v) => v[0]).join(' ')) || err.message }));
     }
   }
 
@@ -98,10 +100,10 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
             <dt className="muted">Dosen</dt><dd style={{ margin: 0 }}>{m.lecturerName}</dd>
             <dt className="muted">Peserta</dt><dd style={{ margin: 0 }}>{m.participants} mahasiswa</dd>
           </dl>
-          {user.role === 'dosen' && !move && <div style={{ marginTop: 12 }}><Button variant="secondary" onClick={startMove}>Ganti hari</Button></div>}
+          {user.role === 'dosen' && !move && <div style={{ marginTop: 12 }}><Button variant="secondary" onClick={startMove}>Ganti hari / ruang</Button></div>}
           {move && (
             <form onSubmit={submitMove} style={{ marginTop: 12, display: 'grid', gap: 8 }}>
-              <h3 className="t-h16" style={{ margin: 0 }}>Ganti hari pertemuan {m.number}</h3>
+              <h3 className="t-h16" style={{ margin: 0 }}>Ganti hari atau ruang pertemuan {m.number}</h3>
               {move.error && <Alert>{move.error}</Alert>}
               <label className="field"><span className="t-label">Tanggal baru{move.date ? ` (${longDate(move.date)})` : ''}</span>
                 <input className="input" type="date" required value={move.date} onChange={(e) => setMove({ ...move, date: e.target.value })} />
@@ -112,10 +114,16 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
               <label className="field"><span className="t-label">Selesai</span>
                 <input className="input" type="time" required value={move.endTime} onChange={(e) => setMove({ ...move, endTime: e.target.value })} />
               </label>
+              <label className="field"><span className="t-label">Ruang</span>
+                <select className="input" value={move.roomId} onChange={(e) => setMove({ ...move, roomId: e.target.value })}>
+                  {!move.rooms.some((o) => o.id === move.roomId) && <option value={move.roomId}>{move.roomId ? 'Ruang saat ini' : 'Belum ada ruang'}</option>}
+                  {move.rooms.map((o) => <option key={o.id} value={o.id}>{o.code} ({o.capacity}){o.studyProgramCode ? ` · ${o.studyProgramCode}` : ' · umum'}</option>)}
+                </select>
+              </label>
               <label className="field"><span className="t-label">Alasan (wajib bila presensi sudah tercatat, presensinya akan dihapus)</span>
                 <input className="input" minLength={5} maxLength={500} value={move.reason} onChange={(e) => setMove({ ...move, reason: e.target.value })} />
               </label>
-              <span className="t-caption muted">Mahasiswa mendapat pemberitahuan bila jadwal berubah. Pertemuan lain tidak ikut bergeser.</span>
+              <span className="t-caption muted">Daftar ruang hanya ruang umum dan ruang prodi Anda. Bila bentrok, pesan menyebut kelas dan jamnya. Mahasiswa mendapat pemberitahuan bila jadwal berubah. Pertemuan lain tidak ikut bergeser.</span>
               <div style={{ display: 'flex', gap: 8 }}>
                 <Button type="submit" disabled={move.saving}>{move.saving ? 'Menyimpan...' : 'Simpan jadwal'}</Button>
                 <Button type="button" variant="secondary" onClick={() => setMove(null)}>Batal</Button>

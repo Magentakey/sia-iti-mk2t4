@@ -9,6 +9,7 @@ use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\ClassSchedule;
 use App\Models\Course;
+use App\Models\ExamSession;
 use App\Models\Krs;
 use App\Models\Room;
 use App\Models\StudyProgram;
@@ -102,6 +103,65 @@ class MeetingPlanTest extends TestCase
         return $this->patchJson("/api/v1/class-meetings/{$m->id}", ['date' => $tanggal, 'startTime' => $mulai, 'endTime' => $selesai] + $lain);
     }
 
+    public function test_daftar_ruang_kelas_hanya_ruang_umum_dan_prodi_sendiri(): void
+    {
+        Room::create(['code' => 'T-LAB', 'name' => 'Lab TI', 'capacity' => 60, 'type' => 'lab', 'study_program_id' => $this->kelas->study_program_id]);
+        Room::create(['code' => 'S-LAB', 'name' => 'Lab SI', 'capacity' => 60, 'study_program_id' => StudyProgram::where('code', 'SI')->value('id')]);
+        Room::create(['code' => 'T-KECIL', 'name' => 'Kecil', 'capacity' => 10]);
+        $url = "/api/v1/rooms?classId={$this->kelas->id}&perPage=100";
+
+        $this->masuk($this->dosen);
+        $kode = collect($this->getJson($url)->assertOk()->json('data'))->pluck('code');
+        $this->assertTrue($kode->contains('T-901') && $kode->contains('T-LAB'));
+        $this->assertFalse($kode->contains('S-LAB') || $kode->contains('T-KECIL'));
+
+        $this->masuk(User::factory()->create(['role' => Role::Dosen, 'username' => 'dosen-asing']));
+        $this->getJson($url)->assertStatus(404);
+        $this->masuk($this->mhs);
+        $this->getJson($url)->assertStatus(403);
+    }
+
+    public function test_dosen_ganti_ruang_saja_ke_ruang_prodi_tetapi_prodi_lain_ditolak(): void
+    {
+        $labTi = Room::create(['code' => 'T-LAB', 'name' => 'Lab TI', 'capacity' => 60, 'study_program_id' => $this->kelas->study_program_id]);
+        $labSi = Room::create(['code' => 'S-LAB', 'name' => 'Lab SI', 'capacity' => 60, 'study_program_id' => StudyProgram::where('code', 'SI')->value('id')]);
+
+        MeetingPlanner::sync($this->kelas);
+        $this->masuk($this->dosen);
+        $this->pindah($this->ke(1), '2026-12-14', '08:00', '10:00', ['roomId' => $labSi->id])->assertStatus(422);
+        $this->pindah($this->ke(1), '2026-12-14', '08:00', '10:00', ['roomId' => $labTi->id])->assertOk()->assertJsonPath('data.roomCode', 'T-LAB');
+        $this->assertSame($labTi->id, $this->ke(1)->room_id);
+    }
+
+    public function test_bentrok_menyebut_kelas_dan_periode_jam_untuk_ruang_dosen_mingguan_dan_ujian(): void
+    {
+        $lain = User::factory()->create(['role' => Role::Dosen, 'username' => 'dosen-lain']);
+        $ruangX = $this->ruang('T-X');
+        $b = $this->buatKelas($lain, 2, 480, 600, $ruangX);   // Selasa 08:00-10:00, ruang X (belum disinkron: jadwal mingguan)
+        MeetingPlanner::sync($this->kelas);
+        $this->masuk($this->dosen);
+
+        $msg = $this->pindah($this->ke(1), '2026-12-15', '08:00', '10:00', ['roomId' => $ruangX->id])->assertStatus(422)->json('error.details.roomId.0');
+        $this->assertStringContainsString("Ruang T-X bentrok dengan {$b->course->code} kelas A (jadwal mingguan) pada 15/12/2026 08:00-10:00.", $msg);
+
+        MeetingPlanner::sync($b);
+        $msg = $this->pindah($this->ke(1), '2026-12-15', '09:00', '11:00', ['roomId' => $ruangX->id])->assertStatus(422)->json('error.details.roomId.0');
+        $this->assertStringContainsString('kelas A (pertemuan', $msg);
+        $this->assertStringContainsString('pada 15/12/2026 08:00-10:00.', $msg);
+
+        $c = $this->buatKelas($this->dosen, 2, 480, 600, $this->ruang('T-C'));   // dosen yang sama
+        MeetingPlanner::sync($c);
+        $msg = $this->pindah($this->ke(1), '2026-12-15', '08:00', '10:00')->assertStatus(422)->json('error.details.startTime.0');
+        $this->assertStringContainsString("Dosen bentrok dengan {$c->course->code} kelas A (pertemuan", $msg);
+
+        $e = $this->buatKelas($lain, 5, 900, 960, $this->ruang('T-E'));
+        ExamSession::create(['class_id' => $e->id, 'kind' => 'uts', 'exam_date' => '2026-12-16', 'start_minute' => 480, 'end_minute' => 600, 'room_id' => $ruangX->id]);
+        $msg = $this->pindah($this->ke(1), '2026-12-16', '08:00', '10:00', ['roomId' => $ruangX->id])->assertStatus(422)->json('error.details.roomId.0');
+        $this->assertStringContainsString("{$e->course->code} kelas A (UTS) pada 16/12/2026 08:00-10:00.", $msg);
+
+        $this->pindah($this->ke(1), '2026-12-16', '10:30', '12:00', ['roomId' => $ruangX->id])->assertOk();
+    }
+
     public function test_daftar_pertemuan_membuat_16_pertemuan_mingguan_dengan_uts_dan_uas(): void
     {
         $this->masuk($this->dosen);
@@ -169,7 +229,9 @@ class MeetingPlanTest extends TestCase
         MeetingPlanner::sync($this->kelas);
         MeetingPlanner::sync($b);
         $this->masuk($this->dosen);
-        $this->pindah($this->ke(1), '2026-12-15')->assertStatus(422)->assertJsonPath('error.details.roomId.0', 'Ruang sudah dipakai pada tanggal dan jam itu.');
+        $msg = $this->pindah($this->ke(1), '2026-12-15')->assertStatus(422)->json('error.details.roomId.0');
+        $this->assertStringContainsString('Ruang '.$this->ruang->code.' bentrok dengan '.$b->course->code.' kelas A (pertemuan', $msg);
+        $this->assertStringContainsString('pada 15/12/2026 08:00-10:00.', $msg);
         $this->pindah($this->ke(1), '2026-12-15', '08:00', '10:00', ['roomId' => $this->ruang('T-902')->id])->assertOk()->assertJsonPath('data.roomCode', 'T-902');
 
         $c = $this->buatKelas($this->dosen, 3, 480, 600, $this->ruang('T-903'));

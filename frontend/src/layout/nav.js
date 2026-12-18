@@ -72,13 +72,13 @@ export const NAV = {
       { label: 'Kegiatan pendukung', to: '/kegiatan', icon: Briefcase },
       { label: 'Tugas akhir', to: '/tugas-akhir', icon: Student },
       { label: 'Yudisium', to: '/yudisium', icon: Certificate },
-      { label: 'Pengajuan surat', to: '/surat', icon: Envelope },
+      { label: 'Pengajuan', to: '/pengajuan', icon: Envelope },
     ] },
     { title: 'Keuangan', items: [{ label: 'Tagihan saya', to: '/tagihan', icon: CurrencyCircleDollar }] },
   ],
   dosen: [
     { items: common },
-    { title: 'Akademik', items: [krsReview('Persetujuan KRS'), { label: 'Konsultasi mahasiswa PA', to: '/konsultasi', icon: ChatsCircle }, statusSem, supportM, finalM] },
+    { title: 'Akademik', items: [krsReview('Persetujuan KRS'), { label: 'Konsultasi mahasiswa PA', to: '/konsultasi', icon: ChatsCircle }, statusSem, supportM, finalM, { label: 'Pengajuan', to: '/pengajuan', icon: Envelope }] },
     { title: 'Mengajar', items: [
       { label: 'Jadwal mengajar', to: '/jadwal', icon: CalendarBlank },
       { label: 'Kelas saya', to: '/kelas-saya', icon: ChalkboardTeacher },

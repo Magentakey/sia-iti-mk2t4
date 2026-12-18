@@ -31,8 +31,8 @@ export default function AttendanceClassPage() {
 
   const canReschedule = !!info?.canReschedule;
   useEffect(() => {
-    if (canReschedule) api('/rooms?perPage=100').then((r) => setRooms(r.data)).catch(() => setRooms([]));
-  }, [canReschedule]);
+    if (canReschedule) api(`/rooms?classId=${classId}&perPage=100`).then((r) => setRooms(r.data)).catch(() => setRooms([]));
+  }, [canReschedule, classId]);
 
   async function openExtra(e) {
     e.preventDefault();
@@ -62,7 +62,7 @@ export default function AttendanceClassPage() {
         : 'Jadwal diubah.');
       setTick((t) => t + 1);
     } catch (err) {
-      setMove((m) => ({ ...m, error: Object.values(firstErrors(err))[0] || err.message }));
+      setMove((m) => ({ ...m, error: Object.values(firstErrors(err)).join(' ') || err.message }));
     }
     setBusy(false);
   }
@@ -190,7 +190,7 @@ export default function AttendanceClassPage() {
             <label className="field"><span className="t-label">Ruang</span>
               <select className="input" value={move.roomId} onChange={(e) => setMove({ ...move, roomId: e.target.value })}>
                 <option value="">Tetap</option>
-                {rooms.map((o) => <option key={o.id} value={o.id}>{o.code} ({o.capacity})</option>)}
+                {rooms.map((o) => <option key={o.id} value={o.id}>{o.code} ({o.capacity}){o.studyProgramCode ? ` · ${o.studyProgramCode}` : ' · umum'}</option>)}
               </select>
             </label>
             <label className="field"><span className="t-label">Topik</span><input className="input" maxLength={200} value={move.topic} onChange={(e) => setMove({ ...move, topic: e.target.value })} /></label>

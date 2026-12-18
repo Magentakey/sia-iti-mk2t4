@@ -4,14 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\ClassMeeting;
+use App\Models\ClassOffering;
 use App\Models\ClassSchedule;
 use App\Models\ExamSession;
 use App\Models\Room;
 use App\Models\RoomLoan;
+use App\Models\RoomRequest;
 use App\Models\StudyProgram;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\Listing;
+use App\Support\ProgramScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -34,6 +37,7 @@ class RoomController extends Controller
             'type' => ['sometimes', Rule::in(['teori', 'lab'])],
             'studyProgramId' => ['sometimes', 'string', 'max:26'],
             'owned' => ['sometimes', 'boolean'],
+            'classId' => ['sometimes', 'string', 'ulid'],
         ]);
 
         $query = Listing::search(Room::with('studyProgram:id,code'), ['code', 'name'], $request->query('q'));
@@ -46,12 +50,36 @@ class RoomController extends Controller
         if ($request->boolean('owned')) {
             $query->whereNotNull('study_program_id'); // hanya ruang milik prodi (yang perlu dipinjam)
         }
+        if ($classId = $request->query('classId')) {
+            $this->usableFor($request->user(), $classId, $query);
+        }
         if ($owner = $request->query('studyProgramId')) {
             // "umum" = ruang tanpa pemilik; selain itu id prodi pemilik.
             $owner === 'umum' ? $query->whereNull('study_program_id') : $query->where('study_program_id', $owner);
         }
 
         return Listing::respond($query->orderBy('code')->paginate(Listing::perPage($request)), fn (Room $r) => $this->item($r));
+    }
+
+    /**
+     * Batasi daftar ke ruang yang bisa dipakai kelas untuk memindah pertemuan: aktif, muat kuota, dan
+     * ruang umum, ruang prodi kelas, atau ruang prodi lain yang sudah disetujui dipinjam kelas itu. Aturan tanggal
+     * dan bentrok tetap diputuskan saat memindah. Dosen hanya untuk kelas yang ia ampu.
+     */
+    private function usableFor($user, string $classId, $query): void
+    {
+        $class = ClassOffering::with('course')->findOrFail($classId);
+        match ($user->role) {
+            Role::Dosen => $class->lecturer_id === $user->id ? null : abort(404),
+            Role::StafProdi => ProgramScope::hideUnlessManageable($user, $class->study_program_id),
+            Role::StafAkademik => null,
+            default => abort(403),
+        };
+        $programId = $class->is_joint ? null : ($class->study_program_id ?? $class->course?->study_program_id);
+        $loaned = RoomLoan::where('class_id', $class->id)->where('status', RoomLoan::DISETUJUI)->pluck('room_id');
+        $query->where('status', 'aktif')->where('capacity', '>=', $class->quota)
+            ->where(fn ($q) => $q->whereNull('study_program_id')->orWhereIn('id', $loaned)
+                ->when($programId, fn ($w) => $w->orWhere('study_program_id', $programId)));
     }
 
     public function show(string $id): JsonResponse
@@ -135,7 +163,7 @@ class RoomController extends Controller
             ->get(array_merge(['exam_sessions.kind', 'exam_sessions.exam_date as entry_date', 'exam_sessions.start_minute', 'exam_sessions.end_minute'], self::COLUMNS))
             ->map(fn ($e) => ['kind' => 'ujian', 'label' => strtoupper($e->kind), 'startMinute' => (int) $e->start_minute, 'endMinute' => (int) $e->end_minute] + $this->entry($e));
 
-        $entries = $meetings->concat($exams)->concat($this->weekly($room, $window, $date, $to))->concat($this->loans($room, $window, $date, $to))
+        $entries = $meetings->concat($exams)->concat($this->weekly($room, $window, $date, $to))->concat($this->loans($room, $window, $date, $to))->concat($this->events($room, $date, $to))
             ->sortBy([['date', 'asc'], ['startMinute', 'asc']])->values()
             ->map(fn (array $e) => ['startTime' => $e['startMinute'] >= 0 ? ClassSchedule::clock($e['startMinute']) : null, 'endTime' => $e['endMinute'] >= 0 ? ClassSchedule::clock($e['endMinute']) : null] + array_diff_key($e, ['startMinute' => 0, 'endMinute' => 0]))
             ->all();
@@ -148,6 +176,18 @@ class RoomController extends Controller
         $meta = ['page' => $page, 'perPage' => $perPage, 'total' => count($entries), 'totalPages' => max(1, (int) ceil(count($entries) / $perPage))];
 
         return ApiResponse::success(['room' => $this->item($room), 'date' => $date, 'to' => $to, 'days' => $days, 'entries' => array_slice($entries, ($page - 1) * $perPage, $perPage)], 'OK', 200, $meta);
+    }
+
+    /** Kegiatan disetujui (peminjaman ruang oleh mahasiswa atau dosen) pada jendela ini. */
+    private function events(Room $room, string $from, string $to)
+    {
+        return RoomRequest::with('requester:id,name')->where('room_id', $room->id)->where('status', RoomRequest::DISETUJUI)
+            ->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->get()
+            ->map(fn (RoomRequest $r) => [
+                'kind' => 'kegiatan', 'label' => 'Kegiatan', 'startMinute' => $r->start_minute, 'endMinute' => $r->end_minute,
+                'date' => $r->date->format('Y-m-d'), 'classId' => null, 'courseCode' => null, 'courseName' => $r->title,
+                'className' => null, 'lecturerName' => $r->requester?->name, 'programCode' => null,
+            ]);
     }
 
     /**

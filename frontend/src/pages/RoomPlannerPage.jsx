@@ -4,7 +4,7 @@ import { api } from '../api';
 import { Alert, Badge, DataTable, PageHeader } from '../components/ui';
 import { fmtDay } from './attendanceShared';
 
-const KIND_TONE = { kuliah: 'success', mingguan: 'info', ujian: 'warning', pinjaman: 'neutral' };
+const KIND_TONE = { kuliah: 'success', mingguan: 'info', ujian: 'warning', pinjaman: 'neutral', kegiatan: 'danger' };
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD menurut jam perangkat
 
 /** Pengatur ruang: filter pemilik, jenis, dan status; pilih satu ruang dan tanggal untuk melihat pemakaian seharian atau 7 hari ke depan (berpaginasi). */
@@ -62,7 +62,7 @@ export default function RoomPlannerPage() {
     ...(week ? [{ key: 'date', header: 'Tanggal', render: (r) => fmtDay(r.date) }] : []),
     { key: 'startTime', header: 'Jam', render: (r) => (r.startTime ? `${r.startTime}-${r.endTime}` : 'Jam belum ditentukan') },
     { key: 'kind', header: 'Jenis', render: (r) => <Badge tone={KIND_TONE[r.kind]}>{r.kind === 'ujian' ? `Ujian ${r.label}` : r.label}</Badge> },
-    { key: 'courseName', header: 'Mata kuliah', render: (r) => `${r.courseCode} ${r.courseName} (${r.className})` },
+    { key: 'courseName', header: 'Mata kuliah', render: (r) => (r.kind === 'kegiatan' ? r.courseName : `${r.courseCode} ${r.courseName} (${r.className})`) },
     { key: 'programCode', header: 'Prodi', render: (r) => r.programCode || '-' },
     { key: 'lecturerName', header: 'Dosen', render: (r) => r.lecturerName || '-' },
   ];

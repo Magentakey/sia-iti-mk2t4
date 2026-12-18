@@ -533,6 +533,10 @@ paths:
           in: query
           description: "`1` hanya ruang milik prodi (yang perlu dipinjam)"
           schema: { type: boolean }
+        - name: classId
+          in: query
+          description: "Hanya ruang yang bisa dipakai kelas ini untuk memindah pertemuan (aktif, muat kuota; ruang umum, ruang prodi kelas, atau pinjaman disetujui). Dosen hanya kelas yang diampu (404 bila bukan), Staf Prodi kelas prodinya, Staf Akademik semua; role lain 403."
+          schema: { type: string, format: ulid }
       responses:
         '200': { $ref: '#/components/responses/RoomList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -667,6 +671,87 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: Sudah diputuskan }
+
+  /room-requests:
+    get:
+      tags: [Master data]
+      operationId: listRoomRequests
+      summary: Daftar peminjaman ruang untuk kegiatan
+      description: Mahasiswa dan dosen hanya pengajuannya sendiri; Staf Prodi ruang prodinya; Staf Akademik ruang umum. Yang belum diputuskan tampil lebih dulu.
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+        - { name: status, in: query, schema: { type: string, enum: [diajukan, disetujui, ditolak, dibatalkan, dicabut] } }
+      responses:
+        '200': { description: Daftar pengajuan, content: { application/json: { schema: { $ref: '#/components/schemas/RoomRequestList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Master data]
+      operationId: createRoomRequest
+      summary: Ajukan pinjam ruang untuk kegiatan (Mahasiswa, Dosen)
+      description: >
+        Semua ruang aktif boleh diajukan. 422 bila tanggal lewat, jam tidak urut, peserta melebihi kapasitas, ruang
+        nonaktif, ruang bentrok dengan kelas, ujian, atau kegiatan disetujui (pesan menyebut siapa dan jamnya), atau
+        pengaju sudah punya pengajuan aktif yang beririsan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roomId, title, date, startTime, endTime, reason]
+              properties:
+                roomId: { $ref: '#/components/schemas/Ulid' }
+                title: { type: string, minLength: 3, maxLength: 150 }
+                date: { type: string, format: date }
+                startTime: { type: string, example: '13:00' }
+                endTime: { type: string, example: '15:00' }
+                participants: { type: integer, minimum: 1, nullable: true }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '201': { description: Pengajuan dibuat, content: { application/json: { schema: { $ref: '#/components/schemas/RoomRequestOne' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /room-requests/{id}/cancel:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Master data]
+      operationId: cancelRoomRequest
+      summary: Batalkan pengajuan sendiri (belum diputuskan atau disetujui dan belum lewat)
+      responses:
+        '200': { description: Dibatalkan, content: { application/json: { schema: { $ref: '#/components/schemas/RoomRequestOne' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Status tidak memungkinkan }
+
+  /room-requests/{id}/decision:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Master data]
+      operationId: decideRoomRequest
+      summary: Putuskan atau cabut pengajuan (Staf Prodi pemilik ruang, atau Staf Akademik untuk ruang umum)
+      description: >
+        `setuju` dan `tolak` dari diajukan; `cabut` dari disetujui. `note` wajib untuk `tolak` dan `cabut`. Selain
+        pemilik ruang 404. `setuju` diperiksa ulang terhadap bentrok (422, key `decision`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [setuju, tolak, cabut] }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200': { description: Diputuskan, content: { application/json: { schema: { $ref: '#/components/schemas/RoomRequestOne' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Status tidak memungkinkan }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /rooms/{id}/day:
     parameters:
@@ -5548,6 +5633,38 @@ components:
         - type: object
           properties:
             data: { type: array, items: { $ref: '#/components/schemas/RoomLoan' } }
+            meta: { type: object }
+
+    RoomRequest:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        roomId: { $ref: '#/components/schemas/Ulid' }
+        roomCode: { type: string }
+        ownerCode: { type: string, nullable: true }
+        title: { type: string }
+        date: { type: string, format: date }
+        startTime: { type: string }
+        endTime: { type: string }
+        participants: { type: integer, nullable: true }
+        reason: { type: string }
+        status: { type: string, enum: [diajukan, disetujui, ditolak, dibatalkan, dicabut] }
+        requesterName: { type: string }
+        decisionNote: { type: string, nullable: true }
+        canCancel: { type: boolean }
+        canDecide: { type: boolean }
+    RoomRequestOne:
+      allOf:
+        - { $ref: '#/components/schemas/SuccessEnvelope' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/RoomRequest' }
+    RoomRequestList:
+      allOf:
+        - { $ref: '#/components/schemas/SuccessEnvelope' }
+        - type: object
+          properties:
+            data: { type: array, items: { $ref: '#/components/schemas/RoomRequest' } }
             meta: { type: object }
 
     ClassOfferingInput:

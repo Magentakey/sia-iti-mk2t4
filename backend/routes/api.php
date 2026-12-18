@@ -45,6 +45,7 @@ use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\RoomLoanController;
+use App\Http\Controllers\RoomRequestController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\StatusRequestController;
@@ -202,6 +203,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/room-loans', [RoomLoanController::class, 'store'])->middleware('permission:room.loan.request');
         Route::post('/room-loans/{id}/cancel', [RoomLoanController::class, 'cancel'])->middleware('permission:room.loan.request');
         Route::post('/room-loans/{id}/decision', [RoomLoanController::class, 'decision'])->middleware('permission:room.loan.decide');
+        Route::get('/room-requests', [RoomRequestController::class, 'index'])->middleware('permission:room.request.read');
+        Route::post('/room-requests', [RoomRequestController::class, 'store'])->middleware('permission:room.request.create');
+        Route::post('/room-requests/{id}/cancel', [RoomRequestController::class, 'cancel'])->middleware('permission:room.request.create');
+        Route::post('/room-requests/{id}/decision', [RoomRequestController::class, 'decision'])->middleware('permission:room.request.decide');
         Route::get('/rooms/{id}/day', [RoomController::class, 'day'])->middleware('permission:room.schedule');
         Route::middleware('permission:room.write')->group(function () {
             Route::post('/rooms', [RoomController::class, 'store']);

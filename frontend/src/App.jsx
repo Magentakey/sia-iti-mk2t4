@@ -16,7 +16,7 @@ import { FinalProjectMinePage, FinalProjectsManagePage } from './pages/FinalProj
 import TeachingClassesPage from './pages/TeachingClassesPage';
 import { GraduationManagePage, GraduationMinePage } from './pages/GraduationPages';
 import LetterVerifyPage from './pages/LetterVerifyPage';
-import { LetterPrintPage, LettersManagePage, LettersMinePage } from './pages/LettersPage';
+import { LetterPrintPage, LettersManagePage } from './pages/LettersPage';
 import { ExamCardPage, KrsHistoryPage } from './pages/PrintPages';
 import { StatusRequestsPage, StatusSemesterMinePage } from './pages/StatusSemesterPage';
 import { SupportManagePage, SupportMinePage } from './pages/SupportPages';
@@ -48,6 +48,7 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import MasterPage, { MASTER } from './pages/MasterPage';
 import RoomLoansPage from './pages/RoomLoansPage';
+import SubmissionsPage from './pages/SubmissionsPage';
 import RoomPlannerPage from './pages/RoomPlannerPage';
 import ResetPassword from './pages/ResetPassword';
 import NotificationsPage from './pages/NotificationsPage';
@@ -141,7 +142,8 @@ export default function App() {
         <Route path="laporan/tagihan" element={user?.role === 'pimpinan' ? <BillingSummaryPage /> : <Navigate to="/" replace />} />
         <Route path="laporan" element={REPORT_ROLES.includes(user?.role) ? <ReportPage /> : <Navigate to="/" replace />} />
         <Route path="pengumuman" element={<AnnouncementsPage />} />
-        <Route path="surat" element={only(['mahasiswa'], <LettersMinePage />)} />
+        <Route path="pengajuan" element={only(['mahasiswa', 'dosen'], <SubmissionsPage />)} />
+        <Route path="surat" element={<Navigate to="/pengajuan" replace />} />
         <Route path="surat/:id/cetak" element={only(['mahasiswa'], <LetterPrintPage mine />)} />
         <Route path="akademik/surat" element={only(['staf_akademik', 'staf_prodi', 'admin'], <LettersManagePage />)} />
         <Route path="akademik/surat/:id/cetak" element={only(['staf_akademik', 'staf_prodi'], <LetterPrintPage />)} />

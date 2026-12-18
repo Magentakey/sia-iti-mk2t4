@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import RefSelect from '../components/RefSelect';
+import RoomRequestsPanel from '../components/RoomRequestsPanel';
 import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 
 const STATUS = {
@@ -225,6 +226,7 @@ export default function RoomLoansPage() {
           </form>
         </Modal>
       )}
+      {user.role !== 'admin' && <RoomRequestsPanel mode="decide" />}
     </>
   );
 }

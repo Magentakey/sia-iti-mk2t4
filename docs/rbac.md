@@ -21,6 +21,9 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `room.loan.read` | | | ya | ya | ya | |  |  |
 | `room.loan.request` | | | ya | ya | | |  |  |
 | `room.loan.decide` | | | | ya | | |  |  |
+| `room.request.read` | ya | ya | ya | ya | | |  |  |
+| `room.request.create` | ya | ya | | | | |  |  |
+| `room.request.decide` | | | ya | ya | | |  |  |
 | `advisor.read` | | | ya | ya | ya | |  |  |
 | `advisor.manage` | | | ya | ya | | |  |  |
 | `period.write` | | | ya | | | |  |  |
@@ -146,7 +149,7 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - Daftar pilihan untuk halaman Dosen PA: `GET /students` (izin `advisor.read`; Staf Prodi dibatasi ke prodinya, mahasiswa aktif saja, field minimal tanpa kontak) dan `GET /lecturers?studyProgramId=` (izin `lecturer.read`).
 - BR-16 dijaga dua arah dengan kunci baris dosen di dalam transaksi: Dosen PA tidak bisa jadi Kaprodi, Kaprodi tidak bisa jadi Dosen PA.
 - Scope (I-02): Staf Prodi hanya melihat dan mengubah penugasan mahasiswa prodinya sendiri; mahasiswa prodi lain dijawab sama seperti tidak ada (422 pada penugasan, 404 pada mengakhiri). Staf Akademik dan Admin lintas prodi (Admin hanya baca).
-- Ruang: `GET /rooms` semua role; `POST/PATCH /rooms` Staf Akademik, Staf Prodi, dan Admin sesuai pemilik ruang (lihat Pemilik ruang); tidak ada hapus (pakai `status: nonaktif`). `GET /rooms/{id}/day` (`room.schedule`): Staf Akademik, Staf Prodi, Admin.
+- Ruang: `GET /rooms` semua role; `POST/PATCH /rooms` Staf Akademik, Staf Prodi, dan Admin sesuai pemilik ruang (lihat Pemilik ruang); tidak ada hapus (pakai `status: nonaktif`). `GET /rooms?classId=` memfilter ke ruang yang bisa dipakai kelas itu (dosen hanya kelasnya, Staf Prodi prodinya, Staf Akademik semua; role lain 403). `GET /rooms/{id}/day` (`room.schedule`): Staf Akademik, Staf Prodi, Admin.
 - Jenis ruang (v1.68.0): ruang berjenis `teori` atau `lab`, mata kuliah punya `roomType` (jenis ruang yang dibutuhkan, default `teori`). Jadwal kelas dan pindah ruang pertemuan ditolak 422 bila jenis ruang tidak sama; jadwal ujian tidak dibatasi jenis ruang. Tanpa izin baru.
 - Pemilik ruang (v1.69.0): ruang dimiliki satu prodi atau umum (kosong). Admin mengelola semua ruang, Staf Akademik ruang umum, Staf Prodi ruang umum dan ruang prodinya; ruang prodi lain dijawab 403. Mengganti pemilik: Admin, atau Staf Akademik untuk ruang umum. Kelas prodi X hanya boleh memakai ruang umum atau milik X (jadwal kelas, pindah ruang pertemuan, jadwal ujian), selain itu 422; mata kuliah umum hanya di ruang umum. Peminjaman antar prodi: lihat di bawah.
 - Asumsi yang perlu disetujui tim: Dosen PA harus dari prodi yang sama dengan mahasiswa; Staf Prodi boleh menetapkan Dosen PA prodinya; hanya Staf Akademik dan Admin yang menetapkan Kaprodi.

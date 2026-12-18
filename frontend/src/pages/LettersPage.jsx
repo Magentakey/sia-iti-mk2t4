@@ -10,7 +10,7 @@ const EMPTY_DETAILS = { institution: '', address: '', startDate: '', endDate: ''
 const STATUS_OPTIONS = ['diproses', 'selesai', 'diambil', 'ditolak', 'dibatalkan'];
 
 /** Pengajuan surat. Mahasiswa: /letters/mine, POST /letters, POST /letters/{id}/cancel, GET /letters/mine/{id}/document. */
-export function LettersMinePage() {
+export function LettersMinePage({ embedded = false }) {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [form, setForm] = useState({ type: '', purpose: '', copies: '1', details: EMPTY_DETAILS });
@@ -62,7 +62,7 @@ export function LettersMinePage() {
   ];
   return (
     <>
-      <PageHeader title="Pengajuan surat" subtitle="Ajukan surat keterangan. Setelah selesai, cetak templatnya lalu ambil surat bertanda tangan di Biro Akademik." />
+      {!embedded && <PageHeader title="Pengajuan surat" subtitle="Ajukan surat keterangan. Setelah selesai, cetak templatnya lalu ambil surat bertanda tangan di Biro Akademik." />}
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       <form className="panel form-grid" onSubmit={submit}>
