@@ -6,6 +6,16 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.71.1 · Pinjaman ruang per tanggal dan perbaikan form
+- **Cakupan pinjaman per tanggal (menggantikan nomor pertemuan):** `POST /room-loans` menerima `dateFrom` (satu tanggal), `dateFrom` + `dateTo` (rentang, opsional), atau `dates` (tanggal tertentu yang tidak berurutan, maksimal 31, contoh tanggal 5 dan 10). Tanpa semuanya = semua tanggal, jadwal mingguan, dan ujian. `dates` tidak boleh digabung dengan `dateFrom`/`dateTo`; `dateTo` wajib disertai `dateFrom` dan tidak boleh sebelum `dateFrom`; tanggal masa lalu 422. Respons memuat `dateFrom`, `dateTo`, `dates`, `scopeLabel` (menggantikan `meetings`).
+- **Efek:** pinjaman bertanggal hanya membuka pindah ruang pertemuan yang dipindah ke tanggal itu dan jadwal ujian pada tanggal itu; jadwal mingguan tetap di ruang asal. Pengajuan aktif yang tanggalnya beririsan untuk kelas dan ruang yang sama 422; tanggal berbeda boleh diajukan terpisah (alternatif dari tanggal lompat).
+- **Migrasi:** kolom `room_loans.meetings` diganti `date_from`, `date_to`, `dates` (dijaga CHECK). Pinjaman lama yang berbatas nomor pertemuan dan masih aktif (diajukan, disetujui) dibatalkan agar tidak melebar menjadi semua tanggal.
+- **Perbaikan:** respons `POST /room-loans` mengembalikan `status` kosong (dan `canCancel` salah) karena status bawaan basis data belum dimuat; kini status diisi eksplisit `diajukan`. Memperbaiki tes `RoomLoanTest` yang gagal.
+- **Form Ajukan pinjam ruang:** pilihan ruang hanya memuat ruang aktif milik prodi (`GET /rooms?owned=1`, parameter baru), bukan ruang umum; pilihan **Berlaku untuk**: semua tanggal, satu tanggal atau rentang, atau tanggal tertentu.
+- **Data demo:** `DemoSeeder` menambah ruang `LAB-TI` (milik TI) dan `LAB-SI` (milik SI) agar peminjaman bisa dicoba; tidak dipakai jadwal demo. Muat ulang dengan `php artisan migrate:fresh --seed`, atau tambah lewat Data master > Ruang.
+- Asumsi (perlu disetujui tim): ujian kini bisa dibuka oleh pinjaman bertanggal sesuai tanggal ujian.
+- Tes: `RoomLoanTest` 7 tes (tes per pertemuan diganti dua tes: satu tanggal dan rentang, tanggal lompat dan semua tanggal). Lint dan build frontend lulus; Pint dan tes PHP belum dijalankan.
+
 ### 18/12/2026 · v1.71.0 · Peminjaman ruang antar prodi
 - **Alur:** kelas yang prodinya bukan pemilik ruang (termasuk kelas gabungan) bisa meminta pakai ruang milik prodi lain. Pengaju: Staf Akademik (semua kelas) atau Staf Prodi (kelas prodinya). Pemutus: hanya Staf Prodi pemilik ruang (setuju atau tolak; tolak wajib catatan). Pengaju atau Staf Akademik bisa membatalkan permintaan yang belum diputuskan.
 - **Prioritas pemilik:** Staf Prodi pemilik boleh mencabut pinjaman yang sudah disetujui kapan saja (catatan wajib); pengaju dan dosen kelas mendapat notifikasi. Setelah dicabut, kelas itu tidak bisa lagi menjadwalkan atau memindah ke ruang tersebut.

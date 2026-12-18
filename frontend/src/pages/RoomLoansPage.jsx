@@ -8,20 +8,12 @@ const STATUS = {
   diajukan: ['warning', 'Menunggu'], disetujui: ['success', 'Disetujui'], ditolak: ['danger', 'Ditolak'], dibatalkan: ['neutral', 'Dibatalkan'], dicabut: ['danger', 'Dicabut'],
 };
 const FILTERS = [{ value: '', label: 'Semua status' }, ...Object.entries(STATUS).map(([value, [, label]]) => ({ value, label }))];
-/** '4, 6-8' menjadi [4, 6, 7, 8]; kosong = semua pertemuan (null); salah format = undefined. */
-function parseMeetings(text) {
-  if (!text.trim()) return null;
-  const out = [];
-  for (const part of text.split(',')) {
-    const m = part.trim().match(/^(\d{1,2})(?:\s*-\s*(\d{1,2}))?$/);
-    if (!m) return undefined;
-    const from = Number(m[1]);
-    const to = m[2] ? Number(m[2]) : from;
-    if (from < 1 || to > 16 || from > to) return undefined;
-    for (let n = from; n <= to; n += 1) out.push(n);
-  }
-  return [...new Set(out)];
-}
+const MODES = [
+  { value: 'semua', label: 'Semua tanggal (jadwal mingguan dan ujian)' },
+  { value: 'rentang', label: 'Satu tanggal atau rentang tanggal' },
+  { value: 'lompat', label: 'Tanggal tertentu (tidak berurutan)' },
+];
+const tgl = (d) => d.split('-').reverse().join('/');
 
 const DECISION_LABEL = { setuju: 'Setujui pinjaman', tolak: 'Tolak pinjaman', cabut: 'Cabut pinjaman' };
 
@@ -35,7 +27,7 @@ export default function RoomLoansPage() {
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [form, setForm] = useState(null); // null | { classId, roomId, reason, errors, saving }
+  const [form, setForm] = useState(null); // null | { classId, roomId, mode, dateFrom, dateTo, dates, newDate, reason, errors, saving }
   const [deciding, setDeciding] = useState(null); // null | { loan, decision, note, error, saving }
 
   const load = useCallback(async () => {
@@ -58,14 +50,24 @@ export default function RoomLoansPage() {
 
   async function submitRequest(e) {
     e.preventDefault();
-    const meetings = parseMeetings(form.meetings);
-    if (meetings === undefined) {
-      setForm((f) => ({ ...f, errors: { meetings: 'Isi nomor 1-16, contoh: 4 atau 4, 6-8.' } }));
-      return;
+    const scope = {};
+    if (form.mode === 'rentang') {
+      if (!form.dateFrom) {
+        setForm((f) => ({ ...f, errors: { dateFrom: 'Isi tanggal mulai.' } }));
+        return;
+      }
+      scope.dateFrom = form.dateFrom;
+      if (form.dateTo) scope.dateTo = form.dateTo;
+    } else if (form.mode === 'lompat') {
+      if (form.dates.length === 0) {
+        setForm((f) => ({ ...f, errors: { dates: 'Tambahkan minimal satu tanggal.' } }));
+        return;
+      }
+      scope.dates = form.dates;
     }
     setForm((f) => ({ ...f, saving: true, errors: {} }));
     try {
-      await api('/room-loans', { method: 'POST', body: { classId: form.classId, roomId: form.roomId, reason: form.reason, ...(meetings ? { meetings } : {}) } });
+      await api('/room-loans', { method: 'POST', body: { classId: form.classId, roomId: form.roomId, reason: form.reason, ...scope } });
       setForm(null);
       load();
     } catch (err) {
@@ -101,7 +103,7 @@ export default function RoomLoansPage() {
   const columns = [
     { key: 'roomCode', header: 'Ruang', render: (r) => `${r.roomCode} (${r.ownerCode})` },
     { key: 'courseCode', header: 'Kelas', render: (r) => `${r.courseCode} ${r.courseName} (${r.className}, ${r.classProgramCode || '-'})` },
-    { key: 'meetings', header: 'Pertemuan', render: (r) => (r.meetings ? r.meetings.join(', ') : 'Semua') },
+    { key: 'scopeLabel', header: 'Tanggal', render: (r) => r.scopeLabel.replace('tanggal ', '') },
     { key: 'periodLabel', header: 'Periode' },
     { key: 'requestedByName', header: 'Pengaju' },
     { key: 'status', header: 'Status', render: (r) => <Badge tone={STATUS[r.status][0]}>{STATUS[r.status][1]}</Badge> },
@@ -130,7 +132,7 @@ export default function RoomLoansPage() {
       <PageHeader
         title="Peminjaman ruang"
         subtitle="Kelas yang bukan prodi pemilik ruang meminta pakai ruang milik prodi lain. Staf Prodi pemilik memutuskan dan boleh mencabut pinjaman."
-        actions={canRequest && <Button onClick={() => setForm({ classId: '', roomId: '', meetings: '', reason: '', errors: {} })}>Ajukan pinjam ruang</Button>}
+        actions={canRequest && <Button onClick={() => setForm({ classId: '', roomId: '', mode: 'semua', dateFrom: '', dateTo: '', dates: [], newDate: '', reason: '', errors: {} })}>Ajukan pinjam ruang</Button>}
       />
       {error && <Alert>{error}</Alert>}
       <div className="toolbar">
@@ -156,16 +158,47 @@ export default function RoomLoansPage() {
               onChange={(e) => setForm({ ...form, classId: e.target.value })}
             />
             <RefSelect
-              label="Ruang milik prodi" endpoint="/rooms" params={{ status: 'aktif' }} searchable value={form.roomId} error={form.errors.roomId}
-              optionLabel={(o) => `${o.code} ${o.name} (${o.studyProgramCode || 'umum'})`}
+              label="Ruang milik prodi" endpoint="/rooms" params={{ status: 'aktif', owned: 1 }} searchable value={form.roomId} error={form.errors.roomId}
+              optionLabel={(o) => `${o.code} ${o.name} (${o.studyProgramCode})`}
+              emptyHint="Belum ada ruang milik prodi. Ruang umum tidak perlu dipinjam."
               hint="Hanya ruang milik prodi yang perlu dipinjam; ruang umum langsung bisa dipakai."
               onChange={(e) => setForm({ ...form, roomId: e.target.value })}
             />
-            <Input
-              label="Pertemuan ke (opsional)" value={form.meetings} error={form.errors.meetings || form.errors['meetings.0']}
-              hint="Kosongkan untuk semua pertemuan, jadwal mingguan, dan ujian. Isi 4 atau 4, 6-8 untuk pertemuan tertentu saja; sisanya tetap di ruang asal."
-              onChange={(e) => setForm({ ...form, meetings: e.target.value })}
+            <Select
+              label="Berlaku untuk" value={form.mode} options={MODES}
+              hint="Selain 'semua tanggal', jadwal mingguan tetap di ruang asal dan hanya pertemuan pada tanggal itu yang boleh dipindah ke ruang pinjaman."
+              onChange={(e) => setForm({ ...form, mode: e.target.value, errors: {} })}
             />
+            {form.mode === 'rentang' && (
+              <>
+                <Input label="Tanggal" type="date" value={form.dateFrom} error={form.errors.dateFrom} onChange={(e) => setForm({ ...form, dateFrom: e.target.value })} />
+                <Input
+                  label="Sampai tanggal (opsional)" type="date" value={form.dateTo} error={form.errors.dateTo}
+                  hint="Kosongkan bila hanya satu tanggal."
+                  onChange={(e) => setForm({ ...form, dateTo: e.target.value })}
+                />
+              </>
+            )}
+            {form.mode === 'lompat' && (
+              <>
+                <Input
+                  label="Tambah tanggal" type="date" value={form.newDate} error={form.errors.dates || form.errors['dates.0']}
+                  hint={form.dates.length ? `Dipilih: ${form.dates.map(tgl).join(', ')}` : 'Contoh: tanggal 5 dan 10, tambahkan satu per satu.'}
+                  onChange={(e) => setForm({ ...form, newDate: e.target.value })}
+                />
+                <div>
+                  <Button
+                    type="button" variant="secondary" disabled={!form.newDate}
+                    onClick={() => setForm({ ...form, dates: [...new Set([...form.dates, form.newDate])].sort(), newDate: '', errors: {} })}
+                  >
+                    Tambah tanggal
+                  </Button>
+                  {form.dates.length > 0 && (
+                    <Button type="button" variant="secondary" onClick={() => setForm({ ...form, dates: [] })}>Kosongkan tanggal</Button>
+                  )}
+                </div>
+              </>
+            )}
             <Input label="Alasan" value={form.reason} error={form.errors.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
           </form>
         </Modal>

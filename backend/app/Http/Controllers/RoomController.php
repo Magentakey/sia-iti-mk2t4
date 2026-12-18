@@ -31,6 +31,7 @@ class RoomController extends Controller
             'status' => ['sometimes', Rule::in(['aktif', 'nonaktif'])],
             'type' => ['sometimes', Rule::in(['teori', 'lab'])],
             'studyProgramId' => ['sometimes', 'string', 'max:26'],
+            'owned' => ['sometimes', 'boolean'],
         ]);
 
         $query = Listing::search(Room::with('studyProgram:id,code'), ['code', 'name'], $request->query('q'));
@@ -39,6 +40,9 @@ class RoomController extends Controller
         }
         if ($request->query('type')) {
             $query->where('type', $request->query('type'));
+        }
+        if ($request->boolean('owned')) {
+            $query->whereNotNull('study_program_id'); // hanya ruang milik prodi (yang perlu dipinjam)
         }
         if ($owner = $request->query('studyProgramId')) {
             // "umum" = ruang tanpa pemilik; selain itu id prodi pemilik.

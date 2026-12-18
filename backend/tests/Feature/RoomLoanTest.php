@@ -187,30 +187,81 @@ class RoomLoanTest extends TestCase
         $this->jadwal($gabungan)->assertOk();
     }
 
-    public function test_pinjaman_per_pertemuan_hanya_membuka_pertemuan_itu(): void
+    private function pertemuan(ClassOffering $k, int $no, string $tgl, ?Room $r = null): ClassMeeting
+    {
+        $asal = $r ?? Room::firstOrCreate(['code' => 'RL-U9'], ['name' => 'Umum', 'capacity' => 40]);
+
+        return ClassMeeting::create(['class_id' => $k->id, 'number' => $no, 'meeting_date' => $tgl, 'start_minute' => 480, 'end_minute' => 540, 'room_id' => $asal->id, 'created_by' => $this->dosen->id]);
+    }
+
+    private function pindah(ClassMeeting $m, string $tgl)
+    {
+        return $this->patchJson("/api/v1/class-meetings/{$m->id}", ['date' => $tgl, 'startTime' => '08:00', 'endTime' => '09:00', 'roomId' => $this->labSi->id]);
+    }
+
+    public function test_pinjaman_satu_tanggal_dan_rentang_hanya_membuka_tanggal_itu(): void
     {
         $kelas = $this->kelas($this->ti);
-        $tgl = ClassMeeting::now()->addDays(10)->format('Y-m-d');
-        $asal = Room::create(['code' => 'RL-U9', 'name' => 'Umum', 'capacity' => 40]);
-        $m4 = ClassMeeting::create(['class_id' => $kelas->id, 'number' => 4, 'meeting_date' => $tgl, 'start_minute' => 480, 'end_minute' => 540, 'room_id' => $asal->id, 'created_by' => $this->dosen->id]);
-        $m5 = ClassMeeting::create(['class_id' => $kelas->id, 'number' => 5, 'meeting_date' => $tgl, 'start_minute' => 600, 'end_minute' => 660, 'room_id' => $asal->id, 'created_by' => $this->dosen->id]);
-        $pindah = fn (ClassMeeting $m, string $mulai, string $selesai) => $this->patchJson("/api/v1/class-meetings/{$m->id}", ['date' => $tgl, 'startTime' => $mulai, 'endTime' => $selesai, 'roomId' => $this->labSi->id]);
-        $body = fn (array $meetings) => ['classId' => $kelas->id, 'roomId' => $this->labSi->id, 'reason' => 'Praktikum satu kali', 'meetings' => $meetings];
+        [$t1, $t2, $t3] = array_map(fn ($n) => ClassMeeting::now()->addDays($n)->format('Y-m-d'), [10, 11, 12]);
+        $m4 = $this->pertemuan($kelas, 4, $t1);
+        $m5 = $this->pertemuan($kelas, 5, $t2);
+        $m6 = $this->pertemuan($kelas, 6, $t3);
+        $body = fn (array $extra) => ['classId' => $kelas->id, 'roomId' => $this->labSi->id, 'reason' => 'Praktikum satu kali'] + $extra;
+        $kemarin = ClassMeeting::now()->subDay()->format('Y-m-d');
 
         $this->masuk('stafprodi');
-        $this->postJson('/api/v1/room-loans', $body([0]))->assertStatus(422);
-        $this->postJson('/api/v1/room-loans', $body([17]))->assertStatus(422);
-        $id = $this->postJson('/api/v1/room-loans', $body([4]))->assertStatus(201)->assertJsonPath('data.meetings', [4])->json('data.id');
-        $this->postJson('/api/v1/room-loans', $body([4, 5]))->assertStatus(422);
-        $this->postJson('/api/v1/room-loans', ['classId' => $kelas->id, 'roomId' => $this->labSi->id, 'reason' => 'Semua pertemuan'])->assertStatus(422);
+        $this->postJson('/api/v1/room-loans', $body(['dateFrom' => $kemarin]))->assertStatus(422)->assertJsonValidationErrors(['dateFrom'], 'error.details');
+        $this->postJson('/api/v1/room-loans', $body(['dateFrom' => 'besok']))->assertStatus(422);
+        $this->postJson('/api/v1/room-loans', $body(['dateTo' => $t2]))->assertStatus(422)->assertJsonValidationErrors(['dateFrom'], 'error.details');
+        $this->postJson('/api/v1/room-loans', $body(['dateFrom' => $t2, 'dateTo' => $t1]))->assertStatus(422)->assertJsonValidationErrors(['dateTo'], 'error.details');
+        $this->postJson('/api/v1/room-loans', $body(['dateFrom' => $t1, 'dates' => [$t2]]))->assertStatus(422)->assertJsonValidationErrors(['dates'], 'error.details');
+        $id = $this->postJson('/api/v1/room-loans', $body(['dateFrom' => $t1]))->assertStatus(201)->assertJsonPath('data.dateFrom', $t1)->assertJsonPath('data.dateTo', null)->assertJsonPath('data.status', 'diajukan')->json('data.id');
+        $this->postJson('/api/v1/room-loans', $body(['dateFrom' => $t1, 'dateTo' => $t2]))->assertStatus(422);
+        $this->postJson('/api/v1/room-loans', $body(['dates' => [$t3, $t1]]))->assertStatus(422);
+        $this->postJson('/api/v1/room-loans', $body([]))->assertStatus(422);
 
         $this->masuk('sp-si');
         $this->postJson("/api/v1/room-loans/{$id}/decision", ['decision' => 'setuju'])->assertOk();
 
         $this->masuk('stafprodi');
-        $pindah($m4, '08:00', '09:00')->assertOk();
-        $pindah($m5, '10:00', '11:00')->assertStatus(422)->assertJsonValidationErrors(['roomId'], 'error.details');
+        $this->pindah($m4, $t1)->assertOk();
+        $this->pindah($m5, $t2)->assertStatus(422)->assertJsonValidationErrors(['roomId'], 'error.details');
         $this->jadwal($kelas)->assertStatus(422);
-        $this->postJson('/api/v1/room-loans', $body([5]))->assertStatus(201);
+        // Rentang t2 sampai t3 tidak beririsan dengan pinjaman t1, jadi boleh diajukan dan setelah disetujui membuka keduanya.
+        $id2 = $this->postJson('/api/v1/room-loans', $body(['dateFrom' => $t2, 'dateTo' => $t3]))->assertStatus(201)->assertJsonPath('data.dateTo', $t3)->json('data.id');
+        $this->masuk('sp-si');
+        $this->postJson("/api/v1/room-loans/{$id2}/decision", ['decision' => 'setuju'])->assertOk();
+        $this->masuk('stafprodi');
+        $this->pindah($m5, $t2)->assertOk();
+        $this->pindah($m6, $t3)->assertOk();
+    }
+
+    public function test_pinjaman_tanggal_lompat_dan_semua_tanggal(): void
+    {
+        $kelas = $this->kelas($this->ti);
+        [$t1, $t2, $t3] = array_map(fn ($n) => ClassMeeting::now()->addDays($n)->format('Y-m-d'), [10, 11, 12]);
+        $m4 = $this->pertemuan($kelas, 4, $t1);
+        $m5 = $this->pertemuan($kelas, 5, $t2);
+        $m6 = $this->pertemuan($kelas, 6, $t3);
+        $body = fn (array $extra) => ['classId' => $kelas->id, 'roomId' => $this->labSi->id, 'reason' => 'Praktikum lompat'] + $extra;
+
+        $this->masuk('stafprodi');
+        $id = $this->postJson('/api/v1/room-loans', $body(['dates' => [$t3, $t1]]))->assertStatus(201)->assertJsonPath('data.dates', [$t1, $t3])->json('data.id');
+        $this->postJson('/api/v1/room-loans', $body(['dateFrom' => $t3]))->assertStatus(422);
+        $this->postJson('/api/v1/room-loans', $body(['dates' => [$t2]]))->assertStatus(201);
+        $this->masuk('sp-si');
+        $this->postJson("/api/v1/room-loans/{$id}/decision", ['decision' => 'setuju'])->assertOk();
+
+        $this->masuk('stafprodi');
+        $this->pindah($m4, $t1)->assertOk();
+        $this->pindah($m5, $t2)->assertStatus(422)->assertJsonValidationErrors(['roomId'], 'error.details');
+        $this->pindah($m6, $t3)->assertOk();
+
+        // Ajuan tanpa tanggal (semua) beririsan dengan ajuan aktif lain; setelah yang aktif dicabut baru boleh.
+        $this->postJson('/api/v1/room-loans', $body([]))->assertStatus(422);
+        $this->masuk('sp-si');
+        $this->postJson("/api/v1/room-loans/{$id}/decision", ['decision' => 'cabut', 'note' => 'Dipakai sendiri'])->assertOk();
+        $kode = collect($this->getJson('/api/v1/rooms?owned=1&status=aktif')->assertOk()->json('data'))->pluck('studyProgramCode');
+        $this->assertTrue($kode->isNotEmpty() && ! $kode->contains(null));
     }
 }

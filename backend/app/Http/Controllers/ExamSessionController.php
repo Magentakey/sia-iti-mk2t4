@@ -219,7 +219,7 @@ class ExamSessionController extends Controller
             if (! empty($input['roomId'])) {
                 $room = Room::whereKey($input['roomId'])->where('status', 'aktif')->first()
                     ?? throw ValidationException::withMessages(['roomId' => 'Ruang tidak ditemukan atau tidak aktif.']);
-                if ($owner = ScheduleRules::roomOwnerMismatch($room, $class)) {
+                if ($owner = ScheduleRules::roomOwnerMismatch($room, $class, $input['examDate'])) {
                     throw ValidationException::withMessages(['roomId' => $owner]);
                 }
             }

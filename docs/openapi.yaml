@@ -529,6 +529,10 @@ paths:
           in: query
           description: "`umum` untuk ruang tanpa pemilik, atau id prodi pemilik"
           schema: { type: string }
+        - name: owned
+          in: query
+          description: "`1` hanya ruang milik prodi (yang perlu dipinjam)"
+          schema: { type: boolean }
       responses:
         '200': { $ref: '#/components/responses/RoomList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -607,13 +611,15 @@ paths:
                 classId: { $ref: '#/components/schemas/Ulid' }
                 roomId: { $ref: '#/components/schemas/Ulid' }
                 reason: { type: string, minLength: 5, maxLength: 500 }
-                meetings:
+                dateFrom: { type: string, format: date, nullable: true, description: Tanggal pinjam (satu tanggal bila dateTo kosong), tidak boleh masa lalu }
+                dateTo: { type: string, format: date, nullable: true, description: Sampai tanggal (opsional); butuh dateFrom, tidak boleh sebelum dateFrom }
+                dates:
                   type: array
                   nullable: true
                   minItems: 1
-                  maxItems: 16
-                  items: { type: integer, minimum: 1, maximum: 16 }
-                  description: Nomor pertemuan yang dipinjam. Kosong = semua pertemuan, jadwal mingguan, dan ujian. Pinjaman per pertemuan hanya membuka pindah ruang pertemuan itu
+                  maxItems: 31
+                  items: { type: string, format: date }
+                  description: Tanggal tertentu yang tidak berurutan (mis. tanggal 5 dan 10); tidak boleh digabung dengan dateFrom atau dateTo. Semua kosong = semua tanggal, jadwal mingguan, dan ujian
       responses:
         '201': { description: Pengajuan dibuat, content: { application/json: { schema: { $ref: '#/components/schemas/RoomLoanOne' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -5495,7 +5501,10 @@ components:
         id: { $ref: '#/components/schemas/Ulid' }
         status: { type: string, enum: [diajukan, disetujui, ditolak, dibatalkan, dicabut] }
         reason: { type: string }
-        meetings: { type: array, nullable: true, items: { type: integer }, description: Kosong = semua pertemuan }
+        dateFrom: { type: string, format: date, nullable: true }
+        dateTo: { type: string, format: date, nullable: true }
+        dates: { type: array, nullable: true, items: { type: string, format: date } }
+        scopeLabel: { type: string, example: tanggal 05/01/2027 s.d. 10/01/2027, description: Ringkasan cakupan tanggal untuk tampilan }
         decisionNote: { type: string, nullable: true }
         classId: { $ref: '#/components/schemas/Ulid' }
         className: { type: string }

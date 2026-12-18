@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\Room;
 use App\Models\RoomLoan;
@@ -25,8 +26,9 @@ use Illuminate\Validation\ValidationException;
  * Peminjaman ruang milik prodi oleh kelas prodi lain (atau kelas gabungan). Staf Akademik dan Staf Prodi (kelas prodinya)
  * mengajukan; hanya Staf Prodi pemilik ruang yang memutuskan dan boleh mencabut pinjaman yang sudah disetujui
  * (prioritas ruang ada pada pemiliknya). Pinjaman disetujui membuat kelas itu boleh memakai ruang tersebut: untuk semua
- * pertemuan (jadwal kelas, pindah ruang pertemuan, jadwal ujian), atau hanya pertemuan bernomor tertentu (pindah ruang
- * pertemuan itu saja; jadwal mingguan tetap di ruang asal). Jadwal yang sudah tersimpan tidak dicek ulang saat dicabut.
+ * tanggal (jadwal mingguan, pindah ruang pertemuan, jadwal ujian), atau hanya satu tanggal, rentang tanggal, atau
+ * tanggal tertentu yang tidak berurutan (pindah ruang pertemuan dan ujian pada tanggal itu saja; jadwal mingguan tetap
+ * di ruang asal). Jadwal yang sudah tersimpan tidak dicek ulang saat dicabut.
  */
 class RoomLoanController extends Controller
 {
@@ -63,11 +65,13 @@ class RoomLoanController extends Controller
             'classId' => ['required', 'string', 'ulid', Rule::exists('class_offerings', 'id')],
             'roomId' => ['required', 'string', 'ulid', Rule::exists('rooms', 'id')],
             'reason' => ['required', 'string', 'min:5', 'max:500'],
-            // Nomor pertemuan yang dipinjam; kosong = semua pertemuan, jadwal mingguan, dan ujian.
-            'meetings' => ['sometimes', 'nullable', 'array', 'min:1', 'max:16'],
-            'meetings.*' => ['integer', 'min:1', 'max:16', 'distinct'],
+            // Tanpa tanggal = semua tanggal. dateFrom saja = satu tanggal; dateFrom + dateTo = rentang; dates = tanggal tertentu.
+            'dateFrom' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'dateTo' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'dates' => ['sometimes', 'nullable', 'array', 'min:1', 'max:31'],
+            'dates.*' => ['date_format:Y-m-d', 'distinct'],
         ]);
-        $meetings = isset($input['meetings']) ? collect($input['meetings'])->map(fn ($n) => (int) $n)->sort()->values()->all() : null;
+        [$from, $to, $dates] = $this->scope($input);
         $user = $request->user();
         $class = ClassOffering::with(['course', 'period', 'studyProgram'])->findOrFail($input['classId']);
         $room = Room::with('studyProgram')->findOrFail($input['roomId']);
@@ -89,16 +93,17 @@ class RoomLoanController extends Controller
             throw ValidationException::withMessages(['roomId' => 'Kelas ini sudah boleh memakai ruang tersebut.']);
         }
         $active = RoomLoan::where('class_id', $class->id)->where('room_id', $room->id)->whereIn('status', ['diajukan', 'disetujui'])->get();
+        $probe = new RoomLoan(['date_from' => $from, 'date_to' => $to, 'dates' => $dates]);
         foreach ($active as $a) {
-            if ($a->meetings === null || $meetings === null || array_intersect($a->meetings, $meetings) !== []) {
-                throw ValidationException::withMessages(['roomId' => 'Sudah ada pengajuan aktif untuk kelas dan ruang ini pada pertemuan yang sama.']);
+            if ($a->overlaps($probe)) {
+                throw ValidationException::withMessages(['roomId' => 'Sudah ada pengajuan aktif untuk kelas dan ruang ini pada tanggal yang sama.']);
             }
         }
 
-        $loan = DB::transaction(function () use ($input, $user, $class, $room, $meetings) {
-            $loan = RoomLoan::create(['room_id' => $room->id, 'class_id' => $class->id, 'requested_by' => $user->id, 'reason' => $input['reason'], 'meetings' => $meetings]);
+        $loan = DB::transaction(function () use ($input, $user, $class, $room, $from, $to, $dates, $probe) {
+            $loan = RoomLoan::create(['room_id' => $room->id, 'class_id' => $class->id, 'requested_by' => $user->id, 'reason' => $input['reason'], 'status' => RoomLoan::DIAJUKAN, 'date_from' => $from, 'date_to' => $to, 'dates' => $dates]);
             $owners = User::where('role', Role::StafProdi->value)->where('study_program_id', $room->study_program_id)->pluck('id');
-            Notifier::send($owners, 'ruang', 'Permintaan pinjam ruang', "Kelas {$class->course?->code} {$class->name} meminta memakai ruang {$room->code} (".($meetings === null ? 'semua pertemuan' : 'pertemuan '.implode(', ', $meetings)).').', '/akademik/peminjaman-ruang');
+            Notifier::send($owners, 'ruang', 'Permintaan pinjam ruang', "Kelas {$class->course?->code} {$class->name} meminta memakai ruang {$room->code} (".$probe->scopeLabel().').', '/akademik/peminjaman-ruang');
 
             return $loan;
         });
@@ -166,6 +171,33 @@ class RoomLoanController extends Controller
         });
     }
 
+    /** Validasi cakupan tanggal: [dateFrom, dateTo, dates] (semua null = semua tanggal). */
+    private function scope(array $input): array
+    {
+        $from = $input['dateFrom'] ?? null;
+        $to = $input['dateTo'] ?? null;
+        $dates = ! empty($input['dates']) ? collect($input['dates'])->sort()->values()->all() : null;
+        $today = ClassMeeting::now()->format('Y-m-d');
+
+        if ($dates !== null && ($from !== null || $to !== null)) {
+            throw ValidationException::withMessages(['dates' => 'Pilih tanggal tertentu atau rentang tanggal, jangan keduanya.']);
+        }
+        if ($to !== null && $from === null) {
+            throw ValidationException::withMessages(['dateFrom' => 'Isi tanggal mulai bila memilih tanggal selesai.']);
+        }
+        if ($from !== null && $to !== null && $to < $from) {
+            throw ValidationException::withMessages(['dateTo' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.']);
+        }
+        if ($from !== null && $from < $today) {
+            throw ValidationException::withMessages(['dateFrom' => 'Tanggal tidak boleh di masa lalu.']);
+        }
+        if ($dates !== null && $dates[0] < $today) {
+            throw ValidationException::withMessages(['dates' => 'Tanggal tidak boleh di masa lalu.']);
+        }
+
+        return [$from, $to === $from ? null : $to, $dates];
+    }
+
     private function item(RoomLoan $l, User $viewer): array
     {
         $class = $l->classOffering;
@@ -175,7 +207,10 @@ class RoomLoanController extends Controller
             'id' => $l->id,
             'status' => $l->status,
             'reason' => $l->reason,
-            'meetings' => $l->meetings,
+            'dateFrom' => $l->date_from?->format('Y-m-d'),
+            'dateTo' => $l->date_to?->format('Y-m-d'),
+            'dates' => $l->dates,
+            'scopeLabel' => $l->scopeLabel(),
             'decisionNote' => $l->decision_note,
             'classId' => $l->class_id,
             'className' => $class->name,

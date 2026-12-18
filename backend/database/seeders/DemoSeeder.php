@@ -81,6 +81,9 @@ class DemoSeeder extends Seeder
         $people = $this->people($ti, $si);
         $courses = $this->courses($ti, $si);
         $rooms = $this->rooms();
+        // Ruang milik prodi untuk mencoba peminjaman ruang antar prodi (tidak ikut dipakai jadwal demo).
+        Room::firstOrCreate(['code' => 'LAB-TI'], ['name' => 'Lab Khusus TI', 'capacity' => 30, 'type' => 'lab', 'study_program_id' => $ti->id]);
+        Room::firstOrCreate(['code' => 'LAB-SI'], ['name' => 'Lab Khusus SI', 'capacity' => 30, 'type' => 'lab', 'study_program_id' => $si->id]);
         $periods = $this->periods();
         $this->classes($ti, $si, $courses, $rooms, $periods, $people);
         $this->pastGrades($courses, $periods, $people);
