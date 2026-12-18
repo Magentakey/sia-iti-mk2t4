@@ -159,6 +159,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/class-offerings/{id}/evaluation', [EvaluationController::class, 'result'])->middleware('permission:evaluation.read');
         Route::get('/exam-card/mine', [ExamCardController::class, 'mine'])->middleware('permission:exam_card.own');
         Route::get('/exam-sessions', [ExamSessionController::class, 'index'])->middleware('permission:exam.schedule.read');
+        Route::get('/exam-sessions/full', [ExamSessionController::class, 'full'])->middleware('permission:exam.schedule.read');
         Route::get('/class-offerings/{id}/exam-sessions/{kind}/participants', [ExamExemptionController::class, 'participants'])->middleware('permission:exam.schedule.read');
         Route::middleware('permission:exam.exemption.manage')->group(function () {
             Route::put('/class-offerings/{id}/exam-sessions/{kind}/exemptions/{studentId}', [ExamExemptionController::class, 'grant']);

@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.62.0 · Jadwal ujian lengkap per prodi
+- **Tampilan:** tombol **Jadwal lengkap** di halaman Jadwal ujian membuka semua mata kuliah satu prodi untuk UTS atau UAS: tanggal, jam, ruang, pengawas, dan dosen pengampu, urut tanggal dan jam, kelas yang belum dijadwalkan di akhir. Dosen dan Staf Prodi melihat prodinya sendiri; Staf Akademik dan Admin memilih prodi (atau semua). Baca saja.
+- **API:** `GET /exam-sessions/full?kind=&programId=` memakai izin `exam.schedule.read` yang sudah ada. Dosen dan Staf Prodi tidak bisa memilih prodi lain (`programId` diabaikan); akun tanpa prodi mendapat daftar kosong. Tanpa migrasi dan tanpa izin baru.
+- Asumsi (perlu disetujui tim): jadwal lengkap hanya untuk periode aktif; Dosen boleh melihat jadwal seluruh prodinya, bukan hanya kelas yang diampu atau diawasinya.
+- Tes: `ExamFullScheduleTest` (baru, 5 tes). Lint 0 error, build lulus; Pint dan tes PHP belum dijalankan.
+
 ### 18/12/2026 · v1.61.0 · Peserta ujian berpresensi kurang: tampil semua, diblokir default, bisa diizinkan
 - **Aturan:** mahasiswa berpresensi di bawah 75% diblokir secara default (kartu ujian tidak menghitungnya sebagai boleh mengikuti), tetapi **tidak dipaksa**: Dosen pengampu, Staf Prodi (prodinya), dan Staf Akademik boleh mengizinkannya ikut, per kelas dan per jenis ujian (UTS tidak menular ke UAS). Presensi dihitung dari **pertemuan yang sudah selesai saja**: saat UTS hanya pertemuan 1-8 yang dihitung, bukan 16; kelas tanpa pertemuan selesai tidak diblokir.
 - **Daftar peserta (baru):** tombol *Lihat* di halaman Jadwal ujian membuka semua peserta kelas dengan rekap H/I/S/A, persen, dan keterangan: Memenuhi, Presensi kurang (diblokir), Diizinkan ikut (beserta alasan dan pemberi izin), atau Belum ada pertemuan selesai. Dosen pengampu, Staf Prodi, Staf Akademik, dan Admin (baca saja) melihat; Dosen pengawas hanya membaca; Dosen lain 404.

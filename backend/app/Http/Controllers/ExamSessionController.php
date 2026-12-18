@@ -9,6 +9,7 @@ use App\Models\ClassOffering;
 use App\Models\ExamSession;
 use App\Models\Krs;
 use App\Models\Room;
+use App\Models\StudyProgram;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
@@ -70,6 +71,43 @@ class ExamSessionController extends Controller
                 'proctors' => User::where('role', Role::Dosen->value)->where('status', 'aktif')->orderBy('name')->get(['id', 'name'])->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->all(),
             ] : null,
         ]);
+    }
+
+    /**
+     * Jadwal ujian lengkap: semua mata kuliah satu prodi, urut tanggal. Dosen dan Staf Prodi hanya prodinya sendiri;
+     * Staf Akademik dan Admin memilih prodi (kosong = semua). Baca saja.
+     */
+    public function full(Request $request): JsonResponse
+    {
+        $input = $request->validate(['kind' => ['required', Rule::in(ExamSession::KINDS)], 'programId' => ['nullable', 'string', 'ulid']]);
+        $kind = $input['kind'];
+        $user = $request->user();
+        $bound = ProgramScope::isProgramBound($user);
+        $programId = $bound ? $user->study_program_id : ($input['programId'] ?? null);
+        $programs = StudyProgram::orderBy('code')->get(['id', 'code', 'name']);
+        $scope = $programId === null ? null : $programs->firstWhere('id', $programId);
+        $base = [
+            'kind' => $kind, 'period' => null, 'scope' => $scope ? ['id' => $scope->id, 'code' => $scope->code, 'name' => $scope->name] : null,
+            'programs' => $bound ? null : $programs->map(fn ($p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name])->all(),
+            'scheduledCount' => 0, 'items' => [],
+        ];
+        $period = AcademicPeriod::where('status', 'aktif')->first();
+        if ($period === null || ($bound && $programId === null)) {
+            return ApiResponse::success($base);
+        }
+
+        $classes = ClassOffering::with(['course', 'lecturer'])->where('period_id', $period->id)
+            ->when($programId, fn ($q) => $q->where('study_program_id', $programId))->get();
+        $sessions = ExamSession::with(['room', 'proctor'])->where('kind', $kind)->whereIn('class_id', $classes->pluck('id'))->get()->keyBy('class_id');
+        $items = $classes->map(fn (ClassOffering $c) => [
+            'classId' => $c->id, 'courseCode' => $c->course?->code, 'courseName' => $c->course?->name, 'className' => $c->name,
+            'lecturerName' => $c->lecturer?->name, 'session' => $sessions->get($c->id)?->toPayload(),
+        ])->sortBy(fn ($r) => [$r['session'] === null ? 1 : 0, $r['session']['date'] ?? '', $r['session']['startTime'] ?? '', $r['courseCode']])->values();
+
+        return ApiResponse::success([
+            'period' => ['id' => $period->id, 'label' => "{$period->academic_year} {$period->semester}"],
+            'scheduledCount' => $items->whereNotNull('session')->count(), 'items' => $items,
+        ] + $base);
     }
 
     public function save(Request $request, string $id, string $kind): JsonResponse

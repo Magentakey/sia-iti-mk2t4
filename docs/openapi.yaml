@@ -3695,6 +3695,20 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /exam-sessions/full:
+    get:
+      tags: ['Jadwal ujian']
+      operationId: getFullExamSchedule
+      summary: "Jadwal ujian lengkap satu prodi periode aktif (semua mata kuliah, urut tanggal, belum dijadwalkan di akhir). Dosen dan Staf Prodi hanya prodinya sendiri; Staf Akademik dan Admin boleh memilih prodi lewat programId (kosong = semua). Baca saja."
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [uts, uas] } }
+        - { name: programId, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /class-offerings/{id}/exam-sessions/{kind}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
