@@ -24,6 +24,7 @@ export default function ExamSchedulePage() {
   const [saving, setSaving] = useState(false);
   const [pesertaOf, setPesertaOf] = useState(null);
   const [showFull, setShowFull] = useState(false);
+  const [alignRow, setAlignRow] = useState(null);
 
   useEffect(() => {
     api(`/exam-sessions?kind=${kind}`).then((r) => { setD(r.data); setError(''); }).catch((e) => setError(e.message));
@@ -60,21 +61,18 @@ export default function ExamSchedulePage() {
     }
   }
 
-  async function align(row) {
-    const w = row.markerWarning;
-    const x = row.session;
-    if (!window.confirm(`Ubah tanggal ${kind.toUpperCase()} ${row.courseCode} kelas ${row.className} menjadi ${fmtDay(w.meetingDate)} (sesuai pertemuan ${w.meetingNumber})? Jam, ruang, dan pengawas tetap. Peserta, dosen, dan pengawas diberi notifikasi.`)) return;
+  async function align(row, mode) {
+    setAlignRow(null);
     setError('');
     try {
-      await api(`/class-offerings/${row.classId}/exam-sessions/${kind}`, {
-        method: 'PUT',
-        body: { examDate: w.meetingDate, startTime: x.startTime, endTime: x.endTime, roomId: x.roomId || null, proctorId: x.proctorId || null },
-      });
-      setNotice('Tanggal ujian disamakan dengan pertemuan. Peserta, dosen, dan pengawas diberi notifikasi.');
+      await api(`/class-offerings/${row.classId}/exam-sessions/${kind}/align`, { method: 'POST', body: { mode } });
+      setNotice(mode === 'jadwal'
+        ? 'Tanggal ujian disamakan dengan pertemuan. Peserta, dosen, dan pengawas diberi notifikasi.'
+        : `Penanda ${kind.toUpperCase()} dipindah ke pertemuan pada tanggal ujian. Peserta dan dosen diberi notifikasi.`);
       setTick((t) => t + 1);
     } catch (err) {
       const det = err.payload?.error?.details || {};
-      setError(det.examDate?.[0] || err.message);
+      setError(det.examDate?.[0] || det.kind?.[0] || err.message);
     }
   }
 
@@ -92,14 +90,14 @@ export default function ExamSchedulePage() {
     { key: 'list', header: 'Daftar peserta', render: (r) => <Button variant="secondary" onClick={() => setPesertaOf(r)}>Lihat</Button> },
     { key: 'role', header: 'Peran', render: (r) => (<>{r.isLecturer && <Badge tone="neutral">Pengampu</Badge>}{r.isProctor && <Badge tone="success">Pengawas</Badge>}</>) },
   ];
-  if (canManage) {
+  if (canManage || d?.items?.some((r) => r.isLecturer && r.markerWarning)) {
     columns.push({
       key: 'act', header: 'Aksi',
       render: (r) => (
         <span style={{ display: 'flex', gap: 8 }}>
-          <Button variant="secondary" onClick={() => { setErrors({}); setEdit({ row: r, form: toForm(r.session) }); }}>{r.session ? 'Ubah' : 'Atur'}</Button>
-          {r.session && r.markerWarning && <Button variant="secondary" onClick={() => align(r)}>Samakan dengan pertemuan</Button>}
-          {r.session && <Button variant="secondary" onClick={() => remove(r)}>Hapus</Button>}
+          {canManage && <Button variant="secondary" onClick={() => { setErrors({}); setEdit({ row: r, form: toForm(r.session) }); }}>{r.session ? 'Ubah' : 'Atur'}</Button>}
+          {r.session && r.markerWarning && (canManage || r.isLecturer) && <Button variant="secondary" onClick={() => setAlignRow(r)}>Samakan dengan pertemuan</Button>}
+          {canManage && r.session && <Button variant="secondary" onClick={() => remove(r)}>Hapus</Button>}
         </span>
       ),
     });
@@ -128,6 +126,17 @@ export default function ExamSchedulePage() {
             options={[{ value: '', label: 'Belum ditetapkan' }, ...(d.options?.rooms || []).map((r) => ({ value: r.id, label: `${r.code} ${r.name} (${r.capacity})` }))]} />
           <Select label="Pengawas" value={edit.form.proctorId} onChange={setF('proctorId')} error={errors.proctorId}
             options={[{ value: '', label: 'Belum ditetapkan' }, ...(d.options?.proctors || []).map((u) => ({ value: u.id, label: u.name }))]} />
+        </Modal>
+      )}
+      {alignRow && (
+        <Modal title={`Samakan ${kind.toUpperCase()}: ${alignRow.courseCode} kelas ${alignRow.className}`} onClose={() => setAlignRow(null)} footer={<Button variant="secondary" onClick={() => setAlignRow(null)}>Batal</Button>}>
+          <p className="t-caption">Jadwal ujian bertanggal {fmtDay(alignRow.session.date)}, sedangkan penanda {kind.toUpperCase()} ada di pertemuan {alignRow.markerWarning.meetingNumber} ({fmtDay(alignRow.markerWarning.meetingDate)}). Pilih yang disesuaikan:</p>
+          <div style={{ display: 'grid', gap: 12 }}>
+            <Button onClick={() => align(alignRow, 'jadwal')}>Samakan jadwal ujian dengan pertemuan</Button>
+            <p className="t-caption muted" style={{ margin: 0 }}>Tanggal ujian menjadi {fmtDay(alignRow.markerWarning.meetingDate)}. Jam, ruang, dan pengawas tetap.</p>
+            <Button variant="secondary" onClick={() => align(alignRow, 'pertemuan')}>Samakan pertemuan dengan jadwal ujian</Button>
+            <p className="t-caption muted" style={{ margin: 0 }}>Penanda {kind.toUpperCase()} dipindah ke pertemuan pada {fmtDay(alignRow.session.date)}. Pertemuan tidak dipindah; ditolak bila tidak ada pertemuan pada tanggal itu.</p>
+          </div>
         </Modal>
       )}
       {showFull && <FullScheduleModal kind={kind} onClose={() => setShowFull(false)} />}

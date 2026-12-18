@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\AcademicPeriod;
 use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
+use App\Models\ClassSchedule;
 use App\Models\ExamSession;
 use App\Models\Krs;
 use App\Models\Room;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\ExamNotice;
+use App\Support\MeetingChange;
 use App\Support\ProgramScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -121,6 +123,82 @@ class ExamSessionController extends Controller
             'roomId' => ['nullable', 'string', 'ulid'],
             'proctorId' => ['nullable', 'string', 'ulid'],
         ]);
+
+        return $this->store($request, $id, $kind, $input);
+    }
+
+    /**
+     * Samakan jadwal ujian dengan penanda UTS/UAS pada pertemuan, ke salah satu arah (mode). `jadwal` (bawaan): tanggal
+     * ujian mengikuti pertemuan bertanda (jam, ruang, pengawas tetap). `pertemuan`: penanda dipindah ke pertemuan kelas
+     * yang jatuh pada tanggal ujian; pertemuan tidak dipindah. Dosen pengampu, Staf Prodi (prodinya), Staf Akademik.
+     */
+    public function align(Request $request, string $id, string $kind): JsonResponse
+    {
+        abort_unless(in_array($kind, ExamSession::KINDS, true), 404);
+        $mode = $request->validate(['mode' => ['nullable', Rule::in(['jadwal', 'pertemuan'])]])['mode'] ?? 'jadwal';
+        $class = ClassOffering::findOrFail($id);
+        $user = $request->user();
+        if ($user->role === Role::Dosen) {
+            abort_unless($class->lecturer_id === $user->id, 404);
+        } else {
+            ProgramScope::hideUnlessManageable($user, $class->study_program_id);
+        }
+        $session = ExamSession::where('class_id', $class->id)->where('kind', $kind)->firstOrFail();
+        $marker = ClassMeeting::where('class_id', $class->id)->where('exam_type', $kind)->whereNull('cancelled_at')->first();
+        if ($marker === null) {
+            throw ValidationException::withMessages(['kind' => 'Belum ada pertemuan yang ditandai '.strtoupper($kind).'.']);
+        }
+        $date = $marker->meeting_date->format('Y-m-d');
+        if ($date === $session->exam_date->format('Y-m-d')) {
+            return ApiResponse::success(null, 'Tanggal ujian sudah sama dengan pertemuan.');
+        }
+
+        if ($mode === 'pertemuan') {
+            return $this->moveMarker($request, $id, $kind, $session);
+        }
+
+        return $this->store($request, $id, $kind, [
+            'examDate' => $date, 'startTime' => ClassSchedule::clock($session->start_minute), 'endTime' => ClassSchedule::clock($session->end_minute),
+            'roomId' => $session->room_id, 'proctorId' => $session->proctor_id,
+        ], aligned: true);
+    }
+
+    /** Pindahkan penanda UTS/UAS ke pertemuan kelas pada tanggal ujian; penanda lama dilepas, murid dan dosen diberi tahu. */
+    private function moveMarker(Request $request, string $id, string $kind, ExamSession $session): JsonResponse
+    {
+        return DB::transaction(function () use ($request, $id, $kind, $session) {
+            $class = ClassOffering::with(['course', 'period'])->whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($class->period?->status === 'selesai') {
+                return ApiResponse::error('Periode sudah selesai, pertemuan tidak bisa diubah.', 409, 'period_closed');
+            }
+            $old = ClassMeeting::where('class_id', $class->id)->where('exam_type', $kind)->whereNull('cancelled_at')->lockForUpdate()->firstOrFail();
+            $target = ClassMeeting::where('class_id', $class->id)->whereNull('cancelled_at')->whereDate('meeting_date', $session->exam_date->format('Y-m-d'))
+                ->orderBy('start_minute')->lockForUpdate()->first();
+            if ($target === null) {
+                throw ValidationException::withMessages(['examDate' => 'Tidak ada pertemuan kelas pada tanggal ujian. Pindahkan pertemuan lewat halaman presensi, atau samakan jadwal ujian dengan pertemuan.']);
+            }
+            if ($target->exam_type !== null && $target->exam_type !== $kind) {
+                throw ValidationException::withMessages(['examDate' => 'Pertemuan pada tanggal ujian sudah bertanda '.strtoupper($target->exam_type).'.']);
+            }
+            $old->forceFill(['exam_type' => null])->save();
+            $target->forceFill(['exam_type' => $kind])->save();
+            MeetingChange::examMarked($target, $class, $kind, null, (int) $old->number, $request->user());
+            Audit::record(
+                'attendance.meeting.exam', actor: $request->user(), request: $request, objectType: 'class_meeting', objectId: $target->id,
+                old: ['examType' => null, 'fromNumber' => $old->number], new: ['examType' => $kind, 'number' => $target->number, 'aligned' => true],
+            );
+
+            return ApiResponse::success(['meetingNumber' => (int) $target->number, 'meetingDate' => $target->meeting_date->format('Y-m-d'), 'fromNumber' => (int) $old->number], "Penanda {$this->label($kind)} dipindah ke pertemuan {$target->number}.");
+        });
+    }
+
+    private function label(string $kind): string
+    {
+        return strtoupper($kind);
+    }
+
+    private function store(Request $request, string $id, string $kind, array $input, bool $aligned = false): JsonResponse
+    {
         $start = $this->minutes($input['startTime']);
         $end = $this->minutes($input['endTime']);
         if ($end <= $start) {
@@ -130,7 +208,7 @@ class ExamSessionController extends Controller
             throw ValidationException::withMessages(['examDate' => 'Tanggal ujian tidak boleh di masa lalu.']);
         }
 
-        return DB::transaction(function () use ($request, $id, $kind, $input, $start, $end) {
+        return DB::transaction(function () use ($request, $id, $kind, $input, $start, $end, $aligned) {
             $class = ClassOffering::with(['course', 'period'])->whereKey($id)->lockForUpdate()->firstOrFail();
             ProgramScope::hideUnlessManageable($request->user(), $class->study_program_id);
             if ($class->period?->status === 'selesai') {
@@ -182,7 +260,7 @@ class ExamSessionController extends Controller
             ExamNotice::saved($class, $session, $oldProctor, $existing === null);
             Audit::record(
                 'exam.session.set', actor: $request->user(), request: $request, objectType: 'exam_session', objectId: $session->id,
-                old: $old, new: $session->snapshot() + ['classId' => $class->id, 'kind' => $kind],
+                old: $old, new: $session->snapshot() + ['classId' => $class->id, 'kind' => $kind] + ($aligned ? ['aligned' => true] : []),
             );
 
             return ApiResponse::success($session->load(['room', 'proctor'])->toPayload() + ['markerWarning' => $marker()], 'Jadwal ujian disimpan.', $existing === null ? 201 : 200);

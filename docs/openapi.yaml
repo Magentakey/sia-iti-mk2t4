@@ -3740,6 +3740,26 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: Periode selesai }
 
+  /class-offerings/{id}/exam-sessions/{kind}/align:
+    post:
+      tags: ['Jadwal ujian']
+      operationId: alignExamSession
+      summary: "Samakan jadwal ujian dengan penanda UTS atau UAS pada pertemuan. mode jadwal (bawaan): tanggal ujian mengikuti pertemuan bertanda (jam, ruang, pengawas tetap; 422 bila tanggal pertemuan sudah lewat, 409 bila bentrok). mode pertemuan: penanda dipindah ke pertemuan kelas pada tanggal ujian (422 bila tidak ada pertemuan pada tanggal itu atau pertemuan itu bertanda ujian lain). Dosen pengampu, Staf Prodi prodinya, Staf Akademik. 404 bila belum ada jadwal atau di luar cakupan; 422 bila belum ada pertemuan bertanda. Notifikasi dan audit seperti ubah jadwal atau penanda."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [uts, uas] } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { mode: { type: string, enum: [jadwal, pertemuan], default: jadwal } } }
+      responses:
+        '200': { description: Berhasil atau sudah sama, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Periode selesai atau bentrok }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /class-offerings/{id}/exam-sessions/{kind}/participants:
     get:
       tags: ['Jadwal ujian']

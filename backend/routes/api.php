@@ -161,6 +161,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/exam-sessions', [ExamSessionController::class, 'index'])->middleware('permission:exam.schedule.read');
         Route::get('/exam-sessions/full', [ExamSessionController::class, 'full'])->middleware('permission:exam.schedule.full');
         Route::get('/class-offerings/{id}/exam-sessions/{kind}/participants', [ExamExemptionController::class, 'participants'])->middleware('permission:exam.schedule.read');
+        Route::post('/class-offerings/{id}/exam-sessions/{kind}/align', [ExamSessionController::class, 'align'])->middleware('permission:exam.schedule.align');
         Route::middleware('permission:exam.exemption.manage')->group(function () {
             Route::put('/class-offerings/{id}/exam-sessions/{kind}/exemptions/{studentId}', [ExamExemptionController::class, 'grant']);
             Route::delete('/class-offerings/{id}/exam-sessions/{kind}/exemptions/{studentId}', [ExamExemptionController::class, 'revoke']);

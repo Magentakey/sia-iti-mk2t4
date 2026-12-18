@@ -100,6 +100,8 @@ return [
     'exam.schedule.read' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
     // Jadwal ujian lengkap prodi (baca saja); Mahasiswa, Dosen, dan Staf Prodi terikat prodinya di controller.
     'exam.schedule.full' => [Role::Mahasiswa->value, Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
+    // Samakan tanggal ujian dengan pertemuan bertanda: Dosen hanya kelas yang diampu, Staf Prodi prodinya (dicek di controller).
+    'exam.schedule.align' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value],
     'exam.schedule.manage' => [Role::StafAkademik->value, Role::StafProdi->value],
     // Izin ikut ujian bagi presensi kurang: Dosen hanya kelas yang diampu, Staf Prodi prodinya (dicek di controller).
     'exam.exemption.manage' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value],
