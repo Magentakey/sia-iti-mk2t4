@@ -7,7 +7,7 @@ use App\Models\ClassAssignment;
 use App\Models\ClassOffering;
 
 /**
- * Nilai tugas per Mahasiswa: jumlah (nilai x bobot) / jumlah bobot.
+ * Nilai tugas per Mahasiswa: jumlah (nilai x bobot) / jumlah bobot. Tugas berbobot 0 diabaikan.
  * Tidak mengumpulkan dan sudah tertutup dihitung 0. Belum dinilai atau masih terbuka belum dihitung (sementara).
  */
 class AssignmentScore
@@ -24,6 +24,9 @@ class AssignmentScore
             $weights = 0;
             $provisional = false;
             foreach ($tasks as $task) {
+                if ($task->weight === 0) {
+                    continue; // bobot 0: tidak masuk nilai komponen tugas dan tidak membuatnya sementara
+                }
                 $s = $subs->get("{$task->id}:{$studentId}");
                 $closed = ! $task->allow_late && now()->gt($task->due_at);
                 if ($s?->graded_at) {

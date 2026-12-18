@@ -146,7 +146,7 @@ function Learning() {
       {legend.length > 0 && <p className="t-caption muted">Kelas: {legend.join(' · ')}</p>}
       {data?.entries?.length > 0 && <p className="t-caption muted">Klik pertemuan di kalender untuk melihat detail dan komentar.</p>}
       {ym && <CalendarView year={ym.year} month={ym.month} onChange={(year, month) => setYm({ year, month })} itemsByDate={items} todayIso={today} />}
-      {open && <MeetingModal classId={open.classId} number={open.number} onClose={() => { setOpen(null); load(); }} />}
+      {open && <MeetingModal classId={open.classId} number={open.number} onClose={() => { setOpen(null); load(); }} onChanged={load} />}
     </>
   );
 }

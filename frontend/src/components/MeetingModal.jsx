@@ -3,6 +3,7 @@ import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { timeAgo } from './NotificationBell';
 import { Alert, Badge, Button, Modal } from './ui';
+import { endAfter } from '../pages/scheduleShared';
 
 const DAY = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
@@ -12,12 +13,14 @@ function longDate(iso) {
 }
 
 /** Detail satu pertemuan pembelajaran plus kolom komentar (dosen mengabarkan, mahasiswa menanggapi). Teks komentar dirender sebagai teks biasa. */
-export default function MeetingModal({ classId, number, onClose }) {
+export default function MeetingModal({ classId, number, onClose, onChanged }) {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
+  const [move, setMove] = useState(null); // { id, date, startTime, endTime, topic, reason, minutes, saving, error }
+  const [notice, setNotice] = useState('');
   const base = `/schedule/learning/${classId}/${number}`;
 
   const load = useCallback(async () => {
@@ -47,12 +50,42 @@ export default function MeetingModal({ classId, number, onClose }) {
     }
   }
 
+  // Dosen pengampu memindahkan pertemuan langsung dari kalender (PATCH /class-meetings/{id}, aturan sama dengan halaman presensi).
+  async function startMove() {
+    setError('');
+    try {
+      const res = await api(`/class-offerings/${classId}/meetings`);
+      const row = res.data.meetings.find((x) => x.number === number);
+      if (!row) { setError('Pertemuan belum terbentuk. Buka halaman presensi kelas ini terlebih dahulu.'); return; }
+      setMove({ id: row.id, date: row.date, startTime: row.startTime, endTime: row.endTime, topic: row.topic || '', reason: '', minutes: res.data.defaultMinutes, saving: false, error: '' });
+    } catch (err) { setError(err.message); }
+  }
+
+  async function submitMove(e) {
+    e.preventDefault();
+    setMove((v) => ({ ...v, saving: true, error: '' }));
+    try {
+      const res = await api(`/class-meetings/${move.id}`, {
+        method: 'PATCH',
+        body: { date: move.date, startTime: move.startTime, endTime: move.endTime, topic: move.topic || null, reason: move.reason.trim() || null },
+      });
+      setMove(null);
+      setNotice(res.data.studentConflicts > 0 ? `Jadwal diubah. ${res.data.studentConflicts} mahasiswa bentrok dengan kelas lain; mereka sudah diberi tahu.` : 'Jadwal diubah.');
+      await load();
+      onChanged?.();
+    } catch (err) {
+      const d = err.payload?.error?.details;
+      setMove((v) => ({ ...v, saving: false, error: (d && Object.values(d)[0]?.[0]) || err.message }));
+    }
+  }
+
   const m = data?.meeting;
   return (
     <Modal title={m ? `Pertemuan ${m.number}: ${m.courseName}` : 'Detail pertemuan'} onClose={onClose} wide>
       {error && <Alert>{error}</Alert>}
       {m && (
         <>
+          {notice && <Alert tone="success">{notice}</Alert>}
           {m.cancelled && <Alert tone="warning">Pertemuan ini dibatalkan.</Alert>}
           {m.movedFromDate && <Alert tone="info">Dipindah dari {longDate(m.movedFromDate)}.</Alert>}
           {m.conflictWith?.length > 0 && <Alert tone="warning">Bentrok dengan {m.conflictWith.join(', ')} di KRS Anda.</Alert>}
@@ -65,6 +98,30 @@ export default function MeetingModal({ classId, number, onClose }) {
             <dt className="muted">Dosen</dt><dd style={{ margin: 0 }}>{m.lecturerName}</dd>
             <dt className="muted">Peserta</dt><dd style={{ margin: 0 }}>{m.participants} mahasiswa</dd>
           </dl>
+          {user.role === 'dosen' && !move && <div style={{ marginTop: 12 }}><Button variant="secondary" onClick={startMove}>Ganti hari</Button></div>}
+          {move && (
+            <form onSubmit={submitMove} style={{ marginTop: 12, display: 'grid', gap: 8 }}>
+              <h3 className="t-h16" style={{ margin: 0 }}>Ganti hari pertemuan {m.number}</h3>
+              {move.error && <Alert>{move.error}</Alert>}
+              <label className="field"><span className="t-label">Tanggal baru{move.date ? ` (${longDate(move.date)})` : ''}</span>
+                <input className="input" type="date" required value={move.date} onChange={(e) => setMove({ ...move, date: e.target.value })} />
+              </label>
+              <label className="field"><span className="t-label">Mulai</span>
+                <input className="input" type="time" required value={move.startTime} onChange={(e) => setMove({ ...move, startTime: e.target.value, endTime: endAfter(e.target.value, move.minutes) || move.endTime })} />
+              </label>
+              <label className="field"><span className="t-label">Selesai</span>
+                <input className="input" type="time" required value={move.endTime} onChange={(e) => setMove({ ...move, endTime: e.target.value })} />
+              </label>
+              <label className="field"><span className="t-label">Alasan (wajib bila presensi sudah tercatat, presensinya akan dihapus)</span>
+                <input className="input" minLength={5} maxLength={500} value={move.reason} onChange={(e) => setMove({ ...move, reason: e.target.value })} />
+              </label>
+              <span className="t-caption muted">Mahasiswa mendapat pemberitahuan bila jadwal berubah. Pertemuan lain tidak ikut bergeser.</span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Button type="submit" disabled={move.saving}>{move.saving ? 'Menyimpan...' : 'Simpan jadwal'}</Button>
+                <Button type="button" variant="secondary" onClick={() => setMove(null)}>Batal</Button>
+              </div>
+            </form>
+          )}
           <h3 className="t-h16" style={{ margin: '16px 0 8px' }}>Komentar</h3>
           {data.comments.length === 0 && <p className="t-body muted">Belum ada komentar. Dosen bisa mengabarkan halangan atau perubahan di sini.</p>}
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8, maxHeight: 280, overflowY: 'auto' }}>

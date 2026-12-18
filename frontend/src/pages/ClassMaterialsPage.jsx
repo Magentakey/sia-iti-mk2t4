@@ -138,7 +138,7 @@ export function ClassMaterialsManagePage() {
         meetingId: form.meetingId || null, kind: form.kind, title: form.title.trim(), body: form.body.trim() || null, url: form.url.trim() || null,
         dueAt: form.kind === 'tugas' ? form.dueAt || null : null,
         allowLate: form.kind === 'tugas' && Boolean(form.allowLate),
-        weight: form.kind === 'tugas' ? Number(form.weight) || 1 : null,
+        weight: form.kind === 'tugas' ? Number(form.weight) || 0 : null,
       };
       const saved = await api(form.id ? `/class-materials/${form.id}` : `/class-offerings/${classId}/materials`, { method: form.id ? 'PUT' : 'POST', body });
       const id = saved.data.id;
@@ -167,7 +167,7 @@ export function ClassMaterialsManagePage() {
     try { await api(`/class-materials/${m.id}`, { method: 'DELETE' }); setNotice('Dihapus.'); load(); } catch (err) { setNotice(''); setError(err.message); }
   }
 
-  const blank = { meetingId: '', kind: 'materi', title: '', body: '', url: '', dueAt: '', allowLate: false, weight: 1, file: null, removeFile: false, errors: {}, error: '' };
+  const blank = { meetingId: '', kind: 'materi', title: '', body: '', url: '', dueAt: '', allowLate: false, weight: '', file: null, removeFile: false, errors: {}, error: '' };
 
   return (
     <>
@@ -225,8 +225,11 @@ export function ClassMaterialsManagePage() {
             )}
             {form.kind === 'tugas' && (
               <label className="t-body">
-                Bobot tugas (1-10){' '}
-                <input className="input" type="number" min="1" max="10" style={{ width: 80 }} value={form.weight ?? 1} onChange={(e) => setForm({ ...form, weight: e.target.value })} />
+                Bobot tugas (0-10){' '}
+                <input className="input" type="number" min="0" max="10" step="1" placeholder="0 = tidak dinilai" style={{ width: 150 }} value={form.weight ?? ''} onChange={(e) => setForm({ ...form, weight: e.target.value })} />
+                <span className="t-caption muted" style={{ display: 'block' }}>
+                  {Number(form.weight) > 0 ? 'Tugas ini masuk perhitungan nilai komponen tugas.' : 'Bobot 0: tugas ini tidak masuk perhitungan nilai komponen tugas.'}
+                </span>
               </label>
             )}
             {form.kind === 'tugas' && (

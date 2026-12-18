@@ -102,4 +102,24 @@ class AssignmentScoreTest extends TestCase
         $this->masuk($this->dosen);
         $this->getJson("/api/v1/class-offerings/{$this->kelas->id}/assignment-scores")->assertNotFound();
     }
+
+    public function test_tugas_berbobot_nol_tidak_masuk_nilai_dan_tidak_membuat_sementara(): void
+    {
+        $this->nilai($this->tugas, 80);
+        // Tugas bobot 0 belum dinilai dan masih terbuka: tidak boleh menandai nilai sebagai sementara.
+        $this->tugasKedua(['weight' => 0]);
+        $this->ambil()->assertJsonPath('data.0.score', 80)->assertJsonPath('data.0.provisional', false);
+
+        // Dinilai pun tidak mengubah rata-rata.
+        $nol = $this->tugasKedua(['weight' => 0, 'title' => 'Tugas tiga']);
+        $this->nilai($nol, 10);
+        $this->ambil()->assertJsonPath('data.0.score', 80);
+    }
+
+    public function test_semua_tugas_berbobot_nol_tidak_menghasilkan_nilai(): void
+    {
+        $this->tugas->update(['weight' => 0]);
+        $this->nilai($this->tugas, 90);
+        $this->ambil()->assertJsonPath('data.0.score', null)->assertJsonPath('data.0.provisional', false);
+    }
 }

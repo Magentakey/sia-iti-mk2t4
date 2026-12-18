@@ -581,4 +581,14 @@ class ClassMaterialTest extends TestCase
             'body' => $in['body'] ?? null, 'url' => $in['url'] ?? null, 'due_at' => $in['dueAt'] ?? null, 'created_by' => $this->dosen->id,
         ];
     }
+
+    public function test_bobot_tugas_bawaan_nol_dan_batas_nol_sampai_sepuluh(): void
+    {
+        $this->masuk($this->dosen);
+        $this->postJson($this->url(), $this->tugas())->assertStatus(201)->assertJsonPath('data.weight', 0);
+        $this->postJson($this->url(), $this->tugas(['weight' => 10]))->assertStatus(201)->assertJsonPath('data.weight', 10);
+        $this->postJson($this->url(), $this->tugas(['weight' => 0]))->assertStatus(201)->assertJsonPath('data.weight', 0);
+        $this->postJson($this->url(), $this->tugas(['weight' => 11]))->assertStatus(422)->assertJsonValidationErrors(['weight'], 'error.details');
+        $this->postJson($this->url(), $this->tugas(['weight' => -1]))->assertStatus(422)->assertJsonValidationErrors(['weight'], 'error.details');
+    }
 }

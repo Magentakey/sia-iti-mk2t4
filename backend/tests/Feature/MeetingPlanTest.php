@@ -357,4 +357,20 @@ class MeetingPlanTest extends TestCase
         $this->putJson("/api/v1/class-offerings/{$this->kelas->id}/schedules", $jumat)->assertOk();
         $this->assertSame(1, UserNotification::where('user_id', $this->mhs->id)->where('title', 'like', 'Jadwal mingguan%')->count());
     }
+
+    public function test_dosen_ganti_hari_dari_kalender_pembelajaran(): void
+    {
+        $this->masuk($this->dosen);
+        // Alur tombol Ganti hari: daftar pertemuan kelas (membuat 1-16), cari nomornya, pindahkan, kalender ikut berubah.
+        $row = collect($this->getJson("/api/v1/class-offerings/{$this->kelas->id}/meetings")->assertOk()->json('data.meetings'))->firstWhere('number', 2);
+        $this->assertSame('2026-12-21', $row['date']);
+        $this->patchJson("/api/v1/class-meetings/{$row['id']}", ['date' => '2026-12-22', 'startTime' => '13:30', 'endTime' => '16:00'])->assertOk();
+
+        $entri = collect($this->getJson('/api/v1/schedule/learning')->assertOk()->json('data.entries'))->firstWhere('number', 2);
+        $this->assertSame(['2026-12-22', '13:30', '16:00', '2026-12-21'], [$entri['date'], $entri['startTime'], $entri['endTime'], $entri['movedFromDate']]);
+
+        // Mahasiswa tidak boleh memindahkan.
+        $this->masuk($this->mhs);
+        $this->patchJson("/api/v1/class-meetings/{$row['id']}", ['date' => '2026-12-23', 'startTime' => '08:00', 'endTime' => '10:00'])->assertStatus(403);
+    }
 }

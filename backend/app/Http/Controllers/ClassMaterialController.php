@@ -66,6 +66,8 @@ class ClassMaterialController extends Controller
         $class = $this->ownClass($request, $id);
         $this->assertOpen($class);
         $data = $this->validated($request, $class);
+        // Tugas baru tanpa bobot = 0: tidak masuk nilai komponen tugas.
+        $data += $data['kind'] === 'tugas' ? ['weight' => 0] : [];
 
         if (ClassMaterial::where('class_id', $class->id)->count() + ClassAssignment::where('class_id', $class->id)->count() >= self::MAX_PER_CLASS) {
             throw ValidationException::withMessages(['title' => 'Jumlah materi dan tugas kelas ini sudah mencapai batas '.self::MAX_PER_CLASS.'.']);
@@ -271,7 +273,7 @@ class ClassMaterialController extends Controller
             'url' => ['nullable', 'string', 'max:500', 'url:http,https'],
             'dueAt' => ['nullable', 'date'],
             'allowLate' => ['nullable', 'boolean'],
-            'weight' => ['nullable', 'integer', 'between:1,10'],
+            'weight' => ['nullable', 'integer', 'between:0,10'],
         ]);
         if (! ClassMeeting::where('class_id', $class->id)->whereKey($in['meetingId'])->exists()) {
             throw ValidationException::withMessages(['meetingId' => 'Pertemuan tidak ditemukan di kelas ini.']);

@@ -4663,6 +4663,7 @@ components:
         body: { type: string, nullable: true, maxLength: 5000 }
         url: { type: string, nullable: true, maxLength: 500, description: Hanya http atau https }
         dueAt: { type: string, format: date-time, nullable: true, description: Hanya untuk tugas }
+        weight: { type: integer, minimum: 0, maximum: 10, nullable: true, description: 'Bobot tugas dalam nilai komponen tugas. 0 berarti tidak dihitung. Null untuk materi.' }
         file:
           nullable: true
           type: object
@@ -4684,6 +4685,7 @@ components:
         body: { type: string, nullable: true, maxLength: 5000 }
         url: { type: string, nullable: true, maxLength: 500 }
         dueAt: { type: string, nullable: true, description: 'Wajib untuk tugas, tidak boleh untuk materi. Tanpa offset dibaca sebagai WIB.', example: '2027-01-10T23:59' }
+        weight: { type: integer, minimum: 0, maximum: 10, default: 0, description: 'Hanya tugas. Bawaan 0 (tidak masuk nilai komponen tugas); saat mengubah, bila tidak dikirim bobot lama dipertahankan.' }
 
     ScheduleSlot:
       type: object

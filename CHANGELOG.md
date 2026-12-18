@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.50.0 · Ganti hari dari kalender pembelajaran dan bobot tugas 0-10
+- **Ganti hari di kalender:** Dosen pengampu membuka pertemuan di kalender pembelajaran (halaman Jadwal) lalu menekan **Ganti hari** untuk memindahkan pertemuan itu: tanggal baru (nama hari ditampilkan), jam mulai, jam selesai (otomatis mulai + SKS x 50 menit, tetap bisa diubah), dan alasan. Memakai `PATCH /class-meetings/{id}` yang sama dengan halaman presensi, jadi semua aturan lama berlaku (bentrok, libur, presensi tercatat butuh alasan, pertemuan lain tidak bergeser, mahasiswa diberi tahu). Mahasiswa tidak melihat tombol ini. Kalender langsung diperbarui.
+- **Bobot tugas 0-10:** rentang bobot tugas kini 0 sampai 10 (sebelumnya 1-10). Tugas baru yang bobotnya tidak diisi bernilai **0**. Kolom bobot punya placeholder `0 = tidak dinilai` dan keterangan bahwa bobot 0 tidak masuk perhitungan nilai komponen tugas.
+- **Perhitungan:** tugas berbobot 0 dilewati saat menghitung nilai tugas (tidak mengubah rata-rata dan tidak membuat nilai berstatus sementara). Bila semua tugas berbobot 0, nilai tugas kosong.
+- Tugas lama tetap memakai bobot yang sudah tersimpan. Saat mengubah tugas tanpa mengirim `weight`, bobot lama dipertahankan. Tanpa migrasi.
+- Login memakai email tetap seperti sekarang (tidak ada perubahan).
+- Tes: `test_bobot_tugas_bawaan_nol_dan_batas_nol_sampai_sepuluh` (ClassMaterialTest), 2 tes bobot 0 (AssignmentScoreTest), `test_dosen_ganti_hari_dari_kalender_pembelajaran` (MeetingPlanTest). Lint 0 error, build lulus.
+
 ### 18/12/2026 · v1.49.0 · Berkas proposal dan naskah tugas akhir
 - **Berkas TA:** Mahasiswa bisa mengunggah satu berkas proposal atau naskah (pdf, jpg, png; maksimal 5 MB; jenis dari isi berkas) dan menggantinya selama TA belum lulus atau tidak lulus sidang. Memakai mekanisme berkas bukti v1.47.0: nama di disk dibuat server, selalu diunduh dengan `nosniff`, berkas lama terhapus saat diganti atau dihapus.
 - **Pembaca:** pemilik, Dosen yang ditugaskan (pembimbing atau penguji) pada TA itu, Staf Prodi (prodi mahasiswa), Staf Akademik, Admin, dan Dekan. Selain itu 404.
