@@ -208,7 +208,7 @@ export default function AttendanceClassPage() {
       {offer && move && (
         <RoomRequestOfferModal
           room={offer.room} reason={offer.reason} onClose={() => setOffer(null)}
-          defaults={{ title: `Kuliah ${info.courseCode} kelas ${info.className} pertemuan ${move.row.number}`, date: move.date, startTime: move.startTime, endTime: move.endTime, participants: Math.min(summary?.students?.length || 0, offer.room.capacity) }}
+          defaults={{ meetingId: move.row.id, title: `Kuliah ${info.courseCode} kelas ${info.className} pertemuan ${move.row.number}`, date: move.date, startTime: move.startTime, endTime: move.endTime, participants: Math.min(summary?.students?.length || 0, offer.room.capacity) }}
           onDone={(msg) => { setOffer(null); setMove(null); setNotice(msg); }}
         />
       )}

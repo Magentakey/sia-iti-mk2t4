@@ -708,6 +708,7 @@ paths:
                 endTime: { type: string, example: '15:00' }
                 participants: { type: integer, minimum: 1, nullable: true }
                 reason: { type: string, minLength: 5, maxLength: 500 }
+                meetingId: { allOf: [{ $ref: '#/components/schemas/Ulid' }], nullable: true, description: Pertemuan kelas yang diampu pengaju (untuk tombol terapkan) }
       responses:
         '201': { description: Pengajuan dibuat, content: { application/json: { schema: { $ref: '#/components/schemas/RoomRequestOne' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -725,6 +726,20 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: Status tidak memungkinkan }
+
+  /room-requests/{id}/apply:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Master data]
+      operationId: applyRoomRequest
+      summary: Terapkan pengajuan yang disetujui ke pertemuan tertaut (pengaju)
+      description: Memindah pertemuan tertaut ke tanggal, jam, dan ruang pengajuan lewat aturan ganti jadwal yang sama. 409 bila belum disetujui, tanpa pertemuan, sudah diterapkan, atau waktunya lewat; 422 bila bentrok.
+      responses:
+        '200': { description: Ruang pertemuan diganti, content: { application/json: { schema: { $ref: '#/components/schemas/RoomRequestOne' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Status tidak memungkinkan }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /room-requests/{id}/decision:
     parameters:
@@ -5651,6 +5666,9 @@ components:
         status: { type: string, enum: [diajukan, disetujui, ditolak, dibatalkan, dicabut] }
         requesterName: { type: string }
         decisionNote: { type: string, nullable: true }
+        meetingLabel: { type: string, nullable: true }
+        applied: { type: boolean }
+        canApply: { type: boolean }
         canCancel: { type: boolean }
         canDecide: { type: boolean }
     RoomRequestOne:

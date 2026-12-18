@@ -164,7 +164,7 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
       {offer && m && (
         <RoomRequestOfferModal
           room={offer.room} reason={offer.reason} onClose={() => setOffer(null)}
-          defaults={{ title: `Kuliah ${m.courseCode} kelas ${m.className} pertemuan ${m.number}`, date: move.date, startTime: move.startTime, endTime: move.endTime, participants: Math.min(m.participants || 0, offer.room.capacity) }}
+          defaults={{ meetingId: move.id, title: `Kuliah ${m.courseCode} kelas ${m.className} pertemuan ${m.number}`, date: move.date, startTime: move.startTime, endTime: move.endTime, participants: Math.min(m.participants || 0, offer.room.capacity) }}
           onDone={(msg) => { setOffer(null); setMove(null); setNotice(msg); }}
         />
       )}

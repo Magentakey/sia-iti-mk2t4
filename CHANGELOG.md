@@ -6,6 +6,19 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 19/12/2026 · v1.73.4 · Ruang yang perlu pengajuan diblokir lagi, tombol terapkan memindah hari
+- **Membatalkan v1.73.3:** ruang yang jenisnya tidak cocok (mis. lab untuk mata kuliah teori) kembali wajib pengajuan yang disetujui; popup Ajukan ruang, label "perlu diajukan", `needsRequest`, dan tombol Terapkan ke pertemuan kembali.
+- **Izin hanya untuk periode pengajuan:** pengajuan disetujui membuka ruang itu hanya pada tanggal dan jam yang diajukan. Ganti hari ke ruang yang sama di tanggal atau jam lain tetap ditolak dan butuh pengajuan baru.
+- **Terapkan ke pertemuan memindah hari:** `POST /room-requests/{id}/apply` kini memindah pertemuan ke **tanggal, jam, dan ruang pengajuan** (sebelumnya memakai tanggal pertemuan saat ini sehingga ditolak bila hari diganti). `applied` berarti pertemuan sudah berada di ruang, tanggal, dan jam itu; 409 bila sudah diterapkan atau waktunya sudah lewat.
+- **Pengajuan lama tertaut:** migrasi mengisi `room_requests.meeting_id` untuk pengajuan popup sebelum v1.73.2 (judul "Kuliah {kode} kelas {nama} pertemuan {n}", kelas dan dosen cocok), sehingga tombol Terapkan juga muncul di pengajuan pertemuan 1 yang dibuat lebih dulu.
+- Tes: `MeetingPlanTest` (tes tombol terapkan diperluas: pertemuan ikut pindah hari, hari lain di ruang sama tetap 422). Lint dan build frontend lulus; tes PHP belum dijalankan.
+
+### 19/12/2026 · v1.73.2 · Terapkan pengajuan ruang ke pertemuan dengan satu tombol
+- Pengajuan ruang yang dibuat dari form ganti ruang kini tertaut ke pertemuannya (`room_requests.meeting_id`, `POST /room-requests` menerima `meetingId`, hanya pertemuan kelas yang diampu pengaju, selain itu 422). Migrasi: kolom `meeting_id`.
+- `POST /room-requests/{id}/apply`: dosen pengaju menerapkan pengajuan yang disetujui ke pertemuan tertaut. Ruang diganti lewat aturan ganti jadwal yang sama (bentrok, kapasitas, notifikasi mahasiswa); 409 bila belum disetujui, tanpa pertemuan, atau sudah diterapkan; pengaju lain 404. Respons dan daftar memuat `meetingLabel`, `applied`, `canApply`.
+- Halaman **Pengajuan** (tab Ruang) menampilkan kolom Pertemuan, lencana "Sudah diterapkan", dan tombol **Terapkan ke pertemuan**; daftar dimuat ulang saat tab dibuka lagi supaya status persetujuan terbaru tampil. Notifikasi persetujuan menyebut tombol itu.
+- Tes: `MeetingPlanTest` +1 (ajukan dari pertemuan, disetujui, diterapkan satu tombol, tidak bisa dua kali). Lint dan build frontend lulus; tes PHP belum dijalankan.
+
 ### 19/12/2026 · v1.73.1 · Ajukan ruang langsung saat ganti ruang tidak cocok
 - Saat dosen memilih ruang yang jenisnya tidak cocok (mis. lab untuk mata kuliah teori, termasuk di prodi yang sama) atau pemiliknya tidak cocok, pesan penolakan kini menyarankan pengajuan dan muncul **popup Ajukan ruang** di form ganti ruang (detail pertemuan di Kalender dan halaman presensi kelas), terisi tanggal dan jam pertemuan, langsung mengirim `POST /room-requests` tanpa pindah halaman.
 - Pengajuan ruang yang **disetujui** untuk dosen pengampu pada tanggal dan jam itu membuka ketidakcocokan jenis atau pemilik untuk pertemuan tersebut (`RoomRequest::grants`); tanggal atau jam lain tetap ditolak. Kegiatan milik dosen kelas itu sendiri tidak dihitung sebagai bentrok ruang bagi pertemuannya.

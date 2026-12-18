@@ -30,7 +30,7 @@ use Illuminate\Validation\ValidationException;
  */
 class RoomRequestController extends Controller
 {
-    private const WITH = ['room.studyProgram', 'requester:id,name,role', 'decider:id,name'];
+    private const WITH = ['room.studyProgram', 'requester:id,name,role', 'decider:id,name', 'meeting.classOffering.course'];
 
     public function index(Request $request): JsonResponse
     {
@@ -58,8 +58,15 @@ class RoomRequestController extends Controller
             'endTime' => ['required', 'date_format:H:i'],
             'participants' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000'],
             'reason' => ['required', 'string', 'min:5', 'max:500'],
+            'meetingId' => ['sometimes', 'nullable', 'string', 'ulid'],
         ]);
         $user = $request->user();
+        // Pertemuan yang ruangnya mau diganti (dari form ganti ruang): hanya pertemuan kelas yang diampu pengaju.
+        $meetingId = null;
+        if (! empty($input['meetingId'])) {
+            $meetingId = ClassMeeting::whereKey($input['meetingId'])->whereHas('classOffering', fn ($c) => $c->where('lecturer_id', $user->id))->value('id')
+                ?? throw ValidationException::withMessages(['meetingId' => 'Pertemuan tidak ditemukan atau bukan kelas yang Anda ampu.']);
+        }
         $room = Room::with('studyProgram')->findOrFail($input['roomId']);
         $start = ScheduleRules::minutes($input['startTime']);
         $end = ScheduleRules::minutes($input['endTime']);
@@ -85,9 +92,9 @@ class RoomRequestController extends Controller
             throw ValidationException::withMessages(['roomId' => 'Anda sudah punya pengajuan aktif untuk ruang ini pada jam yang beririsan.']);
         }
 
-        $row = DB::transaction(function () use ($input, $user, $room, $start, $end) {
+        $row = DB::transaction(function () use ($input, $user, $room, $start, $end, $meetingId) {
             $row = RoomRequest::create([
-                'room_id' => $room->id, 'requested_by' => $user->id, 'title' => trim($input['title']), 'date' => $input['date'],
+                'room_id' => $room->id, 'requested_by' => $user->id, 'meeting_id' => $meetingId, 'title' => trim($input['title']), 'date' => $input['date'],
                 'start_minute' => $start, 'end_minute' => $end, 'participants' => $input['participants'] ?? null,
                 'reason' => $input['reason'], 'status' => RoomRequest::DIAJUKAN,
             ]);
@@ -119,6 +126,38 @@ class RoomRequestController extends Controller
         });
     }
 
+    /**
+     * Terapkan pengajuan yang disetujui ke pertemuan tertaut: pertemuan dipindah ke tanggal, jam, dan ruang pengajuan lewat aturan ganti jadwal yang sama
+     * (PATCH /class-meetings/{id}), jadi bentrok, kapasitas, dan notifikasi mahasiswa ikut berlaku.
+     */
+    public function apply(Request $request, string $id): JsonResponse
+    {
+        $user = $request->user();
+        $row = RoomRequest::with(self::WITH)->whereKey($id)->where('requested_by', $user->id)->firstOrFail();
+        $meeting = $row->meeting;
+        if ($row->status !== RoomRequest::DISETUJUI || $meeting === null) {
+            return ApiResponse::error('Pengajuan ini belum bisa diterapkan ke pertemuan.', 409, 'invalid_status');
+        }
+        if ($this->applied($row)) {
+            return ApiResponse::error('Pertemuan ini sudah memakai ruang, tanggal, dan jam pengajuan ini.', 409, 'already_applied');
+        }
+        if ($this->ended($row)) {
+            return ApiResponse::error('Waktu pengajuan sudah lewat.', 409, 'invalid_status');
+        }
+        // Pertemuan dipindah ke tanggal, jam, dan ruang yang diajukan (izin hanya berlaku untuk periode itu).
+        $inner = Request::create('/', 'PATCH', [
+            'date' => $row->date->format('Y-m-d'), 'startTime' => ClassSchedule::clock($row->start_minute),
+            'endTime' => ClassSchedule::clock($row->end_minute), 'roomId' => $row->room_id,
+        ]);
+        $inner->setUserResolver(fn () => $user);
+        $res = app(AttendanceController::class)->reschedule($inner, $meeting->id);
+        if ($res->getStatusCode() !== 200) {
+            return $res;
+        }
+
+        return ApiResponse::success($this->item($row->refresh()->load(self::WITH), $user), 'Pertemuan dipindah ke ruang dan jadwal pengajuan.');
+    }
+
     /** Staf pemilik ruang: setuju atau tolak (dari diajukan), cabut (dari disetujui). Selain pemilik: 404. */
     public function decision(Request $request, string $id): JsonResponse
     {
@@ -148,7 +187,8 @@ class RoomRequestController extends Controller
             $status = ['setuju' => 'disetujui', 'tolak' => 'ditolak', 'cabut' => 'dicabut'][$input['decision']];
             $old = $row->status;
             $row->update(['status' => $status, 'decided_by' => $user->id, 'decided_at' => now(), 'decision_note' => $input['note'] ?? null]);
-            Notifier::send($row->requested_by, 'ruang', 'Pengajuan ruang '.$status, Str::limit("Pengajuan ruang {$row->room->code} untuk \"{$row->title}\" {$status}.".($row->decision_note ? " Catatan: {$row->decision_note}" : ''), 450), '/pengajuan');
+            $hint = $status === 'disetujui' && $row->meeting_id ? ' Buka Pengajuan lalu tekan Terapkan ke pertemuan.' : '';
+            Notifier::send($row->requested_by, 'ruang', 'Pengajuan ruang '.$status, Str::limit("Pengajuan ruang {$row->room->code} untuk \"{$row->title}\" {$status}.".($row->decision_note ? " Catatan: {$row->decision_note}" : '').$hint, 450), '/pengajuan');
             Audit::record('room_request.'.$status, actor: $user, request: $request, objectType: 'room_request', objectId: $row->id, old: ['status' => $old], new: ['status' => $status]);
 
             return ApiResponse::success($this->item($row->refresh()->load(self::WITH), $user), 'Pengajuan ruang '.$status.'.');
@@ -172,6 +212,15 @@ class RoomRequestController extends Controller
             : User::where('role', Role::StafProdi->value)->where('status', 'aktif')->where('study_program_id', $room->study_program_id)->pluck('id');
     }
 
+    /** Pertemuan tertaut sudah berada di ruang, tanggal, dan jam pengajuan ini. */
+    private function applied(RoomRequest $r): bool
+    {
+        $m = $r->meeting;
+
+        return $m !== null && $m->room_id === $r->room_id && $m->meeting_date->format('Y-m-d') === $r->date->format('Y-m-d')
+            && $m->start_minute >= $r->start_minute && $m->end_minute <= $r->end_minute;
+    }
+
     private function ended(RoomRequest $r): bool
     {
         return $r->date->copy()->startOfDay()->addMinutes($r->end_minute)->shiftTimezone(ClassMeeting::tz())->lessThanOrEqualTo(ClassMeeting::now());
@@ -186,6 +235,10 @@ class RoomRequestController extends Controller
             'participants' => $r->participants, 'reason' => $r->reason, 'status' => $r->status,
             'requesterName' => $r->requester?->name, 'requesterRole' => $r->requester?->role?->value,
             'decidedByName' => $r->decider?->name, 'decisionNote' => $r->decision_note, 'createdAt' => $r->created_at?->toIso8601String(),
+            'meetingId' => $r->meeting_id,
+            'meetingLabel' => $r->meeting ? "{$r->meeting->classOffering?->course?->code} kelas {$r->meeting->classOffering?->name} pertemuan {$r->meeting->number}" : null,
+            'applied' => $this->applied($r),
+            'canApply' => $r->requested_by === $user->id && $r->status === RoomRequest::DISETUJUI && $r->meeting !== null && ! $this->applied($r) && ! $this->ended($r),
             'canCancel' => $r->requested_by === $user->id && in_array($r->status, ['diajukan', 'disetujui'], true) && ! $this->ended($r),
             'canDecide' => $r->room !== null && $this->canDecide($user, $r->room) && in_array($r->status, ['diajukan', 'disetujui'], true),
         ];

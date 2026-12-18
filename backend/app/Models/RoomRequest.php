@@ -15,7 +15,7 @@ class RoomRequest extends Model
 
     public const DISETUJUI = 'disetujui';
 
-    protected $fillable = ['room_id', 'requested_by', 'title', 'date', 'start_minute', 'end_minute', 'participants', 'reason', 'status', 'decided_by', 'decided_at', 'decision_note'];
+    protected $fillable = ['room_id', 'requested_by', 'meeting_id', 'title', 'date', 'start_minute', 'end_minute', 'participants', 'reason', 'status', 'decided_by', 'decided_at', 'decision_note'];
 
     protected function casts(): array
     {
@@ -30,6 +30,11 @@ class RoomRequest extends Model
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    public function meeting(): BelongsTo
+    {
+        return $this->belongsTo(ClassMeeting::class, 'meeting_id');
     }
 
     public function decider(): BelongsTo

@@ -206,6 +206,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/room-requests', [RoomRequestController::class, 'index'])->middleware('permission:room.request.read');
         Route::post('/room-requests', [RoomRequestController::class, 'store'])->middleware('permission:room.request.create');
         Route::post('/room-requests/{id}/cancel', [RoomRequestController::class, 'cancel'])->middleware('permission:room.request.create');
+        Route::post('/room-requests/{id}/apply', [RoomRequestController::class, 'apply'])->middleware('permission:room.request.create');
         Route::post('/room-requests/{id}/decision', [RoomRequestController::class, 'decision'])->middleware('permission:room.request.decide');
         Route::get('/rooms/{id}/day', [RoomController::class, 'day'])->middleware('permission:room.schedule');
         Route::middleware('permission:room.write')->group(function () {

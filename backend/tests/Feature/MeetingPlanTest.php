@@ -184,6 +184,37 @@ class MeetingPlanTest extends TestCase
         $this->pindah($this->ke(2), '2026-12-21', '08:00', '10:00', ['roomId' => $lab->id])->assertStatus(422);   // izin hanya untuk tanggal dan jam yang disetujui
     }
 
+    public function test_pengajuan_ruang_disetujui_diterapkan_ke_pertemuan_dengan_satu_tombol(): void
+    {
+        $lab = Room::create(['code' => 'T-LB', 'name' => 'Lab', 'capacity' => 60, 'type' => 'lab']);
+        MeetingPlanner::sync($this->kelas);
+        $pertemuan = $this->ke(1);
+        $body = ['roomId' => $lab->id, 'title' => 'Praktikum', 'date' => '2026-12-15', 'startTime' => '09:00', 'endTime' => '11:00', 'reason' => 'Butuh peralatan lab', 'meetingId' => $pertemuan->id];
+
+        $this->masuk(User::factory()->create(['role' => Role::Dosen, 'username' => 'dosen-asing']));
+        $this->postJson('/api/v1/room-requests', $body)->assertStatus(422);
+
+        $this->masuk($this->dosen);
+        $id = $this->postJson('/api/v1/room-requests', $body)->assertStatus(201)->assertJsonPath('data.canApply', false)->json('data.id');
+        $this->postJson("/api/v1/room-requests/{$id}/apply")->assertStatus(409);
+
+        $this->masuk('stafakademik');
+        $this->postJson("/api/v1/room-requests/{$id}/decision", ['decision' => 'setuju'])->assertOk();
+
+        $this->masuk($this->dosen);
+        $this->getJson('/api/v1/room-requests')->assertOk()->assertJsonPath('data.0.canApply', true)->assertJsonPath('data.0.applied', false)
+            ->assertJsonPath('data.0.meetingLabel', $this->kelas->course->code.' kelas A pertemuan 1');
+        $this->pindah($this->ke(1), '2026-12-14', '08:00', '10:00', ['roomId' => $lab->id])->assertStatus(422);   // hari lain di ruang yang sama perlu pengajuan lagi
+        $this->postJson("/api/v1/room-requests/{$id}/apply")->assertOk()->assertJsonPath('data.applied', true)->assertJsonPath('data.canApply', false);
+        $this->assertSame($lab->id, $this->ke(1)->room_id);
+        $this->assertSame('2026-12-15', $this->tanggal(1));   // pertemuan ikut pindah ke tanggal dan jam pengajuan
+        $this->assertSame(540, $this->ke(1)->start_minute);
+        $this->postJson("/api/v1/room-requests/{$id}/apply")->assertStatus(409);
+
+        $this->masuk($this->mhs);
+        $this->postJson("/api/v1/room-requests/{$id}/apply")->assertStatus(404);
+    }
+
     public function test_daftar_pertemuan_membuat_16_pertemuan_mingguan_dengan_uts_dan_uas(): void
     {
         $this->masuk($this->dosen);

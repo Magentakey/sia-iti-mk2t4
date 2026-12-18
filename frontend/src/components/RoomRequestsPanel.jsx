@@ -34,6 +34,12 @@ export default function RoomRequestsPanel({ mode }) {
     } catch (err) { setError(err.message); } finally { setLoading(false); }
   }, [page]);
   useEffect(() => { load(); }, [load]);
+  // Status ikut diperbarui saat tab dibuka lagi (mis. setelah staf menyetujui).
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [load]);
 
   async function submit(e) {
     e.preventDefault();
@@ -49,7 +55,7 @@ export default function RoomRequestsPanel({ mode }) {
     setError(''); setNotice('');
     try {
       await api(`/room-requests/${row.id}/${path}`, { method: 'POST', body });
-      setNotice(path === 'cancel' ? 'Pengajuan dibatalkan.' : 'Keputusan disimpan.'); load();
+      setNotice({ cancel: 'Pengajuan dibatalkan.', apply: 'Ruang pertemuan sudah diganti. Mahasiswa mendapat pemberitahuan.' }[path] || 'Keputusan disimpan.'); load();
       return true;
     } catch (err) { setError(Object.values(firstErrors(err)).join(' ') || err.message); return false; }
   }
@@ -65,6 +71,7 @@ export default function RoomRequestsPanel({ mode }) {
     { key: 'title', header: 'Kegiatan' },
     { key: 'date', header: 'Waktu', render: (r) => `${tgl(r.date)} ${r.startTime}-${r.endTime}` },
     ...(mode === 'decide' ? [{ key: 'requesterName', header: 'Pengaju', render: (r) => `${r.requesterName} (${r.requesterRole})` }] : []),
+    ...(mode === 'mine' ? [{ key: 'meetingLabel', header: 'Pertemuan', render: (r) => (r.meetingLabel ? <>{r.meetingLabel}{r.applied && <> <Badge tone="success">Sudah diterapkan</Badge></>}</> : '-') }] : []),
     { key: 'status', header: 'Status', render: (r) => <Badge tone={STATUS[r.status][0]}>{STATUS[r.status][1]}</Badge> },
     { key: 'reason', header: 'Keperluan', render: (r) => (r.decisionNote ? `${r.reason} / ${r.decisionNote}` : r.reason) },
     { key: '_act', header: '', render: (r) => (
@@ -76,6 +83,7 @@ export default function RoomRequestsPanel({ mode }) {
           </>
         )}
         {r.canDecide && r.status === 'disetujui' && <Button variant="secondary" onClick={() => setDeciding({ row: r, decision: 'cabut', note: '' })}>Cabut</Button>}
+        {mode === 'mine' && r.canApply && <Button onClick={() => act(r, 'apply')}>Terapkan ke pertemuan</Button>}
         {mode === 'mine' && r.canCancel && <Button variant="secondary" onClick={() => act(r, 'cancel')}>Batalkan</Button>}
       </>
     ) },
