@@ -11,6 +11,7 @@ use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\ClassDuration;
 use App\Support\Listing;
+use App\Support\MeetingChange;
 use App\Support\ProgramScope;
 use App\Support\ScheduleRules;
 use Illuminate\Http\JsonResponse;
@@ -124,7 +125,11 @@ class ClassOfferingController extends Controller
         }
 
         $old = $class->only(array_keys($data));
+        $oldLecturer = $class->lecturer_id;
         $class->update($data);
+        if ($class->lecturer_id !== $oldLecturer) {
+            MeetingChange::lecturerChanged($class, $oldLecturer, $class->lecturer_id);
+        }
 
         Audit::record('class_offering.update', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, old: $old, new: $class->only(array_keys($data)));
 

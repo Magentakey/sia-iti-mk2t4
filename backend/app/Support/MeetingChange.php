@@ -93,6 +93,24 @@ class MeetingChange
             "Jadwal {$class->course?->name} kelas {$class->name} sekarang {$slots}. Pertemuan yang sudah dipindah tetap.", '/jadwal'));
     }
 
+    /** Dosen pengampu kelas diganti: peserta, dosen lama, dan dosen baru diberi tahu. */
+    public static function lecturerChanged(ClassOffering $class, string $oldId, string $newId): void
+    {
+        $class->loadMissing('course');
+        $names = User::whereIn('id', [$oldId, $newId])->pluck('name', 'id');
+        $students = self::students($class->id);
+        $code = $class->course?->code;
+        $what = "{$class->course?->name} kelas {$class->name}";
+        $old = $names[$oldId] ?? '-';
+        $new = $names[$newId] ?? '-';
+
+        self::afterCommit(function () use ($students, $oldId, $newId, $code, $what, $old, $new) {
+            Notifier::send($students, 'pembelajaran', "Dosen pengampu berubah: {$code}", "{$what}: dosen pengampu sekarang {$new} (sebelumnya {$old}).", '/jadwal');
+            Notifier::send($oldId, 'pembelajaran', "Pengampu kelas dialihkan: {$code}", "Anda tidak lagi menjadi dosen pengampu {$what}. Penggantinya {$new}.", '/jadwal');
+            Notifier::send($newId, 'pembelajaran', "Anda menjadi pengampu: {$code}", "Anda ditetapkan sebagai dosen pengampu {$what}, menggantikan {$old}.", '/jadwal');
+        });
+    }
+
     private static function students(string $classId): Collection
     {
         return DB::table('krs_items as i')->join('krs as k', 'k.id', '=', 'i.krs_id')

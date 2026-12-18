@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.58.1 · Notifikasi pergantian dosen pengampu
+- **Notifikasi:** saat dosen pengampu kelas diganti (`PATCH /class-offerings/{id}` dengan `lecturerId` baru), mahasiswa peserta (KRS menahan kursi) diberi tahu nama pengampu baru dan lama, dosen lama diberi tahu kelasnya dialihkan, dan dosen baru diberi tahu ditetapkan sebagai pengampu. Jenis `pembelajaran` (selalu aktif), dikirim setelah commit sehingga kegagalan kirim tidak membatalkan perubahan.
+- **Aturan:** hanya terkirim bila pengampu benar-benar berubah. Ubah kuota atau `lecturerId` yang sama tidak mengirim apa pun; pergantian yang ditolak (nilai terkunci, bentrok jadwal) juga tidak. Tanpa migrasi, endpoint, atau izin baru.
+- Tes: `ClassLecturerNoticeTest` (baru, 5 tes: tiga penerima, KRS belum menahan kursi, ubah kuota saja, pengampu sama, pergantian ditolak). Lint 0 error, build lulus; Pint dan tes PHP belum dijalankan.
+
 ### 18/12/2026 · v1.58.0 · Ekspor KHS dan rekap nilai (CSV)
 - **Tombol unduh:** halaman **Nilai** Mahasiswa mendapat **Unduh CSV** (KHS per semester dengan IPS dan IPK kumulatif). Halaman nilai kelas (Dosen, Staf Prodi, Staf Akademik, Admin) mendapat **Unduh rekap CSV** (NIM, nama, tiap komponen, nilai akhir, huruf, bobot, status Final, Pratinjau, atau Belum lengkap).
 - **Format:** CSV UTF-8 dengan BOM, pemisah titik koma, desimal koma, supaya langsung terbuka benar di Excel berlokal Indonesia. Sel berawalan `=`, `+`, `-`, `@` diberi apostrof (cegah CSV injection).
