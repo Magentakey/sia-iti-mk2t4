@@ -249,6 +249,7 @@ class AttendanceController extends Controller
                 $from?->forceFill(['exam_type' => null])->save();
             }
             $meeting->forceFill(['exam_type' => $type])->save();
+            MeetingChange::examMarked($meeting, $class, $type, $old, $from?->number, $request->user());
             Audit::record(
                 'attendance.meeting.exam', actor: $request->user(), request: $request, objectType: 'class_meeting', objectId: $meeting->id,
                 old: ['examType' => $old, 'fromNumber' => $from?->number], new: ['examType' => $type, 'number' => $meeting->number],

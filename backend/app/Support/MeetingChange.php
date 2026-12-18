@@ -25,18 +25,20 @@ class MeetingChange
         $date = $meeting->meeting_date->format('Y-m-d');
         $time = ClassSchedule::clock($meeting->start_minute).'-'.ClassSchedule::clock($meeting->end_minute);
         $room = $meeting->room()->value('code');
-        $what = "{$class->course?->name} kelas {$class->name} pertemuan {$meeting->number}";
+        $exam = $meeting->exam_type ? ' ('.strtoupper($meeting->exam_type).')' : '';
+        $what = "{$class->course?->name} kelas {$class->name} pertemuan {$meeting->number}{$exam}";
         $body = "{$what} dipindah dari {$from} ke {$date} {$time}".($room ? ", ruang {$room}" : '').'.';
         $code = $class->course?->code;
         $url = "/jadwal?kelas={$class->id}&pertemuan={$meeting->number}";
+        $label = "{$code} pertemuan {$meeting->number}{$exam}";
 
-        self::afterCommit(function () use ($students, $conflicts, $class, $meeting, $actor, $body, $code, $url, $what) {
-            Notifier::send($students->diff($conflicts->keys()), 'pembelajaran', "Jadwal berubah: {$code} pertemuan {$meeting->number}", $body, $url);
+        self::afterCommit(function () use ($students, $conflicts, $class, $actor, $body, $code, $url, $what, $label) {
+            Notifier::send($students->diff($conflicts->keys()), 'pembelajaran', "Jadwal berubah: {$label}", $body, $url);
             foreach ($conflicts as $studentId => $codes) {
-                Notifier::send($studentId, 'pembelajaran', "Jadwal bentrok: {$code} pertemuan {$meeting->number}", $body.' Bentrok dengan '.implode(', ', $codes).'.', $url);
+                Notifier::send($studentId, 'pembelajaran', "Jadwal bentrok: {$label}", $body.' Bentrok dengan '.implode(', ', $codes).'.', $url);
             }
             if ($actor->id !== $class->lecturer_id) {
-                Notifier::send($class->lecturer_id, 'pembelajaran', "Jadwal mengajar berubah: {$code} pertemuan {$meeting->number}", $body, $url);
+                Notifier::send($class->lecturer_id, 'pembelajaran', "Jadwal mengajar berubah: {$label}", $body, $url);
             }
             if ($conflicts->isNotEmpty()) {
                 Notifier::send(Notifier::everyone([Role::StafAkademik->value]), 'pembelajaran', "Bentrok jadwal mahasiswa: {$code}",
@@ -45,6 +47,42 @@ class MeetingChange
         });
 
         return $conflicts->count();
+    }
+
+    /**
+     * Penanda UTS atau UAS pada satu pertemuan berubah (ditetapkan, dipindah dari pertemuan lain, atau dilepas).
+     * Tidak ada notifikasi bila penanda tidak berubah.
+     */
+    public static function examMarked(ClassMeeting $meeting, ClassOffering $class, ?string $type, ?string $oldType, ?int $fromNumber, User $actor): void
+    {
+        if ($type === $oldType && $fromNumber === null) {
+            return;
+        }
+        $students = self::students($class->id);
+        $code = $class->course?->code;
+        $what = "{$class->course?->name} kelas {$class->name}";
+        $url = "/jadwal?kelas={$class->id}&pertemuan={$meeting->number}";
+
+        if ($type !== null) {
+            $label = strtoupper($type);
+            $room = $meeting->room()->value('code');
+            $time = ClassSchedule::clock($meeting->start_minute).'-'.ClassSchedule::clock($meeting->end_minute);
+            $title = "Jadwal {$label}: {$code}";
+            $body = "{$what}: {$label} ditetapkan pada pertemuan {$meeting->number}, {$meeting->meeting_date->format('Y-m-d')} {$time}".($room ? ", ruang {$room}" : '').'.'
+                .($fromNumber !== null ? " Sebelumnya pertemuan {$fromNumber}." : '')
+                .($oldType !== null && $oldType !== $type ? ' Penanda '.strtoupper($oldType).' pada pertemuan ini dilepas.' : '');
+        } else {
+            $label = strtoupper((string) $oldType);
+            $title = "Penanda {$label} dilepas: {$code}";
+            $body = "{$what}: penanda {$label} dilepas dari pertemuan {$meeting->number}, tanggal ujian belum ditetapkan.";
+        }
+
+        self::afterCommit(function () use ($students, $class, $actor, $title, $body, $url) {
+            Notifier::send($students, 'pembelajaran', $title, $body, $url);
+            if ($actor->id !== $class->lecturer_id) {
+                Notifier::send($class->lecturer_id, 'pembelajaran', $title, $body, $url);
+            }
+        });
     }
 
     public static function weekly(ClassOffering $class, string $slots): void

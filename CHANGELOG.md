@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.57.0 · Notifikasi penanda ujian
+- **Penanda UTS/UAS:** saat pertemuan ditandai UTS atau UAS (`PATCH /class-meetings/{id}/exam`), seluruh peserta kelas (KRS menahan kursi) diberi notifikasi `pembelajaran` berisi pertemuan, tanggal, jam, dan ruang. Penanda yang dipindah ke pertemuan lain menyebut pertemuan sebelumnya; penanda yang dilepas diberitahukan juga (tanggal ujian belum ditetapkan). Dosen pengampu ikut diberi tahu bila yang menandai Staf Akademik atau Staf Prodi. Menandai ulang dengan jenis yang sama tidak mengirim apa pun.
+- **Pindah pertemuan ujian:** judul dan isi notifikasi jadwal berubah, jadwal bentrok, dan jadwal mengajar berubah kini memuat label **(UTS)** atau **(UAS)** bila pertemuan itu penanda ujian.
+- Notifikasi jadwal berubah untuk pemindahan pertemuan dan jadwal mingguan sudah ada sejak sebelumnya (`MeetingChange`); versi ini hanya menambal penanda ujian. Tanpa migrasi, endpoint, atau izin baru. Jenis `pembelajaran` selalu aktif (tidak bisa dimatikan di preferensi).
+- Asumsi (perlu disetujui tim): jadwal ujian cukup berupa penanda pada pertemuan (belum ada modul jadwal ujian terpisah, ruang, atau pengawas); pergantian dosen pengampu kelas belum memberi notifikasi.
+- Tes: `MeetingExamNoticeTest` (baru, 8 tes: tetapkan, tanda ulang tanpa kirim, pindah penanda, lepas, penanda oleh staf, label ujian saat pindah, pertemuan biasa tanpa label, hak akses).
+
 ### 18/12/2026 · v1.56.0 · Forum kelas
 - **Forum:** menu baru **Forum kelas** (Dosen dan Mahasiswa). Pilih kelas periode aktif (Dosen: kelas yang diampu; Mahasiswa: kelas dengan KRS disetujui). Dosen pengampu menerbitkan topik (judul maksimal 150 huruf, isi maksimal 2000) dan boleh menghapus topiknya beserta komentar. Dosen dan Mahasiswa peserta berkomentar (maksimal 1000 huruf, tanpa ubah atau hapus, memakai komponen komentar materi). Mahasiswa tidak membuat topik.
 - **Aturan:** hanya Dosen pengampu dan Mahasiswa peserta; kelas lain dijawab 404. Periode selesai menutup topik dan komentar baru (422), bacaan tetap terbuka. Maksimal 200 topik per kelas. Teks disimpan apa adanya dan di-escape klien.
