@@ -16,3 +16,6 @@ Schedule::command('notifications:remind')->everyFiveMinutes()->onOneServer()->wi
 
 // Denda cicilan terlambat diterapkan setiap hari (v1.53.0).
 Schedule::command('billing:apply-late-fees')->dailyAt('02:00')->onOneServer();
+
+// Peringatan kehadiran di bawah batas ujian ke mahasiswa, sekali per kelas (v1.54.0).
+Schedule::command('attendance:warn-low')->dailyAt('06:00')->onOneServer();

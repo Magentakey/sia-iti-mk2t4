@@ -15,6 +15,9 @@ class Attendance extends Model
     /** Batas minimal kehadiran untuk layak ujian (persen dari pertemuan yang sudah selesai). */
     public const MIN_PERCENT = 75;
 
+    /** Peringatan kehadiran rendah baru dikirim setelah sekian pertemuan selesai, supaya satu alpa di awal tidak langsung memicu. */
+    public const WARN_AFTER_MEETINGS = 3;
+
     protected $guarded = [];
 
     protected function casts(): array

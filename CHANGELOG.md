@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.54.0 · Peringatan kehadiran rendah
+- **Peringatan:** perintah harian `attendance:warn-low` (06:00) memberi notifikasi (lonceng dan email bila ada) ke mahasiswa peserta kelas periode aktif yang kehadirannya di bawah 75% (`Attendance::MIN_PERCENT`), yaitu batas layak ujian yang sama dengan kartu ujian dan rekap. Isinya nama mata kuliah, persentase, dan pengingat tidak layak ujian; tautan ke halaman Presensi.
+- **Aturan:** baru dikirim setelah minimal 3 pertemuan selesai (`Attendance::WARN_AFTER_MEETINGS`) dan sekali per kelas (kunci `low-attendance:{kelas}`), jadi aman dijalankan berulang dan tidak membanjiri. Kehadiran tepat 75% tidak diperingatkan. Persentase memakai `AttendanceStats::summarize` sehingga sama dengan tampilan presensi. Akun nonaktif dilewati.
+- Tanpa migrasi, tanpa endpoint, tanpa izin baru, tanpa perubahan tampilan (jenis notifikasi `pembelajaran`).
+- Asumsi (perlu disetujui tim): peringatan hanya ke mahasiswa (belum ke Dosen PA atau pengampu); tidak diulang bila kehadiran pulih lalu turun lagi.
+- Tes: `AttendanceWarnLowTest` (baru, 3 tes: di bawah batas dan sekali per kelas, belum 3 pertemuan, tepat 75%).
+
 ### 18/12/2026 · v1.53.0 · Cicilan dan denda tagihan
 - **Cicilan:** Staf Keuangan membuka tagihan terbit lalu **Atur cicilan**: jumlah (2-6), jatuh tempo pertama, dan jarak antar cicilan (7-120 hari). Sisa tagihan dibagi rata, sisa rupiah ke cicilan pertama (nominal cicilan ke-1 sudah memuat pembayaran yang masuk). Pembayaran tetap bebas nominal dan dialokasikan berurutan ke cicilan; status cicilan (lunas, menunggu, terlambat) dihitung server. Bisa diganti atau dihapus selama belum ada denda. Mahasiswa diberi notifikasi dan melihat tabel Cicilan di Tagihan saya.
 - **Denda:** satu kali per cicilan yang lewat jatuh tempo dan masih ada sisa, besarnya `billing.late_fee_percent` (bawaan 2%, env `BILLING_LATE_FEE_PERCENT`) dari bagian yang belum dibayar, dibulatkan ke atas. Masuk tagihan sebagai komponen **Denda cicilan ke-N** dan menambah total (status lunas dan blokir KRS mengikuti). Diterapkan lewat tombol **Terapkan denda** atau perintah harian `billing:apply-late-fees` (02:00). Periode selesai tidak didenda.
@@ -392,7 +399,7 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 - Migrasi baru `2026_12_10_270000_create_attendance_tables`: tabel `class_meetings` dan `attendances` dengan CHECK nomor 1-16, jam, status, serta unik (kelas, nomor), (kelas, tanggal, jam mulai), (pertemuan, mahasiswa). Jalankan `php artisan migrate`. Tambahkan `ACADEMIC_TIMEZONE=Asia/Jakarta` di `.env` bila zona kampus lain (bawaan sudah Asia/Jakarta). Bergantung pada v1.16.0 (jadwal) dan v1.17.0 sudah merge.
 - Asumsi yang perlu disetujui tim (keputusan saya, belum dikonfirmasi): pertemuan hanya bisa dibuka selama jam slot (bukan sebelum atau sesudahnya); zona kampus Asia/Jakarta; izin dan sakit tidak dihitung hadir untuk batas 75%; peserta hanya KRS disetujui penuh; Staf Prodi dan Admin hanya membaca; kehadiran tidak otomatis memblokir ujian (hanya ditampilkan).
 - Tes baru `AttendanceTest` (32 tes, grup `stride`): izin 6 role x 9 endpoint, buka menurut jam server (tepat jam mulai lolos, tepat jam selesai ditolak, hari lain, zona UTC), tanggal klien diabaikan, slot kelas lain, satu per slot per hari, maks 16, pengampu saja, validasi dan atomik, kunci tepat jam selesai, tutup dan buka lagi, koreksi, rekap 75%, presensi saya, cakupan baca, CHECK database. Diuji dengan menyisipkan tiga kesalahan (kunci jam dimatikan, cek jam buka dimatikan, koreksi sebelum kunci dibolehkan): masing-masing digagalkan tes.
-- Belum: pembukaan pertemuan oleh jadwal otomatis, presensi mandiri lewat QR atau lokasi, notifikasi kehadiran rendah, pemblokiran peserta ujian dari batas 75%, ekspor rekap, pertemuan pengganti di luar jadwal, izin dengan lampiran.
+- Belum: pembukaan pertemuan oleh jadwal otomatis, presensi mandiri lewat QR atau lokasi, pemblokiran peserta ujian dari batas 75%, ekspor rekap, pertemuan pengganti di luar jadwal, izin dengan lampiran.
 - Status: diuji di sandbox: `php artisan test` 406 lulus (2926 assertion), grup `stride` 375 lulus, Pint tanpa temuan, `migrate:fresh --seed` lulus, YAML OpenAPI valid, build frontend lulus, lint tanpa peringatan baru. Belum diuji manual di browser.
 
 ### 21:30 10/12/2026 · v1.17.0 · Nilai, KHS, koreksi nilai, prasyarat dan batas SKS dari IPK (STRIDE T-01, T-02, E-01, E-02, I-01, I-02, R-01, R-02)
