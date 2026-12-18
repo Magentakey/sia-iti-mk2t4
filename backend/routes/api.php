@@ -99,6 +99,8 @@ Route::prefix('v1')->group(function () {
         // Lonceng notifikasi milik sendiri.
         Route::middleware('permission:notification.own')->group(function () {
             Route::get('/notifications', [NotificationController::class, 'index']);
+            Route::get('/notifications/preferences', [NotificationController::class, 'preferences']);
+            Route::put('/notifications/preferences', [NotificationController::class, 'savePreferences']);
             Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
             Route::post('/notifications/{id}/read', [NotificationController::class, 'read']);
         });

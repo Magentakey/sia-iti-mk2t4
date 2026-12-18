@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import Avatar from '../components/Avatar';
 import { Alert, Button, Input, PageHeader } from '../components/ui';
 import { ROLE_LABEL } from '../layout/nav';
+import NotificationPrefs from './NotificationPrefs';
 import { firstErrors } from './gradeShared';
 
 const Row = ({ label, value }) => (
@@ -110,6 +111,8 @@ export default function ProfilePage() {
           <div><Button type="submit">Simpan telepon</Button></div>
         </form>
       </section>
+
+      <NotificationPrefs />
 
       <section style={{ maxWidth: 640 }}>
         <h2 className="t-h20">Ganti password</h2>

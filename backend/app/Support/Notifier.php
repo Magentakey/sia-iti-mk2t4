@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Mail\NotificationMail;
+use App\Models\NotificationPreference;
 use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -20,6 +21,12 @@ use Throwable;
 class Notifier
 {
     /**
+     * Jenis yang boleh diatur pengguna (v1.55.0). Jenis lain (KRS, nilai, tagihan, surat, presensi, dan seterusnya)
+     * selalu aktif karena memuat keputusan atau tenggat yang tidak boleh terlewat.
+     */
+    public const MUTABLE_KINDS = ['komentar' => 'Komentar', 'pengumuman' => 'Pengumuman', 'kalender' => 'Kalender akademik'];
+
+    /**
      * @param  iterable<User|string|null>|User|string|null  $recipients  akun atau id akun; yang tidak aktif dilewati
      * @return int jumlah notifikasi baru
      */
@@ -32,8 +39,14 @@ class Notifier
         }
 
         $users = User::whereIn('id', $ids)->where('status', 'aktif')->get(['id', 'name', 'email']);
+        $modes = isset(self::MUTABLE_KINDS[$kind])
+            ? NotificationPreference::where('kind', $kind)->whereIn('user_id', $users->pluck('id'))->pluck('mode', 'user_id')
+            : collect();
         $sent = 0;
         foreach ($users as $u) {
+            if ($modes->get($u->id) === 'mati') {
+                continue;
+            }
             try {
                 DB::transaction(fn () => UserNotification::create([
                     'user_id' => $u->id, 'kind' => $kind, 'title' => mb_substr($title, 0, 150), 'body' => mb_substr($body, 0, 500),
@@ -43,7 +56,7 @@ class Notifier
                 continue;   // pengingat yang sama sudah terkirim ke akun ini
             }
             $sent++;
-            if ($u->email) {
+            if ($u->email && $modes->get($u->id) !== 'lonceng') {
                 self::mail($u->email, $title, $body, $url);
             }
         }

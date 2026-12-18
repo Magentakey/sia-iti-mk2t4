@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.55.0 · Preferensi notifikasi per jenis
+- **Pengaturan:** di halaman Profil, bagian **Notifikasi**, pengguna mengatur jenis **Komentar**, **Pengumuman**, dan **Kalender akademik**: *Lonceng dan email* (bawaan), *Lonceng saja*, atau *Matikan*. Tersimpan saat diubah. Berlaku untuk semua role.
+- **Aturan:** jenis lain (KRS, nilai, tagihan, surat, presensi dan kuliah, konsultasi, status, tugas akhir, yudisium, dan seterusnya) tidak bisa diatur dan selalu aktif karena memuat keputusan atau tenggat. `Notifier::send` menghormati pilihan penerima: *Matikan* tidak membuat baris lonceng maupun email, *Lonceng saja* tidak mengirim email. Preferensi hanya milik sendiri.
+- **API:** `GET` dan `PUT /notifications/preferences` (izin `notification.own`, tanpa izin baru). Jenis yang tidak boleh diatur dijawab 422 `invalid_kind`. **Migrasi baru:** tabel `notification_preferences`.
+- Asumsi (perlu disetujui tim): daftar jenis yang boleh diatur ada di `Notifier::MUTABLE_KINDS`; saluran dipilih per jenis, bukan per saluran terpisah; perubahan preferensi tidak dicatat di audit.
+- Tes: `NotificationPreferenceTest` (baru, 4 tes: bawaan dan simpan, jenis penting ditolak, mati dan lonceng saja, tidak memengaruhi akun lain). Lint 0 error, build lulus.
+
 ### 18/12/2026 · v1.54.0 · Peringatan kehadiran rendah
 - **Peringatan:** perintah harian `attendance:warn-low` (06:00) memberi notifikasi (lonceng dan email bila ada) ke mahasiswa peserta kelas periode aktif yang kehadirannya di bawah 75% (`Attendance::MIN_PERCENT`), yaitu batas layak ujian yang sama dengan kartu ujian dan rekap. Isinya nama mata kuliah, persentase, dan pengingat tidak layak ujian; tautan ke halaman Presensi.
 - **Aturan:** baru dikirim setelah minimal 3 pertemuan selesai (`Attendance::WARN_AFTER_MEETINGS`) dan sekali per kelas (kunci `low-attendance:{kelas}`), jadi aman dijalankan berulang dan tidak membanjiri. Kehadiran tepat 75% tidak diperingatkan. Persentase memakai `AttendanceStats::summarize` sehingga sama dengan tampilan presensi. Akun nonaktif dilewati.
