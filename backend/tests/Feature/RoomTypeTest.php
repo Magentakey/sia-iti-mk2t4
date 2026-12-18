@@ -84,18 +84,17 @@ class RoomTypeTest extends TestCase
             ->assertStatus(201)->assertJsonPath('data.roomType', 'lab');
     }
 
-    public function test_jadwal_kelas_wajib_ruang_sesuai_jenis(): void
+    public function test_jadwal_kelas_boleh_di_ruang_jenis_berbeda(): void
     {
         $kelasLab = $this->kelas('lab');
         $kelasTeori = $this->kelas('teori');
 
-        $this->jadwal($kelasLab, $this->teori)->assertStatus(422)->assertJsonValidationErrors(['slots.0.roomId'], 'error.details');
-        $this->jadwal($kelasTeori, $this->lab)->assertStatus(422)->assertJsonValidationErrors(['slots.0.roomId'], 'error.details');
-        $this->jadwal($kelasLab, $this->lab)->assertOk();
-        $this->jadwal($kelasTeori, $this->teori, '10:00', '11:00')->assertOk(); // jam lain: dosen yang sama tidak boleh bentrok
+        $this->jadwal($kelasLab, $this->teori)->assertOk();   // jenis ruang tidak memblokir; yang diperiksa bentrok dan pemilik
+        $this->jadwal($kelasTeori, $this->lab, '10:00', '11:00')->assertOk(); // jam lain: dosen yang sama tidak boleh bentrok
+        $this->jadwal($kelasLab, $this->lab, '12:00', '13:00')->assertOk();
     }
 
-    public function test_pindah_ruang_pertemuan_wajib_ruang_sesuai_jenis(): void
+    public function test_pindah_ruang_pertemuan_boleh_ke_ruang_jenis_berbeda(): void
     {
         $kelas = $this->kelas('lab');
         $tgl = ClassMeeting::now()->addDays(10)->format('Y-m-d');
@@ -105,7 +104,7 @@ class RoomTypeTest extends TestCase
         ]);
         $body = ['date' => $tgl, 'startTime' => '08:00', 'endTime' => '09:00'];
 
-        $this->patchJson("/api/v1/class-meetings/{$m->id}", $body + ['roomId' => $this->teori->id])->assertStatus(422)->assertJsonValidationErrors(['roomId'], 'error.details');
+        $this->patchJson("/api/v1/class-meetings/{$m->id}", $body + ['roomId' => $this->teori->id])->assertOk()->assertJsonPath('data.roomCode', $this->teori->code);
         $this->patchJson("/api/v1/class-meetings/{$m->id}", $body + ['roomId' => $this->lab->id])->assertOk();
     }
 

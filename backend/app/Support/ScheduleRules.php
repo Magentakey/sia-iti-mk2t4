@@ -91,8 +91,6 @@ class ScheduleRules
                 $errors["slots.$i.roomId"] = "Ruang {$a['room']->code} tidak aktif.";
             } elseif ($a['room']->capacity < $class->quota) {
                 $errors["slots.$i.roomId"] = "Kapasitas ruang {$a['room']->code} ({$a['room']->capacity}) kurang dari kuota kelas ({$class->quota}).";
-            } elseif ($mismatch = self::roomTypeMismatch($a['room'], $class->course)) {
-                $errors["slots.$i.roomId"] = $mismatch;
             } elseif ($owner = self::roomOwnerMismatch($a['room'], $class)) {
                 $errors["slots.$i.roomId"] = $owner;
             }

@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 19/12/2026 · v1.73.6 · Jenis ruang tidak memblokir jadwal mingguan dan pindah otomatis pinjaman
+- Pengecekan jenis ruang (teori/lab) dihapus dari penyusunan jadwal mingguan kelas (`PUT /class-offerings/{id}/schedules`) dan dari pemindahan pertemuan otomatis saat pinjaman ruang disetujui, sejalan dengan v1.73.5. Yang tetap: ruang aktif, kapasitas, pemilik ruang, dan bentrok.
+- Memperbaiki `RoomTypeTest` yang masih menuntut penolakan jenis ruang (tes pindah ruang pertemuan rusak sejak v1.73.5): kini menguji bahwa ruang berjenis berbeda boleh dipakai.
+- Tes: `RoomTypeTest` (jadwal kelas dan pindah ruang pertemuan boleh di ruang jenis berbeda). Tes PHP belum dijalankan.
+
 ### 19/12/2026 · v1.73.5 · Jenis ruang (teori/lab) tidak lagi memblokir ganti ruang
 - Pemblokiran karena jenis ruang tidak cocok (mis. lab untuk mata kuliah teori) dihapus: ruang lab bisa langsung dipilih tanpa pengajuan, baik di `PATCH /class-meetings/{id}` maupun `GET /rooms?classId=` (`needsRequest` kini hanya benar bila ruang milik prodi lain).
 - Yang tetap berlaku: bentrok tanggal dan jam (kelas, ujian, kegiatan; pesan menyebut siapa dan jamnya), kapasitas, ruang aktif, dan pemilik ruang. Ruang prodi lain tetap butuh pengajuan yang disetujui, hanya untuk tanggal dan jam yang diajukan.

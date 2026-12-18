@@ -92,7 +92,7 @@ class RoomLoanSchedule
 
     private static function fits(Room $room, ClassOffering $class, ClassMeeting $m): bool
     {
-        if ($room->status !== 'aktif' || $room->capacity < $class->quota || ScheduleRules::roomTypeMismatch($room, $class->course) !== null) {
+        if ($room->status !== 'aktif' || $room->capacity < $class->quota) {
             return false;
         }
         $date = $m->meeting_date->format('Y-m-d');
