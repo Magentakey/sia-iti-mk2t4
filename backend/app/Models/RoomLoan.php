@@ -15,11 +15,11 @@ class RoomLoan extends Model
 
     public const DISETUJUI = 'disetujui';
 
-    protected $fillable = ['room_id', 'class_id', 'requested_by', 'status', 'reason', 'decided_by', 'decided_at', 'decision_note', 'date_from', 'date_to', 'dates'];
+    protected $fillable = ['room_id', 'class_id', 'requested_by', 'status', 'reason', 'decided_by', 'decided_at', 'decision_note', 'date_from', 'date_to', 'dates', 'applied'];
 
     protected function casts(): array
     {
-        return ['decided_at' => 'datetime', 'date_from' => 'date', 'date_to' => 'date', 'dates' => 'array'];
+        return ['decided_at' => 'datetime', 'date_from' => 'date', 'date_to' => 'date', 'dates' => 'array', 'applied' => 'array'];
     }
 
     /** Tanpa batas tanggal: berlaku untuk semua tanggal, jadwal mingguan, dan ujian. */

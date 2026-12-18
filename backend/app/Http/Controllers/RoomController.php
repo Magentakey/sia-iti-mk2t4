@@ -7,10 +7,12 @@ use App\Models\ClassMeeting;
 use App\Models\ClassSchedule;
 use App\Models\ExamSession;
 use App\Models\Room;
+use App\Models\RoomLoan;
 use App\Models\StudyProgram;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\Listing;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -98,39 +100,137 @@ class RoomController extends Controller
         return ApiResponse::success($this->item($room->load('studyProgram:id,code')), 'Ruang diperbarui.');
     }
 
-    /** Jadwal satu ruang pada satu tanggal: kuliah atau pertemuan dan ujian, urut jam. Bawaan hari ini. */
-    public function day(Request $request, string $id): JsonResponse
-    {
-        $request->validate(['date' => ['sometimes', 'date_format:Y-m-d']]);
-        $room = Room::with('studyProgram:id,code')->findOrFail($id);
-        $date = $request->query('date', ClassMeeting::now()->format('Y-m-d'));
+    private const COLUMNS = ['k.code as course_code', 'k.name as course_name', 'c.name as class_name', 'c.id as class_id', 'u.name as lecturer_name', 'p.code as program_code'];
 
-        $columns = ['k.code as course_code', 'k.name as course_name', 'c.name as class_name', 'c.id as class_id', 'u.name as lecturer_name', 'p.code as program_code'];
-        $join = fn ($q, string $table) => $q->join('class_offerings as c', 'c.id', '=', "$table.class_id")
+    private function joined($q, string $table)
+    {
+        return $q->join('class_offerings as c', 'c.id', '=', "$table.class_id")
             ->join('courses as k', 'k.id', '=', 'c.course_id')
             ->leftJoin('users as u', 'u.id', '=', 'c.lecturer_id')
             ->leftJoin('study_programs as p', 'p.id', '=', 'c.study_program_id');
-
-        $meetings = $join(ClassMeeting::query(), 'class_meetings')
-            ->where('class_meetings.room_id', $room->id)->whereDate('class_meetings.meeting_date', $date)->whereNull('class_meetings.cancelled_at')
-            ->get(array_merge(['class_meetings.number', 'class_meetings.start_minute', 'class_meetings.end_minute'], $columns))
-            ->map(fn ($m) => ['kind' => 'kuliah', 'label' => "Pertemuan {$m->number}", 'startMinute' => (int) $m->start_minute, 'endMinute' => (int) $m->end_minute] + $this->entry($m));
-
-        $exams = $join(ExamSession::query(), 'exam_sessions')
-            ->where('exam_sessions.room_id', $room->id)->whereDate('exam_sessions.exam_date', $date)
-            ->get(array_merge(['exam_sessions.kind', 'exam_sessions.start_minute', 'exam_sessions.end_minute'], $columns))
-            ->map(fn ($e) => ['kind' => 'ujian', 'label' => strtoupper($e->kind), 'startMinute' => (int) $e->start_minute, 'endMinute' => (int) $e->end_minute] + $this->entry($e));
-
-        $entries = $meetings->concat($exams)->sortBy('startMinute')->values()
-            ->map(fn (array $e) => ['startTime' => ClassSchedule::clock($e['startMinute']), 'endTime' => ClassSchedule::clock($e['endMinute'])] + array_diff_key($e, ['startMinute' => 0, 'endMinute' => 0]))
-            ->all();
-
-        return ApiResponse::success(['room' => $this->item($room), 'date' => $date, 'entries' => $entries]);
     }
 
-    private function entry($row): array
+    /**
+     * Jadwal satu ruang, urut tanggal lalu jam. Sumbernya: pertemuan (`kuliah`), ujian, jadwal mingguan kelas yang belum
+     * punya pertemuan terjadwal (`mingguan`), dan pinjaman disetujui yang bertanggal (`pinjaman`, jam dari jadwal mingguan
+     * kelas bila ada, kalau tidak tanpa jam). Bawaan satu hari (hari ini); `days` 2-7 menampilkan beberapa hari berturut-turut
+     * sejak `date` dan berpaginasi (page, perPage).
+     */
+    public function day(Request $request, string $id): JsonResponse
+    {
+        $request->validate(['date' => ['sometimes', 'date_format:Y-m-d'], 'days' => ['sometimes', 'integer', 'min:1', 'max:7'], 'page' => ['sometimes', 'integer', 'min:1'], 'perPage' => ['sometimes', 'integer', 'min:1', 'max:100']]);
+        $room = Room::with('studyProgram:id,code')->findOrFail($id);
+        $date = $request->query('date', ClassMeeting::now()->format('Y-m-d'));
+        $days = (int) $request->query('days', 1);
+        $to = CarbonImmutable::parse($date)->addDays($days - 1)->format('Y-m-d');
+        $window = collect(range(0, $days - 1))->map(fn (int $i) => CarbonImmutable::parse($date)->addDays($i));
+
+        $meetings = $this->joined(ClassMeeting::query(), 'class_meetings')
+            ->where('class_meetings.room_id', $room->id)->whereDate('class_meetings.meeting_date', '>=', $date)->whereDate('class_meetings.meeting_date', '<=', $to)->whereNull('class_meetings.cancelled_at')
+            ->get(array_merge(['class_meetings.number', 'class_meetings.meeting_date as entry_date', 'class_meetings.start_minute', 'class_meetings.end_minute'], self::COLUMNS))
+            ->map(fn ($m) => ['kind' => 'kuliah', 'label' => "Pertemuan {$m->number}", 'startMinute' => (int) $m->start_minute, 'endMinute' => (int) $m->end_minute] + $this->entry($m));
+
+        $exams = $this->joined(ExamSession::query(), 'exam_sessions')
+            ->where('exam_sessions.room_id', $room->id)->whereDate('exam_sessions.exam_date', '>=', $date)->whereDate('exam_sessions.exam_date', '<=', $to)
+            ->get(array_merge(['exam_sessions.kind', 'exam_sessions.exam_date as entry_date', 'exam_sessions.start_minute', 'exam_sessions.end_minute'], self::COLUMNS))
+            ->map(fn ($e) => ['kind' => 'ujian', 'label' => strtoupper($e->kind), 'startMinute' => (int) $e->start_minute, 'endMinute' => (int) $e->end_minute] + $this->entry($e));
+
+        $entries = $meetings->concat($exams)->concat($this->weekly($room, $window, $date, $to))->concat($this->loans($room, $window, $date, $to))
+            ->sortBy([['date', 'asc'], ['startMinute', 'asc']])->values()
+            ->map(fn (array $e) => ['startTime' => $e['startMinute'] >= 0 ? ClassSchedule::clock($e['startMinute']) : null, 'endTime' => $e['endMinute'] >= 0 ? ClassSchedule::clock($e['endMinute']) : null] + array_diff_key($e, ['startMinute' => 0, 'endMinute' => 0]))
+            ->all();
+
+        if ($days === 1) {
+            return ApiResponse::success(['room' => $this->item($room), 'date' => $date, 'entries' => $entries]);
+        }
+        $page = (int) $request->query('page', 1);
+        $perPage = Listing::perPage($request);
+        $meta = ['page' => $page, 'perPage' => $perPage, 'total' => count($entries), 'totalPages' => max(1, (int) ceil(count($entries) / $perPage))];
+
+        return ApiResponse::success(['room' => $this->item($room), 'date' => $date, 'to' => $to, 'days' => $days, 'entries' => array_slice($entries, ($page - 1) * $perPage, $perPage)], 'OK', 200, $meta);
+    }
+
+    /**
+     * Jadwal mingguan kelas di ruang ini (periode aktif, kelas tanpa pertemuan terjadwal). Satu kemunculan dilewati bila
+     * kelas punya pertemuan pada jam itu (sudah tampil sebagai kuliah, atau dibatalkan) atau pertemuan itu dipindah dari
+     * tanggal tersebut, atau kelas sedang meminjam ruang lain pada tanggal itu.
+     */
+    private function weekly(Room $room, $window, string $from, string $to)
+    {
+        $slots = $this->joined(ClassSchedule::query(), 'class_schedules')
+            ->join('academic_periods as ap', 'ap.id', '=', 'c.period_id')->where('ap.status', 'aktif')
+            ->where('class_schedules.room_id', $room->id)
+            ->whereNotIn('c.id', ClassMeeting::where('is_planned', true)->select('class_id'))
+            ->get(array_merge(['class_schedules.day', 'class_schedules.start_minute', 'class_schedules.end_minute'], self::COLUMNS));
+        if ($slots->isEmpty()) {
+            return collect();
+        }
+        $ids = $slots->pluck('class_id')->unique()->all();
+        $existing = ClassMeeting::whereIn('class_id', $ids)
+            ->where(fn ($q) => $q->whereBetween('meeting_date', [$from, $to])->orWhereBetween('original_date', [$from, $to]))
+            ->get(['class_id', 'meeting_date', 'start_minute', 'end_minute', 'original_date']);
+        $away = RoomLoan::where('status', 'disetujui')->where('room_id', '!=', $room->id)->whereIn('class_id', $ids)->get()->reject(fn (RoomLoan $l) => $l->isAll());
+
+        $out = collect();
+        foreach ($window as $d) {
+            $ymd = $d->format('Y-m-d');
+            foreach ($slots->where('day', $d->dayOfWeekIso) as $s) {
+                $taken = $existing->contains(fn ($m) => $m->class_id === $s->class_id && (
+                    (CarbonImmutable::parse($m->meeting_date)->format('Y-m-d') === $ymd && $m->start_minute < $s->end_minute && $m->end_minute > $s->start_minute)
+                    || ($m->original_date !== null && CarbonImmutable::parse($m->original_date)->format('Y-m-d') === $ymd)));
+                $borrowing = $away->contains(fn (RoomLoan $l) => $l->class_id === $s->class_id && $l->coversDate($ymd));
+                if (! $taken && ! $borrowing) {
+                    $out->push(['kind' => 'mingguan', 'label' => 'Jadwal mingguan', 'startMinute' => (int) $s->start_minute, 'endMinute' => (int) $s->end_minute] + $this->entry($s, $ymd));
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Pinjaman disetujui yang bertanggal dan memuat tanggal di jendela ini, kecuali kelasnya sudah punya pertemuan pada
+     * tanggal itu (pertemuan itulah yang tampil). Jam dari jadwal mingguan kelas pada hari itu; tanpa jadwal mingguan
+     * tampil tanpa jam. Pinjaman semua tanggal hanya izin memakai ruang dan tidak ditampilkan.
+     */
+    private function loans(Room $room, $window, string $from, string $to)
+    {
+        $loans = $this->joined(RoomLoan::query(), 'room_loans')
+            ->where('room_loans.status', 'disetujui')->where('room_loans.room_id', $room->id)
+            ->get(array_merge(['room_loans.*'], self::COLUMNS))
+            ->reject(fn (RoomLoan $l) => $l->isAll());
+        if ($loans->isEmpty()) {
+            return collect();
+        }
+        $ids = $loans->pluck('class_id')->unique()->all();
+        $slots = ClassSchedule::whereIn('class_id', $ids)->get()->groupBy('class_id');
+        $held = ClassMeeting::whereIn('class_id', $ids)->whereBetween('meeting_date', [$from, $to])->get(['class_id', 'meeting_date']);
+
+        $out = collect();
+        foreach ($window as $d) {
+            $ymd = $d->format('Y-m-d');
+            foreach ($loans as $l) {
+                if (! $l->coversDate($ymd) || $held->contains(fn ($m) => $m->class_id === $l->class_id && CarbonImmutable::parse($m->meeting_date)->format('Y-m-d') === $ymd)) {
+                    continue;
+                }
+                $base = ['kind' => 'pinjaman', 'label' => 'Pinjam ruang'];
+                $daySlots = ($slots->get($l->class_id) ?? collect())->where('day', $d->dayOfWeekIso);
+                if ($daySlots->isEmpty()) {
+                    $out->push($base + ['startMinute' => -1, 'endMinute' => -1] + $this->entry($l, $ymd));
+                }
+                foreach ($daySlots as $s) {
+                    $out->push($base + ['startMinute' => (int) $s->start_minute, 'endMinute' => (int) $s->end_minute] + $this->entry($l, $ymd));
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    private function entry($row, ?string $date = null): array
     {
         return [
+            'date' => $date ?? CarbonImmutable::parse($row->entry_date)->format('Y-m-d'),
             'classId' => $row->class_id, 'courseCode' => $row->course_code, 'courseName' => $row->course_name,
             'className' => $row->class_name, 'lecturerName' => $row->lecturer_name, 'programCode' => $row->program_code,
         ];

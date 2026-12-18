@@ -13,6 +13,7 @@ use App\Support\Audit;
 use App\Support\Listing;
 use App\Support\Notifier;
 use App\Support\ProgramScope;
+use App\Support\RoomLoanSchedule;
 use App\Support\ScheduleRules;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -28,7 +29,8 @@ use Illuminate\Validation\ValidationException;
  * (prioritas ruang ada pada pemiliknya). Pinjaman disetujui membuat kelas itu boleh memakai ruang tersebut: untuk semua
  * tanggal (jadwal mingguan, pindah ruang pertemuan, jadwal ujian), atau hanya satu tanggal, rentang tanggal, atau
  * tanggal tertentu yang tidak berurutan (pindah ruang pertemuan dan ujian pada tanggal itu saja; jadwal mingguan tetap
- * di ruang asal). Jadwal yang sudah tersimpan tidak dicek ulang saat dicabut.
+ * di ruang asal). Saat disetujui, pertemuan kelas yang belum dimulai dan tercakup otomatis dipindah ke ruang itu; saat
+ * dicabut, yang dipindah otomatis dikembalikan (RoomLoanSchedule).
  */
 class RoomLoanController extends Controller
 {
@@ -142,10 +144,21 @@ class RoomLoanController extends Controller
                 $recipients->push($class->lecturer_id);
             }
             $label = ['disetujui' => 'disetujui', 'ditolak' => 'ditolak', 'dicabut' => 'dicabut'][$status];
-            Notifier::send($recipients, 'ruang', 'Pinjam ruang '.$label, Str::limit("Pinjaman ruang {$loan->room->code} untuk {$class->course?->code} {$class->name} {$label}.".($loan->decision_note ? " Catatan: {$loan->decision_note}" : ''), 450), '/akademik/peminjaman-ruang');
+            // Jadwal ikut diperbarui: setujui memindah pertemuan yang tercakup, cabut mengembalikannya.
+            $schedule = match ($status) {
+                'disetujui' => RoomLoanSchedule::apply($loan, $user),
+                'dicabut' => RoomLoanSchedule::revert($loan, $user),
+                default => null,
+            };
+            $extra = match ($status) {
+                'disetujui' => " {$schedule['moved']} pertemuan dipindah ke ruang ini".($schedule['skipped'] ? ", {$schedule['skipped']} dilewati (bentrok atau tidak cocok, atur manual)" : '').'.',
+                'dicabut' => " {$schedule['reverted']} pertemuan dikembalikan ke ruang asal".($schedule['stuck'] ? ", {$schedule['stuck']} perlu diatur manual" : '').'.',
+                default => '',
+            };
+            Notifier::send($recipients, 'ruang', 'Pinjam ruang '.$label, Str::limit("Pinjaman ruang {$loan->room->code} untuk {$class->course?->code} {$class->name} {$label}.{$extra}".($loan->decision_note ? " Catatan: {$loan->decision_note}" : ''), 450), '/akademik/peminjaman-ruang');
             Audit::record('room_loan.'.$status, actor: $user, request: $request, objectType: 'room_loan', objectId: $loan->id, old: ['status' => $old], new: ['status' => $status]);
 
-            return ApiResponse::success($this->item($loan->refresh()->load(self::WITH), $user), 'Pinjaman ruang '.$label.'.');
+            return ApiResponse::success($this->item($loan->refresh()->load(self::WITH), $user) + ['scheduleUpdate' => $schedule], 'Pinjaman ruang '.$label.'.'.$extra);
         });
 
         return $result;

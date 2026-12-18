@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\AcademicPeriod;
 use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
+use App\Models\ClassSchedule;
 use App\Models\Course;
 use App\Models\Room;
 use App\Models\RoomLoan;
@@ -263,5 +264,93 @@ class RoomLoanTest extends TestCase
         $this->postJson("/api/v1/room-loans/{$id}/decision", ['decision' => 'cabut', 'note' => 'Dipakai sendiri'])->assertOk();
         $kode = collect($this->getJson('/api/v1/rooms?owned=1&status=aktif')->assertOk()->json('data'))->pluck('studyProgramCode');
         $this->assertTrue($kode->isNotEmpty() && ! $kode->contains(null));
+    }
+
+    public function test_persetujuan_memindah_pertemuan_ke_ruang_pinjaman_dan_pencabutan_mengembalikan(): void
+    {
+        $kelas = $this->kelas($this->ti);
+        [$t1, $t2, $t3] = array_map(fn ($n) => ClassMeeting::now()->addDays($n)->format('Y-m-d'), [10, 11, 12]);
+        $m4 = $this->pertemuan($kelas, 4, $t1);
+        $m5 = $this->pertemuan($kelas, 5, $t2);
+        $m6 = $this->pertemuan($kelas, 6, $t3);
+        $asalId = $m4->room_id;
+        $this->pertemuan($this->kelas($this->si), 1, $t3, $this->labSi); // bentrok di ruang pinjaman pada t3
+
+        $this->masuk('stafprodi');
+        $id = $this->postJson('/api/v1/room-loans', ['classId' => $kelas->id, 'roomId' => $this->labSi->id, 'reason' => 'Praktikum tiga hari', 'dates' => [$t1, $t2, $t3]])->assertStatus(201)->json('data.id');
+
+        $this->masuk('sp-si');
+        $this->postJson("/api/v1/room-loans/{$id}/decision", ['decision' => 'setuju'])->assertOk()
+            ->assertJsonPath('data.scheduleUpdate.moved', 2)->assertJsonPath('data.scheduleUpdate.skipped', 1);
+        $this->assertSame($this->labSi->id, $m4->fresh()->room_id);
+        $this->assertSame($this->labSi->id, $m5->fresh()->room_id);
+        $this->assertSame($asalId, $m6->fresh()->room_id);
+        $this->getJson("/api/v1/rooms/{$this->labSi->id}/day?date={$t1}")->assertOk()->assertJsonCount(1, 'data.entries')->assertJsonPath('data.entries.0.label', 'Pertemuan 4');
+        $this->assertGreaterThan(0, UserNotification::where('user_id', $this->dosen->id)->where('kind', 'pembelajaran')->count());
+
+        $this->postJson("/api/v1/room-loans/{$id}/decision", ['decision' => 'cabut', 'note' => 'Dipakai sendiri'])->assertOk()
+            ->assertJsonPath('data.scheduleUpdate.reverted', 2)->assertJsonPath('data.scheduleUpdate.stuck', 0);
+        $this->assertSame($asalId, $m4->fresh()->room_id);
+        $this->assertSame($asalId, $m5->fresh()->room_id);
+        $this->getJson("/api/v1/rooms/{$this->labSi->id}/day?date={$t1}")->assertOk()->assertJsonCount(0, 'data.entries');
+    }
+
+    public function test_jadwal_ruang_tujuh_hari_berpaginasi(): void
+    {
+        $kelas = $this->kelas($this->si);
+        [$d1, $d2, $d3, $d9, $akhir] = array_map(fn ($n) => ClassMeeting::now()->addDays($n)->format('Y-m-d'), [1, 2, 3, 9, 7]);
+        $this->pertemuan($kelas, 1, $d2, $this->labSi);
+        $this->pertemuan($kelas, 2, $d1, $this->labSi);
+        $this->pertemuan($kelas, 3, $d3, $this->labSi);
+        $this->pertemuan($kelas, 4, $d9, $this->labSi);
+        $url = "/api/v1/rooms/{$this->labSi->id}/day?date={$d1}&days=7&perPage=2";
+
+        $this->masuk('sp-si');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.days', 7)->assertJsonPath('data.to', $akhir)
+            ->assertJsonPath('meta.total', 3)->assertJsonPath('meta.totalPages', 2)->assertJsonCount(2, 'data.entries')
+            ->assertJsonPath('data.entries.0.date', $d1)->assertJsonPath('data.entries.1.date', $d2);
+        $this->getJson($url.'&page=2')->assertOk()->assertJsonCount(1, 'data.entries')->assertJsonPath('data.entries.0.date', $d3);
+        $this->getJson("/api/v1/rooms/{$this->labSi->id}/day?date={$d1}&days=8")->assertStatus(422);
+        $this->getJson("/api/v1/rooms/{$this->labSi->id}/day?date={$d1}")->assertOk()->assertJsonCount(1, 'data.entries')->assertJsonPath('meta', null);
+    }
+
+    public function test_jadwal_ruang_memuat_jadwal_mingguan_dan_pinjaman_disetujui(): void
+    {
+        $kelas = $this->kelas($this->ti);
+        $umum = Room::create(['code' => 'RL-U7', 'name' => 'Umum 7', 'capacity' => 40]);
+        ClassSchedule::create(['class_id' => $kelas->id, 'day' => 1, 'start_minute' => 480, 'end_minute' => 540, 'room_id' => $umum->id]);
+        $senin = ClassMeeting::now()->next('monday');
+        $selasa = $senin->addDay();
+        [$sen, $sel] = [$senin->format('Y-m-d'), $selasa->format('Y-m-d')];
+        $hari = fn (Room $r, string $tgl) => "/api/v1/rooms/{$r->id}/day?date={$tgl}";
+
+        $this->masuk('sp-si');
+        $this->getJson($hari($umum, $sen))->assertOk()->assertJsonCount(1, 'data.entries')
+            ->assertJsonPath('data.entries.0.kind', 'mingguan')->assertJsonPath('data.entries.0.startTime', '08:00')->assertJsonPath('data.entries.0.date', $sen);
+        $this->getJson($hari($umum, $sel))->assertOk()->assertJsonCount(0, 'data.entries');
+
+        $this->masuk('stafprodi');
+        $id1 = $this->postJson('/api/v1/room-loans', ['classId' => $kelas->id, 'roomId' => $this->labSi->id, 'reason' => 'Praktikum Senin', 'dateFrom' => $sen])->assertStatus(201)->json('data.id');
+        $id2 = $this->postJson('/api/v1/room-loans', ['classId' => $kelas->id, 'roomId' => $this->labSi->id, 'reason' => 'Praktikum Selasa', 'dateFrom' => $sel])->assertStatus(201)->json('data.id');
+        $this->masuk('sp-si');
+        $this->getJson($hari($this->labSi, $sen))->assertOk()->assertJsonCount(0, 'data.entries'); // belum disetujui
+        $this->postJson("/api/v1/room-loans/{$id1}/decision", ['decision' => 'setuju'])->assertOk();
+        $this->postJson("/api/v1/room-loans/{$id2}/decision", ['decision' => 'setuju'])->assertOk();
+
+        // Senin: ada jadwal mingguan jam 08:00, jadi pinjaman tampil di ruang pinjaman dan hilang dari ruang asal.
+        $this->getJson($hari($this->labSi, $sen))->assertOk()->assertJsonCount(1, 'data.entries')
+            ->assertJsonPath('data.entries.0.kind', 'pinjaman')->assertJsonPath('data.entries.0.startTime', '08:00')->assertJsonPath('data.entries.0.courseCode', 'RL1');
+        $this->getJson($hari($umum, $sen))->assertOk()->assertJsonCount(0, 'data.entries');
+        // Selasa: tidak ada jadwal mingguan, tampil tanpa jam.
+        $this->getJson($hari($this->labSi, $sel))->assertOk()->assertJsonCount(1, 'data.entries')
+            ->assertJsonPath('data.entries.0.kind', 'pinjaman')->assertJsonPath('data.entries.0.startTime', null);
+        // Tampilan 7 hari memuat keduanya, urut tanggal.
+        $this->getJson($hari($this->labSi, $sen).'&days=7')->assertOk()->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.entries.0.date', $sen)->assertJsonPath('data.entries.1.date', $sel);
+
+        // Dicabut: kembali ke ruang asal.
+        $this->postJson("/api/v1/room-loans/{$id1}/decision", ['decision' => 'cabut', 'note' => 'Dipakai sendiri'])->assertOk();
+        $this->getJson($hari($this->labSi, $sen))->assertOk()->assertJsonCount(0, 'data.entries');
+        $this->getJson($hari($umum, $sen))->assertOk()->assertJsonCount(1, 'data.entries')->assertJsonPath('data.entries.0.kind', 'mingguan');
     }
 }

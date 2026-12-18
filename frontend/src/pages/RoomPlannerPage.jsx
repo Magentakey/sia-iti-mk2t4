@@ -4,9 +4,10 @@ import { api } from '../api';
 import { Alert, Badge, DataTable, PageHeader } from '../components/ui';
 import { fmtDay } from './attendanceShared';
 
+const KIND_TONE = { kuliah: 'success', mingguan: 'info', ujian: 'warning', pinjaman: 'neutral' };
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD menurut jam perangkat
 
-/** Pengatur ruang: filter pemilik, jenis, dan status; pilih satu ruang dan tanggal untuk melihat pemakaian seharian. */
+/** Pengatur ruang: filter pemilik, jenis, dan status; pilih satu ruang dan tanggal untuk melihat pemakaian seharian atau 7 hari ke depan (berpaginasi). */
 export default function RoomPlannerPage() {
   const [filter, setFilter] = useState({ studyProgramId: '', type: '', status: 'aktif', q: '' });
   const [programs, setPrograms] = useState([]);
@@ -14,6 +15,8 @@ export default function RoomPlannerPage() {
   const [roomId, setRoomId] = useState('');
   const [date, setDate] = useState(today());
   const [day, setDay] = useState(null);
+  const [week, setWeek] = useState(false); // false = satu hari, true = 7 hari sejak tanggal
+  const [page, setPage] = useState(1);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -33,11 +36,11 @@ export default function RoomPlannerPage() {
   useEffect(() => {
     if (!roomId || !date) return undefined;
     let stale = false;
-    api(`/rooms/${roomId}/day?date=${date}`)
-      .then((res) => { if (!stale) { setDay(res.data); setError(''); } })
+    api(`/rooms/${roomId}/day?date=${date}${week ? `&days=7&page=${page}&perPage=15` : ''}`)
+      .then((res) => { if (!stale) { setDay({ ...res.data, meta: res.meta }); setError(''); } })
       .catch((err) => { if (!stale) { setDay(null); setError(err.message); } });
     return () => { stale = true; };
-  }, [roomId, date]);
+  }, [roomId, date, week, page]);
 
   const set = (key, value) => setFilter((f) => ({ ...f, [key]: value }));
   const owner = (r) => (r.studyProgramCode ? <Badge tone="info">{r.studyProgramCode}</Badge> : <Badge>Umum</Badge>);
@@ -51,13 +54,14 @@ export default function RoomPlannerPage() {
     { key: 'status', header: 'Status', render: (r) => <Badge tone={r.status === 'aktif' ? 'success' : 'neutral'}>{r.status}</Badge> },
     {
       key: '_pick', header: '',
-      render: (r) => <button type="button" className="icon-btn" onClick={() => setRoomId(r.id)} aria-label={`Lihat jadwal ${r.code}`}>{roomId === r.id ? 'Dipilih' : 'Lihat jadwal'}</button>,
+      render: (r) => <button type="button" className="icon-btn" onClick={() => { setRoomId(r.id); setPage(1); }} aria-label={`Lihat jadwal ${r.code}`}>{roomId === r.id ? 'Dipilih' : 'Lihat jadwal'}</button>,
     },
   ];
 
   const dayColumns = [
-    { key: 'startTime', header: 'Jam', render: (r) => `${r.startTime}-${r.endTime}` },
-    { key: 'kind', header: 'Jenis', render: (r) => <Badge tone={r.kind === 'ujian' ? 'warning' : 'success'}>{r.kind === 'ujian' ? `Ujian ${r.label}` : r.label}</Badge> },
+    ...(week ? [{ key: 'date', header: 'Tanggal', render: (r) => fmtDay(r.date) }] : []),
+    { key: 'startTime', header: 'Jam', render: (r) => (r.startTime ? `${r.startTime}-${r.endTime}` : 'Jam belum ditentukan') },
+    { key: 'kind', header: 'Jenis', render: (r) => <Badge tone={KIND_TONE[r.kind]}>{r.kind === 'ujian' ? `Ujian ${r.label}` : r.label}</Badge> },
     { key: 'courseName', header: 'Mata kuliah', render: (r) => `${r.courseCode} ${r.courseName} (${r.className})` },
     { key: 'programCode', header: 'Prodi', render: (r) => r.programCode || '-' },
     { key: 'lecturerName', header: 'Dosen', render: (r) => r.lecturerName || '-' },
@@ -99,10 +103,15 @@ export default function RoomPlannerPage() {
           <div className="toolbar toolbar-wide">
             <span className="t-body">Jadwal {day?.room ? `${day.room.code} (${day.room.studyProgramCode || 'Umum'})` : 'ruang'}</span>
             <label className="field"><span className="t-label">Tanggal</span>
-              <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <input className="input" type="date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1); }} />
+            </label>
+            <label className="field"><span className="t-label">Tampilan</span>
+              <select className="input" value={week ? '7' : '1'} onChange={(e) => { setWeek(e.target.value === '7'); setPage(1); }}>
+                <option value="1">Satu hari</option><option value="7">7 hari ke depan</option>
+              </select>
             </label>
           </div>
-          <DataTable columns={dayColumns} rows={(day?.entries || []).map((e, i) => ({ ...e, id: `${e.classId}-${e.startTime}-${i}` }))} loading={!day && !error} empty={`Ruang kosong pada ${fmtDay(date)}.`} />
+          <DataTable columns={dayColumns} rows={(day?.entries || []).map((e, i) => ({ ...e, id: `${e.classId}-${e.startTime}-${i}` }))} loading={!day && !error} meta={week ? day?.meta : undefined} onPage={setPage} empty={week ? `Ruang kosong ${fmtDay(date)} sampai ${day?.to ? fmtDay(day.to) : '7 hari ke depan'}.` : `Ruang kosong pada ${fmtDay(date)}.`} />
         </>
       )}
     </>

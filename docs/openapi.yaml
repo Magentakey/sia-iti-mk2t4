@@ -635,7 +635,9 @@ paths:
       summary: Putuskan atau cabut pinjaman (Staf Prodi pemilik ruang)
       description: >
         `setuju` dan `tolak` dari status diajukan; `cabut` dari disetujui (prioritas pemilik). `note` wajib untuk
-        `tolak` dan `cabut`. Selain Staf Prodi pemilik ruang 404. Status tidak cocok 409.
+        `tolak` dan `cabut`. Selain Staf Prodi pemilik ruang 404. Status tidak cocok 409. `setuju` memindah pertemuan
+        kelas yang belum dimulai dan tanggalnya tercakup ke ruang pinjaman (yang bentrok dilewati); `cabut` mengembalikan
+        yang dipindah otomatis. Hasilnya di `data.scheduleUpdate` (`moved`, `skipped` atau `reverted`, `stuck`).
       requestBody:
         required: true
         content:
@@ -673,11 +675,23 @@ paths:
       tags: [Master data]
       operationId: getRoomDay
       summary: Jadwal satu ruang pada satu tanggal (Staf Akademik, Staf Prodi, Admin)
-      description: Kuliah atau pertemuan (tidak dibatalkan) dan ujian, urut jam. Tanggal bawaan hari ini.
+      description: >
+        Pertemuan (`kuliah`), ujian, jadwal mingguan kelas yang belum punya pertemuan terjadwal (`mingguan`), dan pinjaman disetujui yang bertanggal (`pinjaman`; `startTime` dan `endTime` null bila kelas tak punya jadwal mingguan hari itu), urut tanggal lalu jam; tiap entri memuat `date`. Tanggal
+        bawaan hari ini. `days` 2-7 menampilkan beberapa hari berturut-turut sejak `date` dan berpaginasi
+        (`page`, `perPage`; respons memuat `meta`, `to`, `days`); bawaan satu hari tanpa paginasi.
       parameters:
         - name: date
           in: query
           schema: { type: string, format: date }
+        - name: days
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 7, default: 1 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: perPage
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
         '200':
           description: Pemakaian ruang pada tanggal itu

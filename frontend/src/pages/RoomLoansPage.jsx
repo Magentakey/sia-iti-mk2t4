@@ -27,6 +27,7 @@ export default function RoomLoansPage() {
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [form, setForm] = useState(null); // null | { classId, roomId, mode, dateFrom, dateTo, dates, newDate, reason, errors, saving }
   const [deciding, setDeciding] = useState(null); // null | { loan, decision, note, error, saving }
 
@@ -78,8 +79,10 @@ export default function RoomLoansPage() {
 
   async function act(loan, path, body) {
     setError('');
+    setNotice('');
     try {
-      await api(`/room-loans/${loan.id}/${path}`, { method: 'POST', body });
+      const res = await api(`/room-loans/${loan.id}/${path}`, { method: 'POST', body });
+      setNotice(res.message);
       return true;
     } catch (err) {
       setError(err.message);
@@ -91,7 +94,8 @@ export default function RoomLoansPage() {
     e.preventDefault();
     setDeciding((d) => ({ ...d, saving: true, error: '' }));
     try {
-      await api(`/room-loans/${deciding.loan.id}/decision`, { method: 'POST', body: { decision: deciding.decision, note: deciding.note || undefined } });
+      const res = await api(`/room-loans/${deciding.loan.id}/decision`, { method: 'POST', body: { decision: deciding.decision, note: deciding.note || undefined } });
+      setNotice(res.message);
       setDeciding(null);
       load();
     } catch (err) {
@@ -135,6 +139,7 @@ export default function RoomLoansPage() {
         actions={canRequest && <Button onClick={() => setForm({ classId: '', roomId: '', mode: 'semua', dateFrom: '', dateTo: '', dates: [], newDate: '', reason: '', errors: {} })}>Ajukan pinjam ruang</Button>}
       />
       {error && <Alert>{error}</Alert>}
+      {notice && <Alert tone="success">{notice}</Alert>}
       <div className="toolbar">
         <Select label="Status" value={status} options={FILTERS} onChange={(e) => { setStatus(e.target.value); setPage(1); }} />
       </div>
