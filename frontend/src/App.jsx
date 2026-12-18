@@ -8,6 +8,7 @@ import AnnouncementsPage from './pages/AnnouncementsPage';
 import AuditLogPage from './pages/AuditLogPage';
 import { AssignmentLogPage } from './pages/AssignmentLogPage';
 import ClassForumPage from './pages/ClassForumPage';
+import ExamSchedulePage from './pages/ExamSchedulePage';
 import { ClassMaterialsManagePage, ClassMaterialsMinePage } from './pages/ClassMaterialsPage';
 import { BiodataManagePage, BiodataMinePage } from './pages/BiodataPage';
 import { EvaluationMinePage, EvaluationResultPage } from './pages/EvaluationPage';
@@ -146,6 +147,7 @@ export default function App() {
         <Route path="evaluasi" element={only(['mahasiswa'], <EvaluationMinePage />)} />
         <Route path="evaluasi/kelas/:classId" element={only(['dosen', 'staf_akademik', 'staf_prodi', 'admin', 'pimpinan', 'dekan'], <EvaluationResultPage />)} />
         <Route path="kartu-ujian" element={only(['mahasiswa'], <ExamCardPage />)} />
+        <Route path="jadwal-ujian" element={only(['dosen', 'staf_akademik', 'staf_prodi', 'admin'], <ExamSchedulePage />)} />
         <Route path="krs/riwayat" element={only(['mahasiswa'], <KrsHistoryPage />)} />
         <Route path="biodata" element={only(['mahasiswa'], <BiodataMinePage />)} />
         <Route path="akademik/biodata" element={only(['staf_akademik', 'staf_prodi'], <BiodataManagePage canValidate={user?.role === 'staf_akademik'} />)} />

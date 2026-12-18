@@ -19,3 +19,6 @@ Schedule::command('billing:apply-late-fees')->dailyAt('02:00')->onOneServer();
 
 // Peringatan kehadiran di bawah batas ujian ke mahasiswa, sekali per kelas (v1.54.0).
 Schedule::command('attendance:warn-low')->dailyAt('06:00')->onOneServer();
+
+// Nilai tunda (T) yang batas waktunya lewat diselesaikan otomatis (v1.59.0).
+Schedule::command('grades:expire-deferred')->dailyAt('03:00')->onOneServer();

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { Alert, Badge, Button, Input, Modal, PageHeader } from '../components/ui';
 import { downloadFile } from './billingShared';
+import GradeLaterSections from './GradeLaterSections';
 import { firstErrors, fmtScore } from './gradeShared';
 
 const MAX_COMPONENTS = 8;
@@ -23,6 +24,7 @@ export default function GradeEntryPage() {
   const [edits, setEdits] = useState({});          // `${studentId}:${componentId}` -> teks
   const [busy, setBusy] = useState(false);
   const [confirmLock, setConfirmLock] = useState(false);
+  const [skipDefer, setSkipDefer] = useState({}); // id mahasiswa yang tidak ditandai T
   const [target, setTarget] = useState('');        // komponen yang diisi dari nilai tugas
 
   function apply(d) {
@@ -86,7 +88,7 @@ export default function GradeEntryPage() {
   async function lock() {
     setBusy(true); setError(''); setNotice('');
     try {
-      const res = await api(`${base}/grades/lock`, { method: 'POST' });
+      const res = await api(`${base}/grades/lock`, { method: 'POST', body: { deferred: incomplete.filter((s) => !skipDefer[s.studentId]).map((s) => s.studentId) } });
       apply(res.data);
       setConfirmLock(false);
       setNotice('Nilai akhir dikunci. Perubahan berikutnya lewat koreksi Staf Akademik (disetujui Staf Prodi) atau pembukaan kunci oleh Staf Akademik.');
@@ -101,6 +103,7 @@ export default function GradeEntryPage() {
 
   const editable = data.canEdit;
   const dirty = Object.keys(edits).length > 0;
+  const incomplete = data.students.filter((s) => data.components.some((c) => s.scores[c.id] === null || s.scores[c.id] === undefined));
   const cellValue = (s, c) => {
     const key = `${s.studentId}:${c.id}`;
     return key in edits ? edits[key] : (s.scores[c.id] ?? '');
@@ -204,6 +207,8 @@ export default function GradeEntryPage() {
         {editable && dirty && <p className="t-caption muted">Simpan perubahan nilai sebelum mengunci.</p>}
       </section>
 
+      {data.locked && <GradeLaterSections data={data} base={base} onData={apply} setError={setError} setNotice={setNotice} />}
+
       {confirmLock && (
         <Modal
           title="Kunci nilai akhir?"
@@ -215,7 +220,17 @@ export default function GradeEntryPage() {
             </>
           )}
         >
-          <p className="t-body">Setelah dikunci, nilai tidak bisa diubah oleh Anda. Perubahan lewat koreksi Staf Akademik yang disetujui Staf Prodi, atau Staf Akademik membuka kunci. Semua nilai peserta harus sudah lengkap.</p>
+          <p className="t-body">Setelah dikunci, nilai tidak bisa diubah oleh Anda. Perubahan lewat koreksi Staf Akademik yang disetujui Staf Prodi, atau Staf Akademik membuka kunci. Nilai peserta harus lengkap, atau ditandai T (tunda).</p>
+          {incomplete.length > 0 && (
+            <>
+              <p className="t-body">Nilai belum lengkap. Mahasiswa yang dicentang ditandai <strong>T</strong>: tidak masuk IPK, dan Anda melengkapinya dalam 14 hari. Setelah itu komponen kosong dihitung 0.</p>
+              {incomplete.map((s) => (
+                <label key={s.studentId} className="t-body" style={{ display: 'block' }}>
+                  <input type="checkbox" checked={!skipDefer[s.studentId]} onChange={(e) => setSkipDefer({ ...skipDefer, [s.studentId]: !e.target.checked })} /> {s.studentName}
+                </label>
+              ))}
+            </>
+          )}
         </Modal>
       )}
     </>

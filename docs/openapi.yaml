@@ -1448,12 +1448,95 @@ paths:
         bobot dalam satu transaksi. Perubahan sesudahnya lewat koreksi nilai (BR-11) atau pembukaan kunci oleh Staf Akademik
         (`POST /class-offerings/{id}/grades/unlock`).
         Kunci kedua 409 `grades_locked`. Audit `grade.lock`.
+        Body opsional `deferred` (daftar id mahasiswa): peserta bernilai belum lengkap yang ditandai **T (tunda)**. Mereka
+        tidak dibuatkan nilai akhir, tidak masuk IPK, dan dilengkapi lewat `PUT /class-offerings/{id}/grades/deferred`
+        dalam 14 hari. Selain peserta bernilai belum lengkap 422 `deferred`.
       responses:
         '200': { $ref: '#/components/responses/ClassGrades' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/GradesLocked' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-offerings/{id}/grades/deferred:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [Nilai]
+      operationId: saveDeferredGrades
+      summary: Lengkapi nilai tunda T (Dosen pengampu)
+      description: >
+        Body `scores` berisi `studentId`, `componentId`, `score` (0 sampai 100). Hanya mahasiswa bernilai T di kelas ini.
+        Begitu semua komponen terisi, nilai akhir terbit otomatis dan mahasiswa diberi tahu. Setelah batas 14 hari 409
+        `deferral_expired`; nilai T yang lewat batas diselesaikan otomatis oleh `grades:expire-deferred` (komponen kosong
+        dihitung 0). Kelas belum dikunci 409 `grades_not_locked`. Audit `grade.deferred`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scores]
+              properties:
+                scores:
+                  type: array
+                  items:
+                    type: object
+                    required: [studentId, componentId, score]
+                    properties:
+                      studentId: { type: string }
+                      componentId: { type: string }
+                      score: { type: number, minimum: 0, maximum: 100 }
+      responses:
+        '200': { $ref: '#/components/responses/ClassGrades' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Kelas belum dikunci (`grades_not_locked`) atau batas waktu lewat (`deferral_expired`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-offerings/{id}/remedials:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Nilai]
+      operationId: createGradeRemedial
+      summary: Catat remedial UTS atau UAS (Dosen pengampu)
+      description: >
+        Setelah nilai dikunci dan selama periode belum selesai. Hanya komponen bernama UTS atau UAS. `mode`: `ganti` (nilai
+        remedial menggantikan), `rata` (rata-rata nilai lama dan remedial), atau `manual` (dosen mengisi `appliedScore` hasil
+        hitungannya sendiri). Nilai akhir dihitung ulang. Satu kali per mahasiswa per komponen (409 `remedial_exists`).
+        Ditolak 409 bila belum dikunci, periode selesai (`period_closed`), atau nilai pernah dikoreksi (`correction_exists`);
+        422 bila mahasiswa belum bernilai akhir (termasuk T). Kunci tidak bisa dibuka setelah ada remedial (`remedial_exists`).
+        Audit `grade.remedial`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId, componentId, score, mode]
+              properties:
+                studentId: { type: string }
+                componentId: { type: string }
+                score: { type: number, minimum: 0, maximum: 100 }
+                mode: { type: string, enum: [ganti, rata, manual] }
+                appliedScore: { type: number, minimum: 0, maximum: 100, description: Wajib untuk mode manual }
+      responses:
+        '200': { $ref: '#/components/responses/ClassGrades' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Belum dikunci, periode selesai, sudah dikoreksi, atau remedial sudah ada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
   /class-offerings/{id}/grades/unlock:
@@ -3591,13 +3674,57 @@ paths:
     get:
       tags: ['Kartu ujian']
       operationId: getMyExamCard
-      summary: "Data kartu ujian UTS atau UAS (dicetak lewat browser). Kelas dengan presensi di bawah 75% tidak eligible; tagihan belum lunas memblokir seluruh kartu"
+      summary: "Data kartu ujian UTS atau UAS (dicetak lewat browser), tiap kelas memuat session (tanggal, jam, ruang, pengawas) atau null. Kelas dengan presensi di bawah 75% tidak eligible; tagihan belum lunas memblokir seluruh kartu"
       parameters:
         - { name: kind, in: query, schema: { type: string } }
       responses:
         '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /exam-sessions:
+    get:
+      tags: ['Jadwal ujian']
+      operationId: listExamSessions
+      summary: "Jadwal ujian UTS atau UAS kelas periode aktif beserta ruang dan pengawas. Staf Akademik semua kelas, Staf Prodi prodinya, Dosen kelas yang diampu atau diawasi, Admin baca saja. canManage dan options (ruang, pengawas) hanya untuk penyusun."
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [uts, uas] } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /class-offerings/{id}/exam-sessions/{kind}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: kind, in: path, required: true, schema: { type: string, enum: [uts, uas] } }
+    put:
+      tags: ['Jadwal ujian']
+      operationId: saveExamSession
+      summary: "Tetapkan atau ubah jadwal ujian satu kelas (Staf Akademik, Staf Prodi prodinya). Bentrok ruang, pengawas, atau peserta dijawab 409 (room_conflict, proctor_conflict, student_conflict). Peserta, dosen, dan pengawas diberi notifikasi bila ada perubahan."
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [examDate, startTime, endTime], properties: { examDate: { type: string, example: '2027-03-01' }, startTime: { type: string, example: '08:00' }, endTime: { type: string, example: '10:00' }, roomId: { type: string, nullable: true }, proctorId: { type: string, nullable: true } } }
+      responses:
+        '200': { description: Diubah, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '201': { description: Dibuat, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Periode selesai atau bentrok }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: ['Jadwal ujian']
+      operationId: deleteExamSession
+      summary: "Hapus jadwal ujian satu kelas; peserta, dosen, dan pengawas diberi notifikasi."
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Periode selesai }
 
   /advisory/mine:
     get:

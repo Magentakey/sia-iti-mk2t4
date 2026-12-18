@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { Alert, Badge, DataTable, PageHeader, Select } from '../components/ui';
 import { fmtDay, PrintButton } from './recordsShared';
 
-/** Kartu ujian UTS/UAS (cetak lewat browser). Kelas dengan presensi di bawah batas tidak dicetak. Kontrak: GET /exam-card/mine?kind=. */
+/** Halaman ujian UTS/UAS: jadwal (tanggal, jam, ruang, pengawas) dan kartu ujian (cetak lewat browser). Kelas dengan presensi di bawah batas tidak dicetak. Kontrak: GET /exam-card/mine?kind=. */
 export function ExamCardPage() {
   const [params, setParams] = useSearchParams();
   const kind = params.get('kind') === 'uas' ? 'uas' : 'uts';
@@ -16,11 +16,12 @@ export function ExamCardPage() {
   const ok = d?.classes?.filter((c) => c.eligible) || [];
   return (
     <>
-      <PageHeader title="Kartu ujian" subtitle="Cetak atau simpan sebagai PDF lewat dialog cetak browser." actions={d?.printable && <PrintButton />} />
+      <PageHeader title="Ujian UTS/UAS" subtitle="Jadwal, ruang, pengawas, dan kartu ujian. Cetak atau simpan sebagai PDF lewat dialog cetak browser." actions={d?.printable && <PrintButton />} />
       <div className="toolbar no-print"><Select label="Jenis ujian" value={kind} onChange={(e) => setParams({ kind: e.target.value })} options={[{ value: 'uts', label: 'UTS' }, { value: 'uas', label: 'UAS' }]} /></div>
       {error && <Alert>{error}</Alert>}
       {d && !d.period && <Alert tone="warning">Belum ada periode aktif.</Alert>}
       {d?.blockedByBilling && <Alert tone="warning">Tagihan periode ini belum lunas, kartu ujian belum bisa dicetak. Hubungi Staf Keuangan.</Alert>}
+      {d?.period && d.classes.length > 0 && d.scheduledCount < d.classes.length && <Alert tone="warning">{d.scheduledCount} dari {d.classes.length} kelas sudah dijadwalkan. Kelas lain menunggu Staf Akademik atau Staf Prodi; Anda akan diberi notifikasi.</Alert>}
       {d?.period && !d.blockedByBilling && !d.printable && <Alert tone="warning">Belum ada kelas yang memenuhi syarat presensi (minimal {d.minPercent}%).</Alert>}
       {d?.period && (
         <div className="sheet">
@@ -28,9 +29,10 @@ export function ExamCardPage() {
           <p style={{ textAlign: 'center', margin: 0 }}>Periode {d.period.label}</p>
           <p className="ident">Nama: {d.student.name}<br />NIM: {d.student.identity || '-'}<br />Nomor kartu: {d.cardNumber}</p>
           <table>
-            <thead><tr><th>No</th><th>Kode</th><th>Mata kuliah</th><th>Kelas</th><th>SKS</th><th>Presensi</th><th>Keterangan</th></tr></thead>
+            <thead><tr><th>No</th><th>Kode</th><th>Mata kuliah</th><th>Kelas</th><th>SKS</th><th>Tanggal</th><th>Jam</th><th>Ruang</th><th>Pengawas</th><th>Presensi</th><th>Keterangan</th></tr></thead>
             <tbody>{d.classes.map((c, i) => (
               <tr key={c.classId}><td>{i + 1}</td><td>{c.courseCode}</td><td>{c.courseName}</td><td>{c.className}</td><td>{c.credits}</td>
+                <td>{c.session ? fmtDay(c.session.date) : 'Belum dijadwalkan'}</td><td>{c.session ? `${c.session.startTime}-${c.session.endTime}` : '-'}</td><td>{c.session?.roomCode || '-'}</td><td>{c.session?.proctorName || '-'}</td>
                 <td>{c.attendancePercent === null ? '-' : `${c.attendancePercent}%`}</td><td>{c.eligible ? 'Boleh mengikuti' : `Tidak memenuhi presensi ${d.minPercent}%`}</td></tr>
             ))}</tbody>
           </table>

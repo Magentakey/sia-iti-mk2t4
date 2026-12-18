@@ -60,6 +60,11 @@ export default function KhsPage() {
           Nilai {data.pendingEvaluations.length} kelas tertahan sampai kuesioner EDOM diisi ({data.pendingEvaluations.map((p) => p.courseName).join(', ')}). IPK di bawah belum lengkap. <Link to="/evaluasi">Isi EDOM</Link>
         </Alert>
       )}
+      {data?.deferred?.length > 0 && (
+        <Alert tone="warning">
+          Nilai tunda (T), belum masuk IPK: {data.deferred.map((d) => `${d.courseName} (lengkap sampai ${new Date(d.until).toLocaleDateString('id-ID')})`).join(', ')}.
+        </Alert>
+      )}
       <div className="toolbar no-print" role="tablist">
         <Button role="tab" aria-selected={tab === 'khs'} variant={tab === 'khs' ? 'primary' : 'secondary'} onClick={() => setTab('khs')}>KHS per semester</Button>
         <Button role="tab" aria-selected={tab === 'transkrip'} variant={tab === 'transkrip' ? 'primary' : 'secondary'} onClick={() => setTab('transkrip')}>Transkrip lengkap</Button>

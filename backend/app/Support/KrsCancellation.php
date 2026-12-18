@@ -19,7 +19,8 @@ class KrsCancellation
     public static function cancel(Krs $krs, User $actor, Request $request, string $reason): void
     {
         $ids = $krs->classes()->pluck('class_offerings.id')->sort()->values()->all();
-        if (DB::table('class_grades')->where('student_id', $krs->student_id)->whereIn('class_id', $ids)->exists()) {
+        if (DB::table('class_grades')->where('student_id', $krs->student_id)->whereIn('class_id', $ids)->exists()
+            || DB::table('grade_deferrals')->where('student_id', $krs->student_id)->whereIn('class_id', $ids)->exists()) {
             throw new HttpResponseException(ApiResponse::error('Sudah ada nilai pada kelas di KRS ini, KRS tidak bisa dibatalkan.', 409, 'krs_in_use'));
         }
         foreach ($ids as $classId) {

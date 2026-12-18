@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\GradeDeferral;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -116,13 +117,23 @@ class Transcript
             }
         }
 
-        $out = ['gpa' => self::gpa($id, $evaluatedOnly), 'passedCredits' => $passedCredits, 'totalCredits' => array_sum(array_column($transcript, 'credits')), 'transcript' => $transcript, 'semesters' => array_values($semesters)];
+        $out = ['gpa' => self::gpa($id, $evaluatedOnly), 'passedCredits' => $passedCredits, 'totalCredits' => array_sum(array_column($transcript, 'credits')), 'transcript' => $transcript, 'semesters' => array_values($semesters), 'deferred' => self::deferred($id)];
         if ($evaluatedOnly) {
             $pending = self::pendingEvaluations($id);
             $out += ['pendingEvaluations' => $pending, 'gpaPartial' => $pending !== []];
         }
 
         return $out;
+    }
+
+    /** Nilai tunda (T) yang belum dilengkapi: tidak masuk IPK sampai selesai. */
+    public static function deferred(string $studentId): array
+    {
+        return GradeDeferral::with('offering.course')->where('student_id', $studentId)->whereNull('resolved_at')->orderBy('deadline_at')->get()
+            ->map(fn (GradeDeferral $d) => [
+                'classId' => $d->class_id, 'courseCode' => $d->offering?->course?->code, 'courseName' => $d->offering?->course?->name,
+                'className' => $d->offering?->name, 'until' => $d->deadline_at->toIso8601String(),
+            ])->all();
     }
 
     /** Kelas dengan nilai terkunci yang kuesioner EDOM-nya belum diisi mahasiswa (nilainya tertahan). Hanya kelas di KRS periode aktif yang disetujui. */

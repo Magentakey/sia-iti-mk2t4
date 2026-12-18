@@ -24,6 +24,7 @@ use App\Http\Controllers\DemoSwitchController;
 use App\Http\Controllers\EvaluationController;
 use App\Http\Controllers\EvidenceFileController;
 use App\Http\Controllers\ExamCardController;
+use App\Http\Controllers\ExamSessionController;
 use App\Http\Controllers\FinalProjectController;
 use App\Http\Controllers\GradeController;
 use App\Http\Controllers\GradeCorrectionController;
@@ -156,6 +157,11 @@ Route::prefix('v1')->group(function () {
         });
         Route::get('/class-offerings/{id}/evaluation', [EvaluationController::class, 'result'])->middleware('permission:evaluation.read');
         Route::get('/exam-card/mine', [ExamCardController::class, 'mine'])->middleware('permission:exam_card.own');
+        Route::get('/exam-sessions', [ExamSessionController::class, 'index'])->middleware('permission:exam.schedule.read');
+        Route::middleware('permission:exam.schedule.manage')->group(function () {
+            Route::put('/class-offerings/{id}/exam-sessions/{kind}', [ExamSessionController::class, 'save']);
+            Route::delete('/class-offerings/{id}/exam-sessions/{kind}', [ExamSessionController::class, 'destroy']);
+        });
 
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('permission:audit.read');
 
@@ -214,6 +220,8 @@ Route::prefix('v1')->group(function () {
             Route::put('/class-offerings/{id}/grade-components', [GradeController::class, 'saveComponents']);
             Route::put('/class-offerings/{id}/grades', [GradeController::class, 'saveScores']);
             Route::post('/class-offerings/{id}/grades/lock', [GradeController::class, 'lock']);
+            Route::put('/class-offerings/{id}/grades/deferred', [GradeController::class, 'saveDeferred']);
+            Route::post('/class-offerings/{id}/remedials', [GradeController::class, 'storeRemedial']);
         });
         Route::post('/class-offerings/{id}/grades/unlock', [GradeController::class, 'unlock'])->middleware('permission:grade.unlock');
         Route::get('/grades/mine', [GradeController::class, 'mine'])->middleware('permission:grade.own');

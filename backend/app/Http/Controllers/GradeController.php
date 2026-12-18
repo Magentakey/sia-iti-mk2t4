@@ -7,12 +7,15 @@ use App\Models\ClassGrade;
 use App\Models\ClassOffering;
 use App\Models\GradeComponent;
 use App\Models\GradeCorrection;
+use App\Models\GradeDeferral;
+use App\Models\GradeRemedial;
 use App\Models\GradeScore;
 use App\Models\User;
 use App\Support\AcademicRelations;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\CsvExport;
+use App\Support\GradeFinalizer;
 use App\Support\GradeScale;
 use App\Support\Notifier;
 use App\Support\ProgramScope;
@@ -33,6 +36,12 @@ class GradeController extends Controller
     private const MAX_COMPONENTS = 8;
 
     private const MAX_SCORES = 2000;
+
+    /** Hari melengkapi nilai tunda (T) sejak nilai dikunci. */
+    private const DEFERRAL_DAYS = 14;
+
+    /** Komponen yang boleh diremedial (nama komponen, huruf kecil). */
+    private const REMEDIAL_COMPONENTS = ['uts', 'uas'];
 
     /** Roster, komponen, dan nilai satu kelas. Dosen hanya kelasnya, Staf Prodi hanya prodinya, Staf Akademik dan Admin semua. */
     public function show(Request $request, string $id): JsonResponse
@@ -168,7 +177,13 @@ class GradeController extends Controller
     /** Kunci nilai: butuh bobot 100 dan semua komponen terisi untuk semua peserta. Membuat nilai akhir. Dibuka lagi lewat unlock() oleh Staf Akademik. */
     public function lock(Request $request, string $id): JsonResponse
     {
-        return DB::transaction(function () use ($request, $id) {
+        // `deferred`: id mahasiswa bernilai belum lengkap yang ditandai T (tunda), dilengkapi dalam DEFERRAL_DAYS hari.
+        $deferInput = $request->validate([
+            'deferred' => ['sometimes', 'array', 'max:'.self::MAX_SCORES],
+            'deferred.*' => ['string', 'ulid'],
+        ])['deferred'] ?? [];
+
+        return DB::transaction(function () use ($request, $id, $deferInput) {
             $class = ClassOffering::whereKey($id)->lockForUpdate()->firstOrFail();
             $this->assertOwner($request->user(), $class);
             if ($class->grades_locked_at !== null) {
@@ -187,27 +202,48 @@ class GradeController extends Controller
             $scores = GradeScore::whereIn('component_id', $components->pluck('id'))->get()->groupBy('student_id');
             $names = User::whereIn('id', $studentIds)->pluck('name', 'id');
             $incomplete = [];
+            $toDefer = [];
             foreach ($studentIds as $sid) {
                 if (($scores->get($sid)?->count() ?? 0) < $components->count()) {
-                    $incomplete[] = $names[$sid] ?? $sid;
+                    if (in_array($sid, $deferInput, true)) {
+                        $toDefer[] = $sid;
+                    } else {
+                        $incomplete[] = $names[$sid] ?? $sid;
+                    }
                 }
             }
             if ($incomplete !== []) {
                 throw ValidationException::withMessages(['students' => 'Nilai belum lengkap untuk: '.implode(', ', $incomplete).'.']);
             }
+            if (array_diff($deferInput, $toDefer) !== []) {
+                throw ValidationException::withMessages(['deferred' => 'Hanya peserta bernilai belum lengkap yang boleh ditandai T.']);
+            }
 
             $weights = $components->pluck('weight', 'id');
             foreach ($studentIds as $sid) {
+                if (in_array($sid, $toDefer, true)) {
+                    continue;
+                }
                 $final = GradeScale::final($scores->get($sid)->map(fn ($s) => ['score' => $s->score, 'weight' => $weights[$s->component_id]]));
                 [$letter, $points] = GradeScale::for($final);
                 ClassGrade::create(['class_id' => $class->id, 'student_id' => $sid, 'final_score' => $final, 'letter' => $letter, 'points' => $points]);
             }
             $class->forceFill(['grades_locked_at' => now(), 'grades_locked_by' => $request->user()->id])->save();
+            $deadline = now()->addDays(self::DEFERRAL_DAYS);
+            foreach ($toDefer as $sid) {
+                GradeDeferral::create(['class_id' => $class->id, 'student_id' => $sid, 'deadline_at' => $deadline]);
+            }
 
-            Audit::record('grade.lock', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, old: ['locked' => false], new: ['locked' => true, 'students' => $studentIds->count()]);
+            Audit::record('grade.lock', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, old: ['locked' => false], new: ['locked' => true, 'students' => $studentIds->count(), 'deferred' => count($toDefer)]);
 
+            if ($toDefer !== []) {
+                Notifier::safely(fn () => Notifier::send(
+                    $toDefer, 'nilai', "Nilai {$class->course->name} ditunda (T)",
+                    "Nilai {$class->course->name} kelas {$class->name} ditunda (T). Dosen melengkapinya sampai {$deadline->format('d/m/Y')}; setelah itu komponen yang kosong dihitung 0.", '/nilai',
+                ));
+            }
             Notifier::safely(fn () => Notifier::send(
-                $studentIds->all(), 'nilai', "Nilai {$class->course->name} terbit",
+                $studentIds->diff($toDefer)->values()->all(), 'nilai', "Nilai {$class->course->name} terbit",
                 "Nilai akhir {$class->course->name} kelas {$class->name} sudah terbit. Isi kuesioner EDOM kelas ini agar nilai terbuka di KHS dan transkrip.", '/evaluasi',
             ));
 
@@ -241,13 +277,153 @@ class GradeController extends Controller
                 return ApiResponse::error('Kelas ini sudah pernah dikoreksi, kunci tidak dapat dibuka.', 409, 'correction_exists');
             }
 
+            if (GradeRemedial::where('class_id', $class->id)->exists()) {
+                return ApiResponse::error('Kelas ini sudah ada remedial, kunci tidak dapat dibuka.', 409, 'remedial_exists');
+            }
+
             ClassGrade::where('class_id', $class->id)->delete();
+            GradeDeferral::where('class_id', $class->id)->delete();
             $class->forceFill(['grades_locked_at' => null, 'grades_locked_by' => null])->save();
 
             Audit::record('grade.unlock', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id,
                 old: ['locked' => true], new: ['locked' => false, 'students' => $gradeIds->count()], reason: $reason);
 
             return ApiResponse::success($this->payload($class->refresh()->load(['course', 'lockedBy']), $request->user()), 'Kunci nilai dibuka.');
+        });
+    }
+
+    /** Lengkapi nilai mahasiswa bernilai tunda (T) selama batas waktu. Begitu semua komponen terisi, nilai akhir terbit. */
+    public function saveDeferred(Request $request, string $id): JsonResponse
+    {
+        $input = $request->validate([
+            'scores' => ['required', 'array', 'min:1', 'max:'.self::MAX_SCORES],
+            'scores.*.studentId' => ['required', 'string', 'ulid'],
+            'scores.*.componentId' => ['required', 'string', 'ulid'],
+            'scores.*.score' => ['required', 'numeric', 'between:0,100', 'decimal:0,2'],
+        ]);
+
+        return DB::transaction(function () use ($request, $id, $input) {
+            $class = ClassOffering::with('course')->whereKey($id)->lockForUpdate()->firstOrFail();
+            $this->assertOwner($request->user(), $class);
+            if ($class->grades_locked_at === null) {
+                return ApiResponse::error('Nilai kelas belum dikunci.', 409, 'grades_not_locked');
+            }
+
+            $open = GradeDeferral::where('class_id', $class->id)->whereNull('resolved_at')->get()->keyBy('student_id');
+            $components = GradeComponent::where('class_id', $class->id)->get();
+            $componentIds = $components->pluck('id')->flip();
+            $errors = [];
+            $expired = false;
+            foreach ($input['scores'] as $i => $s) {
+                if (! $open->has($s['studentId'])) {
+                    $errors["scores.$i.studentId"] = 'Mahasiswa tidak memiliki nilai tunda (T) di kelas ini.';
+                } elseif ($open[$s['studentId']]->deadline_at->isPast()) {
+                    $expired = true;
+                }
+                if (! $componentIds->has($s['componentId'])) {
+                    $errors["scores.$i.componentId"] = 'Komponen bukan milik kelas ini.';
+                }
+            }
+            if ($errors !== []) {
+                throw ValidationException::withMessages($errors);
+            }
+            if ($expired) {
+                return ApiResponse::error('Batas waktu melengkapi nilai tunda (T) sudah lewat.', 409, 'deferral_expired');
+            }
+
+            foreach ($input['scores'] as $s) {
+                GradeScore::updateOrCreate(['component_id' => $s['componentId'], 'student_id' => $s['studentId']], ['score' => $s['score']]);
+            }
+
+            $completed = [];
+            foreach (array_unique(array_column($input['scores'], 'studentId')) as $sid) {
+                if (GradeScore::whereIn('component_id', $components->pluck('id'))->where('student_id', $sid)->count() === $components->count()) {
+                    GradeFinalizer::finalize($class->id, $sid, 'selesai');
+                    $completed[] = $sid;
+                }
+            }
+
+            Audit::record('grade.deferred', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, new: ['rows' => count($input['scores']), 'completed' => count($completed)]);
+
+            if ($completed !== []) {
+                Notifier::safely(fn () => Notifier::send(
+                    $completed, 'nilai', "Nilai {$class->course->name} dilengkapi",
+                    "Nilai T {$class->course->name} kelas {$class->name} sudah dilengkapi. Isi kuesioner EDOM kelas ini agar nilai terbuka di KHS dan transkrip.", '/evaluasi',
+                ));
+            }
+
+            return ApiResponse::success($this->payload($class->refresh()->load(['course', 'lockedBy']), $request->user()), 'Nilai tunda disimpan.');
+        });
+    }
+
+    /**
+     * Remedial UTS atau UAS (Dosen pengampu, kelas terkunci, periode belum selesai). Nilai komponen diganti oleh nilai remedial
+     * (`ganti`), rata-rata nilai lama dan remedial (`rata`), atau nilai yang dihitung dosen sendiri (`manual`, `appliedScore`).
+     * Nilai akhir dihitung ulang. Satu kali per mahasiswa per komponen; selebihnya lewat koreksi nilai.
+     */
+    public function storeRemedial(Request $request, string $id): JsonResponse
+    {
+        $input = $request->validate([
+            'studentId' => ['required', 'string', 'ulid'],
+            'componentId' => ['required', 'string', 'ulid'],
+            'score' => ['required', 'numeric', 'between:0,100', 'decimal:0,2'],
+            'mode' => ['required', 'in:ganti,rata,manual'],
+            'appliedScore' => ['required_if:mode,manual', 'nullable', 'numeric', 'between:0,100', 'decimal:0,2'],
+        ]);
+
+        return DB::transaction(function () use ($request, $id, $input) {
+            $class = ClassOffering::with(['course', 'period'])->whereKey($id)->lockForUpdate()->firstOrFail();
+            $this->assertOwner($request->user(), $class);
+            if ($class->grades_locked_at === null) {
+                return ApiResponse::error('Remedial dilakukan setelah nilai dikunci.', 409, 'grades_not_locked');
+            }
+            if ($class->period?->status === 'selesai') {
+                return ApiResponse::error('Periode sudah selesai, remedial tidak dapat ditambahkan.', 409, 'period_closed');
+            }
+
+            $component = GradeComponent::where('class_id', $class->id)->find($input['componentId']);
+            if ($component === null || ! in_array(mb_strtolower(trim($component->name)), self::REMEDIAL_COMPONENTS, true)) {
+                throw ValidationException::withMessages(['componentId' => 'Remedial hanya untuk komponen UTS atau UAS kelas ini.']);
+            }
+            $grade = ClassGrade::where('class_id', $class->id)->where('student_id', $input['studentId'])->first();
+            if ($grade === null) {
+                throw ValidationException::withMessages(['studentId' => 'Mahasiswa belum memiliki nilai akhir di kelas ini (bukan peserta atau nilai masih tunda T).']);
+            }
+            if (GradeCorrection::where('class_grade_id', $grade->id)->exists()) {
+                return ApiResponse::error('Nilai ini sudah pernah dikoreksi, remedial tidak dapat diterapkan.', 409, 'correction_exists');
+            }
+            if (GradeRemedial::where('student_id', $grade->student_id)->where('component_id', $component->id)->exists()) {
+                return ApiResponse::error('Mahasiswa ini sudah menjalani remedial untuk komponen tersebut.', 409, 'remedial_exists');
+            }
+
+            $row = GradeScore::where('component_id', $component->id)->where('student_id', $grade->student_id)->firstOrFail();
+            $original = (float) $row->score;
+            $remedial = (float) $input['score'];
+            $applied = match ($input['mode']) {
+                'ganti' => $remedial,
+                'rata' => round(($original + $remedial) / 2, 2),
+                default => (float) $input['appliedScore'],
+            };
+
+            $oldFinal = (float) $grade->final_score;
+            $row->update(['score' => $applied]);
+            [$final, $letter, $points] = GradeFinalizer::compute($class->id, $grade->student_id);
+            $grade->update(['final_score' => $final, 'letter' => $letter, 'points' => $points]);
+
+            GradeRemedial::create([
+                'class_id' => $class->id, 'student_id' => $grade->student_id, 'component_id' => $component->id,
+                'original_score' => $original, 'remedial_score' => $remedial, 'mode' => $input['mode'], 'applied_score' => $applied,
+                'old_final' => $oldFinal, 'new_final' => $final, 'created_by' => $request->user()->id,
+            ]);
+            Audit::record('grade.remedial', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id,
+                old: ['score' => $original, 'final' => $oldFinal], new: ['student' => $grade->student_id, 'component' => $component->name, 'mode' => $input['mode'], 'score' => $applied, 'final' => $final]);
+
+            Notifier::safely(fn () => Notifier::send(
+                $grade->student_id, 'nilai', "Remedial {$component->name} {$class->course->name}",
+                "Nilai {$component->name} {$class->course->name} menjadi {$applied} setelah remedial. Nilai akhir sekarang {$final} ({$letter}).", '/nilai',
+            ));
+
+            return ApiResponse::success($this->payload($class->refresh()->load(['course', 'lockedBy']), $request->user()), 'Remedial disimpan.');
         });
     }
 
@@ -292,7 +468,7 @@ class GradeController extends Controller
 
         $header = array_merge(['NIM', 'Nama'], array_column($p['components'], 'name'), ['Nilai akhir', 'Huruf', 'Bobot', 'Status']);
         $rows = array_map(function (array $s) use ($p) {
-            $status = $p['locked'] ? 'Final' : ($s['finalScore'] === null ? 'Belum lengkap' : 'Pratinjau');
+            $status = $s['letter'] === 'T' ? 'Tunda (T)' : ($p['locked'] ? 'Final' : ($s['finalScore'] === null ? 'Belum lengkap' : 'Pratinjau'));
 
             return array_merge(
                 [$s['studentIdentity'], $s['studentName']],
@@ -364,7 +540,8 @@ class GradeController extends Controller
     private function participantIds(ClassOffering $class)
     {
         if ($class->grades_locked_at !== null) {
-            return ClassGrade::where('class_id', $class->id)->pluck('student_id');
+            return ClassGrade::where('class_id', $class->id)->pluck('student_id')
+                ->merge(GradeDeferral::where('class_id', $class->id)->pluck('student_id'))->unique()->values();
         }
 
         return DB::table('krs_items')
@@ -383,19 +560,27 @@ class GradeController extends Controller
         $scores = GradeScore::whereIn('component_id', $components->pluck('id'))->get()->groupBy('student_id');
         $finals = ClassGrade::where('class_id', $class->id)->get()->keyBy('student_id');
         $weights = $components->pluck('weight', 'id');
+        $defer = GradeDeferral::where('class_id', $class->id)->whereNull('resolved_at')->get()->keyBy('student_id');
+        $remedials = GradeRemedial::where('class_id', $class->id)->orderBy('created_at')->get();
+        $remedialNames = User::whereIn('id', $remedials->pluck('student_id'))->pluck('name', 'id');
+        $byComponent = $components->keyBy('id');
+        $owner = $viewer->role === Role::Dosen && $class->lecturer_id === $viewer->id;
 
-        $rows = $students->map(function (User $s) use ($components, $scores, $finals, $weights, $locked) {
+        $rows = $students->map(function (User $s) use ($components, $scores, $finals, $weights, $locked, $defer) {
             $mine = ($scores->get($s->id) ?? collect())->keyBy('component_id');
             $row = [
                 'studentId' => $s->id, 'studentName' => $s->name, 'studentIdentity' => $s->identity_number,
                 'scores' => $components->mapWithKeys(fn ($c) => [$c->id => $mine->has($c->id) ? (float) $mine[$c->id]->score : null])->all(),
-                'finalScore' => null, 'letter' => null, 'points' => null,
+                'finalScore' => null, 'letter' => null, 'points' => null, 'deferredUntil' => null,
             ];
             if ($locked && $finals->has($s->id)) {
                 $g = $finals[$s->id];
                 $row['finalScore'] = (float) $g->final_score;
                 $row['letter'] = $g->letter;
                 $row['points'] = (float) $g->points;
+            } elseif ($locked && $defer->has($s->id)) {
+                $row['letter'] = 'T';
+                $row['deferredUntil'] = $defer[$s->id]->deadline_at->toIso8601String();
             } elseif ($mine->count() === $components->count() && $components->isNotEmpty()) {
                 // Pratinjau sebelum dikunci: dihitung dari nilai mentah.
                 $final = GradeScale::final($mine->map(fn ($m) => ['score' => $m->score, 'weight' => $weights[$m->component_id]]));
@@ -417,6 +602,15 @@ class GradeController extends Controller
             'lockedByName' => $class->lockedBy?->name,
             'canEdit' => $viewer->role === Role::Dosen && $class->lecturer_id === $viewer->id && ! $locked,
             'components' => $components->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'weight' => $c->weight])->all(),
+            'canDefer' => $owner && $locked && $defer->isNotEmpty(),
+            'canRemedial' => $owner && $locked && $class->period?->status !== 'selesai',
+            'remedialComponents' => $components->filter(fn ($c) => in_array(mb_strtolower(trim($c->name)), self::REMEDIAL_COMPONENTS, true))->pluck('id')->values()->all(),
+            'remedials' => $remedials->map(fn ($r) => [
+                'studentId' => $r->student_id, 'studentName' => $remedialNames[$r->student_id] ?? '-', 'componentName' => $byComponent[$r->component_id]?->name,
+                'originalScore' => (float) $r->original_score, 'remedialScore' => (float) $r->remedial_score, 'mode' => $r->mode,
+                'appliedScore' => (float) $r->applied_score, 'oldFinal' => (float) $r->old_final, 'newFinal' => (float) $r->new_final,
+                'createdAt' => $r->created_at?->toIso8601String(),
+            ])->all(),
             'students' => $rows,
         ];
     }
