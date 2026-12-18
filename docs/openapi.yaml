@@ -535,7 +535,7 @@ paths:
           schema: { type: boolean }
         - name: classId
           in: query
-          description: "Hanya ruang yang bisa dipakai kelas ini untuk memindah pertemuan (aktif, muat kuota; ruang umum, ruang prodi kelas, atau pinjaman disetujui). Dosen hanya kelas yang diampu (404 bila bukan), Staf Prodi kelas prodinya, Staf Akademik semua; role lain 403."
+          description: "Hanya ruang yang bisa dipakai kelas ini untuk memindah pertemuan (aktif, muat kuota; ruang umum, ruang prodi kelas, atau pinjaman disetujui). Dosen hanya kelas yang diampu (404 bila bukan), Staf Prodi kelas prodinya, Staf Akademik semua; role lain 403. Tiap ruang memuat `needsRequest` dan `requestReason` (jenis atau pemilik tidak cocok; perlu diajukan lewat `/room-requests`)."
           schema: { type: string, format: ulid }
       responses:
         '200': { $ref: '#/components/responses/RoomList' }

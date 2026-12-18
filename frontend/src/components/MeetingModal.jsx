@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { timeAgo } from './NotificationBell';
+import RoomRequestOfferModal from './RoomRequestOfferModal';
 import { Alert, Badge, Button, Modal } from './ui';
 import { endAfter } from '../pages/scheduleShared';
 
@@ -21,6 +22,7 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
   const [sending, setSending] = useState(false);
   const [move, setMove] = useState(null); // { id, roomId, rooms, date, startTime, endTime, topic, reason, minutes, saving, error }
   const [notice, setNotice] = useState('');
+  const [offer, setOffer] = useState(null); // { room, reason }: tawaran mengajukan ruang yang tidak cocok
   const base = `/schedule/learning/${classId}/${number}`;
 
   const load = useCallback(async () => {
@@ -77,7 +79,10 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
       onChanged?.();
     } catch (err) {
       const d = err.payload?.error?.details;
-      setMove((v) => ({ ...v, saving: false, error: (d && Object.values(d).map((v) => v[0]).join(' ')) || err.message }));
+      const text = (d && Object.values(d).map((v) => v[0]).join(' ')) || err.message;
+      setMove((v) => ({ ...v, saving: false, error: text }));
+      const room = move.rooms.find((o) => o.id === move.roomId);
+      if (d?.roomId && room?.needsRequest) setOffer({ room, reason: d.roomId[0] });
     }
   }
 
@@ -117,7 +122,7 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
               <label className="field"><span className="t-label">Ruang</span>
                 <select className="input" value={move.roomId} onChange={(e) => setMove({ ...move, roomId: e.target.value })}>
                   {!move.rooms.some((o) => o.id === move.roomId) && <option value={move.roomId}>{move.roomId ? 'Ruang saat ini' : 'Belum ada ruang'}</option>}
-                  {move.rooms.map((o) => <option key={o.id} value={o.id}>{o.code} ({o.capacity}){o.studyProgramCode ? ` · ${o.studyProgramCode}` : ' · umum'}</option>)}
+                  {move.rooms.map((o) => <option key={o.id} value={o.id}>{o.code} ({o.capacity}){o.studyProgramCode ? ` · ${o.studyProgramCode}` : ' · umum'}{o.type === 'lab' ? ' · lab' : ''}{o.needsRequest ? ' · perlu diajukan' : ''}</option>)}
                 </select>
               </label>
               <label className="field"><span className="t-label">Alasan (wajib bila presensi sudah tercatat, presensinya akan dihapus)</span>
@@ -155,6 +160,13 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
             </div>
           </form>
         </>
+      )}
+      {offer && m && (
+        <RoomRequestOfferModal
+          room={offer.room} reason={offer.reason} onClose={() => setOffer(null)}
+          defaults={{ title: `Kuliah ${m.courseCode} kelas ${m.className} pertemuan ${m.number}`, date: move.date, startTime: move.startTime, endTime: move.endTime, participants: Math.min(m.participants || 0, offer.room.capacity) }}
+          onDone={(msg) => { setOffer(null); setMove(null); setNotice(msg); }}
+        />
       )}
     </Modal>
   );

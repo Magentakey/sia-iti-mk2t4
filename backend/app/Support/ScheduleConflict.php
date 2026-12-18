@@ -26,6 +26,9 @@ class ScheduleConflict
         $roomCode = $roomId ? Room::whereKey($roomId)->value('code') : null;
 
         foreach (self::entries($class, $date, $start, $end, $exceptMeetingId) as $e) {
+            if ($class->lecturer_id === ($e['owner'] ?? null)) {
+                continue;   // kegiatan yang diajukan dosen kelas ini sendiri untuk memakai ruangnya
+            }
             if ($result['lecturer'] === null && $e['lecturer'] !== null && $e['lecturer'] === $class->lecturer_id) {
                 $result['lecturer'] = 'Dosen bentrok dengan '.self::label($e, $date).'.';
             }
@@ -100,7 +103,7 @@ class ScheduleConflict
             ->where('start_minute', '<', $end)->where('end_minute', '>', $start)
             ->when($exceptRequestId, fn ($q) => $q->where('id', '!=', $exceptRequestId))->get();
         foreach ($events as $r) {
-            $out[] = ['who' => "kegiatan \"{$r->title}\" oleh {$r->requester?->name}", 'start' => $r->start_minute, 'end' => $r->end_minute, 'room' => $r->room_id, 'lecturer' => null];
+            $out[] = ['who' => "kegiatan \"{$r->title}\" oleh {$r->requester?->name}", 'start' => $r->start_minute, 'end' => $r->end_minute, 'room' => $r->room_id, 'lecturer' => null, 'owner' => $r->requested_by];
         }
 
         return $out;

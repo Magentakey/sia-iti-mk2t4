@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { Alert, Badge, Button, DataTable, Modal, PageHeader } from '../components/ui';
 import { firstErrors } from './gradeShared';
+import RoomRequestOfferModal from '../components/RoomRequestOfferModal';
 import { fmtDay, fmtPercent, MEETING_STATE } from './attendanceShared';
 import { endAfter } from './scheduleShared';
 
@@ -28,6 +29,7 @@ export default function AttendanceClassPage() {
   const [move, setMove] = useState(null); // { row, date, startTime, endTime, roomId, topic, reason, error }
   const [rooms, setRooms] = useState([]);
   const [notice, setNotice] = useState('');
+  const [offer, setOffer] = useState(null);
 
   const canReschedule = !!info?.canReschedule;
   useEffect(() => {
@@ -62,7 +64,10 @@ export default function AttendanceClassPage() {
         : 'Jadwal diubah.');
       setTick((t) => t + 1);
     } catch (err) {
-      setMove((m) => ({ ...m, error: Object.values(firstErrors(err)).join(' ') || err.message }));
+      const errs = firstErrors(err);
+      setMove((m) => ({ ...m, error: Object.values(errs).join(' ') || err.message }));
+      const room = rooms.find((o) => o.id === roomId);
+      if (errs.roomId && room?.needsRequest) setOffer({ room, reason: errs.roomId });
     }
     setBusy(false);
   }
@@ -190,7 +195,7 @@ export default function AttendanceClassPage() {
             <label className="field"><span className="t-label">Ruang</span>
               <select className="input" value={move.roomId} onChange={(e) => setMove({ ...move, roomId: e.target.value })}>
                 <option value="">Tetap</option>
-                {rooms.map((o) => <option key={o.id} value={o.id}>{o.code} ({o.capacity}){o.studyProgramCode ? ` · ${o.studyProgramCode}` : ' · umum'}</option>)}
+                {rooms.map((o) => <option key={o.id} value={o.id}>{o.code} ({o.capacity}){o.studyProgramCode ? ` · ${o.studyProgramCode}` : ' · umum'}{o.type === 'lab' ? ' · lab' : ''}{o.needsRequest ? ' · perlu diajukan' : ''}</option>)}
               </select>
             </label>
             <label className="field"><span className="t-label">Topik</span><input className="input" maxLength={200} value={move.topic} onChange={(e) => setMove({ ...move, topic: e.target.value })} /></label>
@@ -198,6 +203,14 @@ export default function AttendanceClassPage() {
             <Button type="submit" disabled={busy}>Simpan jadwal</Button>
           </form>
         </Modal>
+      )}
+
+      {offer && move && (
+        <RoomRequestOfferModal
+          room={offer.room} reason={offer.reason} onClose={() => setOffer(null)}
+          defaults={{ title: `Kuliah ${info.courseCode} kelas ${info.className} pertemuan ${move.row.number}`, date: move.date, startTime: move.startTime, endTime: move.endTime, participants: Math.min(summary?.students?.length || 0, offer.room.capacity) }}
+          onDone={(msg) => { setOffer(null); setMove(null); setNotice(msg); }}
+        />
       )}
 
       <section>

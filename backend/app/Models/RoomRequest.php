@@ -36,4 +36,14 @@ class RoomRequest extends Model
     {
         return $this->belongsTo(User::class, 'decided_by');
     }
+
+    /**
+     * Apakah dosen pengampu kelas sudah mendapat persetujuan memakai ruang ini pada tanggal dan jam itu lewat pengajuan
+     * ruang (membuka ketidakcocokan jenis atau pemilik ruang untuk satu pertemuan).
+     */
+    public static function grants(ClassOffering $class, Room $room, string $date, int $start, int $end): bool
+    {
+        return self::where('status', self::DISETUJUI)->where('requested_by', $class->lecturer_id)->where('room_id', $room->id)
+            ->whereDate('date', $date)->where('start_minute', '<=', $start)->where('end_minute', '>=', $end)->exists();
+    }
 }

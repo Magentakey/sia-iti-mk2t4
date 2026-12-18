@@ -10,6 +10,7 @@ use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\ClassSchedule;
 use App\Models\Room;
+use App\Models\RoomRequest;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\AttendanceStats;
@@ -192,11 +193,14 @@ class AttendanceController extends Controller
                 if (! $room || $room->status !== 'aktif' || $room->capacity < $class->quota) {
                     throw ValidationException::withMessages(['roomId' => 'Ruang tidak ditemukan, tidak aktif, atau kapasitasnya kurang dari kuota kelas.']);
                 }
-                if ($mismatch = ScheduleRules::roomTypeMismatch($room, $class->course)) {
-                    throw ValidationException::withMessages(['roomId' => $mismatch]);
-                }
-                if ($owner = ScheduleRules::roomOwnerMismatch($room, $class, $input['date'])) {
-                    throw ValidationException::withMessages(['roomId' => $owner]);
+                // Jenis atau pemilik ruang tidak cocok boleh dilewati bila pengajuan ruang dosen untuk jam ini sudah disetujui.
+                if (! RoomRequest::grants($class, $room, $input['date'], $start, $end)) {
+                    if ($mismatch = ScheduleRules::roomTypeMismatch($room, $class->course)) {
+                        throw ValidationException::withMessages(['roomId' => $mismatch.' Ajukan ruang ini lewat Pengajuan ruang agar bisa dipakai.']);
+                    }
+                    if ($owner = ScheduleRules::roomOwnerMismatch($room, $class, $input['date'])) {
+                        throw ValidationException::withMessages(['roomId' => $owner]);
+                    }
                 }
             }
             // Kelas dengan pertemuan terjadwal: nomor tidak harus urut waktu (mis. Senin pindah ke Selasa minggu depan).

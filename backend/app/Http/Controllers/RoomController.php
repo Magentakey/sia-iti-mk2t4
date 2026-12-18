@@ -15,6 +15,7 @@ use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\Listing;
 use App\Support\ProgramScope;
+use App\Support\ScheduleRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -50,15 +51,21 @@ class RoomController extends Controller
         if ($request->boolean('owned')) {
             $query->whereNotNull('study_program_id'); // hanya ruang milik prodi (yang perlu dipinjam)
         }
+        $forClass = null;
         if ($classId = $request->query('classId')) {
-            $this->usableFor($request->user(), $classId, $query);
+            $forClass = $this->usableFor($request->user(), $classId, $query);
         }
         if ($owner = $request->query('studyProgramId')) {
             // "umum" = ruang tanpa pemilik; selain itu id prodi pemilik.
             $owner === 'umum' ? $query->whereNull('study_program_id') : $query->where('study_program_id', $owner);
         }
 
-        return Listing::respond($query->orderBy('code')->paginate(Listing::perPage($request)), fn (Room $r) => $this->item($r));
+        return Listing::respond($query->orderBy('code')->paginate(Listing::perPage($request)), function (Room $r) use ($forClass) {
+            // Untuk daftar per kelas: alasan ruang perlu diajukan dulu (jenis atau pemilik tidak cocok), null bila langsung bisa dipakai.
+            $need = $forClass ? (ScheduleRules::roomTypeMismatch($r, $forClass->course) ?? ScheduleRules::roomOwnerMismatch($r, $forClass)) : null;
+
+            return $this->item($r) + ($forClass ? ['needsRequest' => $need !== null, 'requestReason' => $need] : []);
+        });
     }
 
     /**
@@ -66,7 +73,7 @@ class RoomController extends Controller
      * ruang umum, ruang prodi kelas, atau ruang prodi lain yang sudah disetujui dipinjam kelas itu. Aturan tanggal
      * dan bentrok tetap diputuskan saat memindah. Dosen hanya untuk kelas yang ia ampu.
      */
-    private function usableFor($user, string $classId, $query): void
+    private function usableFor($user, string $classId, $query): ClassOffering
     {
         $class = ClassOffering::with('course')->findOrFail($classId);
         match ($user->role) {
@@ -80,6 +87,8 @@ class RoomController extends Controller
         $query->where('status', 'aktif')->where('capacity', '>=', $class->quota)
             ->where(fn ($q) => $q->whereNull('study_program_id')->orWhereIn('id', $loaned)
                 ->when($programId, fn ($w) => $w->orWhere('study_program_id', $programId)));
+
+        return $class;
     }
 
     public function show(string $id): JsonResponse

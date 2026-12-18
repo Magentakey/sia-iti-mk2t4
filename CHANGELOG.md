@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 19/12/2026 · v1.73.1 · Ajukan ruang langsung saat ganti ruang tidak cocok
+- Saat dosen memilih ruang yang jenisnya tidak cocok (mis. lab untuk mata kuliah teori, termasuk di prodi yang sama) atau pemiliknya tidak cocok, pesan penolakan kini menyarankan pengajuan dan muncul **popup Ajukan ruang** di form ganti ruang (detail pertemuan di Kalender dan halaman presensi kelas), terisi tanggal dan jam pertemuan, langsung mengirim `POST /room-requests` tanpa pindah halaman.
+- Pengajuan ruang yang **disetujui** untuk dosen pengampu pada tanggal dan jam itu membuka ketidakcocokan jenis atau pemilik untuk pertemuan tersebut (`RoomRequest::grants`); tanggal atau jam lain tetap ditolak. Kegiatan milik dosen kelas itu sendiri tidak dihitung sebagai bentrok ruang bagi pertemuannya.
+- `GET /rooms?classId=` memuat `needsRequest` dan `requestReason` per ruang; opsi ruang di form diberi label "lab" dan "perlu diajukan".
+- Tes: `MeetingPlanTest` +1 (lab untuk matkul teori: ditolak, diajukan, disetujui, lalu bisa dipakai hanya pada jam itu). Lint dan build frontend lulus; tes PHP belum dijalankan.
+
 ### 19/12/2026 · v1.73.0 · Dosen ganti ruang pertemuan, detail bentrok, dan peminjaman ruang oleh mahasiswa dan dosen
 - **Daftar ruang per kelas:** `GET /rooms?classId=` hanya memuat ruang yang bisa dipakai kelas itu: aktif, kapasitas muat kuota, dan ruang umum, ruang prodi kelas, atau ruang prodi lain yang pinjamannya disetujui. Jenis ruang (teori/lab) tidak menyaring daftar (ruang lab prodi tetap tampil, label memuat kodenya); ketidakcocokan jenis ditolak saat disimpan. Dosen hanya untuk kelas yang ia ampu (404 bila bukan), Staf Prodi prodinya, Staf Akademik semua, role lain 403.
 - **Detail bentrok:** pesan 422 pada `PATCH /class-meetings/{id}` dan pembukaan pertemuan menyebut siapa yang bentrok, jenisnya (pertemuan N, jadwal mingguan, UTS/UAS, kegiatan), tanggal, dan periode jam, misalnya "Ruang T-X bentrok dengan IF101 kelas A (pertemuan 3) pada 15/12/2026 08:00-10:00.". Ruang dan dosen dilaporkan sekaligus (`roomId` dan `startTime`). Sesi ujian kelas lain dan kegiatan disetujui kini ikut dihitung sebagai bentrok ruang. Logika di `ScheduleConflict`.
