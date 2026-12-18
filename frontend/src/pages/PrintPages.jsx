@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, Badge, DataTable, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, DataTable, PageHeader, Select } from '../components/ui';
+import FullScheduleModal from './ExamFullScheduleModal';
 import { fmtDay, PrintButton } from './recordsShared';
 
 /** Halaman ujian UTS/UAS: jadwal (tanggal, jam, ruang, pengawas) dan kartu ujian (cetak lewat browser). Kelas dengan presensi di bawah batas diblokir kecuali diizinkan dosen atau prodi. Kontrak: GET /exam-card/mine?kind=. */
@@ -11,13 +12,15 @@ export function ExamCardPage() {
   const kind = params.get('kind') === 'uas' ? 'uas' : 'uts';
   const [d, setD] = useState(null);
   const [error, setError] = useState('');
+  const [showFull, setShowFull] = useState(false);
   useEffect(() => { setD(null); api(`/exam-card/mine?kind=${kind}`).then((r) => setD(r.data)).catch((e) => setError(e.message)); }, [kind]);
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
   const ok = d?.classes?.filter((c) => c.eligible) || [];
   return (
     <>
       <PageHeader title="Ujian UTS/UAS" subtitle="Jadwal, ruang, pengawas, dan kartu ujian. Cetak atau simpan sebagai PDF lewat dialog cetak browser." actions={d?.printable && <PrintButton />} />
-      <div className="toolbar no-print"><Select label="Jenis ujian" value={kind} onChange={(e) => setParams({ kind: e.target.value })} options={[{ value: 'uts', label: 'UTS' }, { value: 'uas', label: 'UAS' }]} /></div>
+      <div className="toolbar no-print"><Select label="Jenis ujian" value={kind} onChange={(e) => setParams({ kind: e.target.value })} options={[{ value: 'uts', label: 'UTS' }, { value: 'uas', label: 'UAS' }]} /><Button variant="secondary" onClick={() => setShowFull(true)}>Jadwal lengkap {kind.toUpperCase()}</Button></div>
+      {showFull && <FullScheduleModal kind={kind} onClose={() => setShowFull(false)} />}
       {error && <Alert>{error}</Alert>}
       {d && !d.period && <Alert tone="warning">Belum ada periode aktif.</Alert>}
       {d?.blockedByBilling && <Alert tone="warning">Tagihan periode ini belum lunas, kartu ujian belum bisa dicetak. Hubungi Staf Keuangan.</Alert>}

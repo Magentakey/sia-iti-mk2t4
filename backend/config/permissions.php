@@ -98,6 +98,8 @@ return [
     // Kartu ujian (hanya Mahasiswa, dihitung server dari presensi dan tagihan).
     'exam_card.own' => [Role::Mahasiswa->value],
     'exam.schedule.read' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
+    // Jadwal ujian lengkap prodi (baca saja); Mahasiswa, Dosen, dan Staf Prodi terikat prodinya di controller.
+    'exam.schedule.full' => [Role::Mahasiswa->value, Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
     'exam.schedule.manage' => [Role::StafAkademik->value, Role::StafProdi->value],
     // Izin ikut ujian bagi presensi kurang: Dosen hanya kelas yang diampu, Staf Prodi prodinya (dicek di controller).
     'exam.exemption.manage' => [Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value],

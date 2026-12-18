@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.63.0 · Jadwal ujian lengkap untuk Mahasiswa
+- **Tampilan:** halaman **Ujian UTS/UAS** Mahasiswa mendapat tombol **Jadwal lengkap UTS/UAS** (jendela yang sama dengan halaman Jadwal ujian, dipisah ke `ExamFullScheduleModal`). Mahasiswa melihat semua mata kuliah prodinya, tidak hanya kelas yang ia ambil.
+- **Izin:** izin baru `exam.schedule.full` (Mahasiswa, Dosen, Staf Akademik, Staf Prodi, Admin) menggantikan `exam.schedule.read` pada `GET /exam-sessions/full`. Izin lama sengaja tidak dibuka untuk Mahasiswa karena daftar `GET /exam-sessions` memuat jumlah peserta dan data penyusunan. Mahasiswa terikat prodinya (`programId` diabaikan); tanpa prodi mendapat daftar kosong. Tanpa migrasi.
+- Asumsi (perlu disetujui tim): Mahasiswa boleh melihat jadwal ujian seluruh prodinya (tanggal, jam, ruang, pengawas, dosen), bukan hanya kelasnya.
+- Tes: `ExamFullScheduleTest` diperbarui (6 tes; Mahasiswa kini diizinkan terbatas prodinya, Pimpinan ditolak). Lint 0 error, build lulus; Pint dan tes PHP belum dijalankan.
+
 ### 18/12/2026 · v1.62.0 · Jadwal ujian lengkap per prodi
 - **Tampilan:** tombol **Jadwal lengkap** di halaman Jadwal ujian membuka semua mata kuliah satu prodi untuk UTS atau UAS: tanggal, jam, ruang, pengawas, dan dosen pengampu, urut tanggal dan jam, kelas yang belum dijadwalkan di akhir. Dosen dan Staf Prodi melihat prodinya sendiri; Staf Akademik dan Admin memilih prodi (atau semua). Baca saja.
 - **API:** `GET /exam-sessions/full?kind=&programId=` memakai izin `exam.schedule.read` yang sudah ada. Dosen dan Staf Prodi tidak bisa memilih prodi lain (`programId` diabaikan); akun tanpa prodi mendapat daftar kosong. Tanpa migrasi dan tanpa izin baru.

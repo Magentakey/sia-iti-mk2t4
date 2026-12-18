@@ -3699,7 +3699,7 @@ paths:
     get:
       tags: ['Jadwal ujian']
       operationId: getFullExamSchedule
-      summary: "Jadwal ujian lengkap satu prodi periode aktif (semua mata kuliah, urut tanggal, belum dijadwalkan di akhir). Dosen dan Staf Prodi hanya prodinya sendiri; Staf Akademik dan Admin boleh memilih prodi lewat programId (kosong = semua). Baca saja."
+      summary: "Jadwal ujian lengkap satu prodi periode aktif (semua mata kuliah, urut tanggal, belum dijadwalkan di akhir). Mahasiswa, Dosen, dan Staf Prodi hanya prodinya sendiri; Staf Akademik dan Admin boleh memilih prodi lewat programId (kosong = semua). Baca saja."
       parameters:
         - { name: kind, in: query, required: true, schema: { type: string, enum: [uts, uas] } }
         - { name: programId, in: query, required: false, schema: { type: string } }

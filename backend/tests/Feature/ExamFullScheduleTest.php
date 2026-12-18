@@ -100,9 +100,21 @@ class ExamFullScheduleTest extends TestCase
         $this->assertSame([], $this->kodeKelas());
     }
 
-    public function test_mahasiswa_ditolak_dan_jenis_ujian_wajib_valid(): void
+    public function test_mahasiswa_melihat_prodinya_sendiri_dan_tidak_bisa_memilih_prodi(): void
     {
         $this->masuk('mahasiswa01');
+        $this->assertSame(['F2', 'F1', 'F3'], $this->kodeKelas());
+        $this->assertSame(['F2', 'F1', 'F3'], $this->kodeKelas('&programId='.$this->si->id));
+        $this->assertNull($this->getJson('/api/v1/exam-sessions/full?kind=uts')->json('data.programs'));
+
+        User::factory()->create(['role' => Role::Mahasiswa, 'username' => 'mhs-si', 'study_program_id' => $this->si->id]);
+        $this->masuk('mhs-si');
+        $this->assertSame(['F4'], $this->kodeKelas());
+    }
+
+    public function test_role_lain_ditolak_dan_jenis_ujian_wajib_valid(): void
+    {
+        $this->masuk('pimpinan');
         $this->getJson('/api/v1/exam-sessions/full?kind=uts')->assertForbidden();
         $this->masuk('stafakademik');
         $this->getJson('/api/v1/exam-sessions/full?kind=xx')->assertStatus(422);
