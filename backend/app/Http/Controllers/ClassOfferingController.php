@@ -14,6 +14,7 @@ use App\Support\Listing;
 use App\Support\MeetingChange;
 use App\Support\ProgramScope;
 use App\Support\ScheduleRules;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,15 +31,15 @@ class ClassOfferingController extends Controller
             'lecturerId' => ['sometimes', 'string', 'ulid'],
         ]);
 
-        // Mahasiswa hanya melihat kelas program studinya sendiri (I-02); role lain terbuka sebagai referensi.
-        $query = ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram', 'schedules.room']);
+        // Mahasiswa hanya melihat kelas prodinya dan kelas gabungan yang mengikutsertakannya (I-02); role lain terbuka sebagai referensi.
+        $query = ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram', 'participantPrograms', 'schedules.room']);
         if ($request->user()->role === Role::Mahasiswa) {
-            ProgramScope::limitToOwn($request->user(), $query);
+            $query->openToProgram($request->user()->study_program_id);
         }
 
         $page = $query
             ->when($request->query('periodId'), fn ($q, $v) => $q->where('period_id', $v))
-            ->when($request->query('studyProgramId'), fn ($q, $v) => $q->where('study_program_id', $v))
+            ->when($request->query('studyProgramId'), fn ($q, $v) => $q->openToProgram($v))
             ->when($request->query('lecturerId'), fn ($q, $v) => $q->where('lecturer_id', $v))
             ->orderBy('course_id')
             ->orderBy('name')
@@ -49,9 +50,9 @@ class ClassOfferingController extends Controller
 
     public function show(Request $request, string $id): JsonResponse
     {
-        $class = ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram', 'schedules.room'])->findOrFail($id);
+        $class = ClassOffering::with(['course', 'period', 'lecturer', 'studyProgram', 'participantPrograms', 'schedules.room'])->findOrFail($id);
         if ($request->user()->role === Role::Mahasiswa) {
-            ProgramScope::hideUnlessReadable($request->user(), $class->study_program_id);
+            $class->hideUnlessOpenTo($request->user()->study_program_id);
         }
 
         return ApiResponse::success($this->item($class));
@@ -60,16 +61,33 @@ class ClassOfferingController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $this->validated($request);
-        $programId = $this->resolveProgram($request, $data);
-        $data['study_program_id'] = $programId;
+        $programIds = $data['program_ids'] ?? null;
+        unset($data['program_ids']);
+        if ($data['is_joint'] ?? false) {
+            $this->resolveJoint($request, $data, $programIds);
+            $data['study_program_id'] = null;
+        } else {
+            if ($programIds !== null) {
+                throw ValidationException::withMessages(['programIds' => 'Daftar prodi peserta hanya untuk kelas gabungan.']);
+            }
+            $data['is_joint'] = false;
+            $data['study_program_id'] = $this->resolveProgram($request, $data);
+        }
         $this->checkUnique($data);
         $this->checkPeriodOpen($data['period_id']);
 
-        $class = ClassOffering::create($data);
+        $class = DB::transaction(function () use ($data, $programIds) {
+            $created = ClassOffering::create($data);
+            if ($programIds !== null) {
+                $created->participantPrograms()->sync($programIds);
+            }
 
-        Audit::record('class_offering.create', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, new: $data);
+            return $created;
+        });
 
-        return ApiResponse::success($this->item($class->refresh()->load(['course', 'period', 'lecturer', 'studyProgram', 'schedules.room'])), 'Kelas ditambahkan.', 201);
+        Audit::record('class_offering.create', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, new: $data + ['program_ids' => $programIds]);
+
+        return ApiResponse::success($this->item($class->refresh()->load(['course', 'period', 'lecturer', 'studyProgram', 'participantPrograms', 'schedules.room'])), 'Kelas ditambahkan.', 201);
     }
 
     public function update(Request $request, string $id): JsonResponse
@@ -84,6 +102,15 @@ class ClassOfferingController extends Controller
         }
 
         $data = $this->validated($request, $class);
+        $programIds = $data['program_ids'] ?? null;
+        unset($data['program_ids']);
+        $currentIds = $class->is_joint ? $class->participantPrograms()->pluck('study_programs.id')->all() : [];
+        if ($programIds !== null) {
+            if (! $class->is_joint) {
+                throw ValidationException::withMessages(['programIds' => 'Daftar prodi peserta hanya untuk kelas gabungan.']);
+            }
+            $this->assertCanDropPrograms($class, $currentIds, $programIds);
+        }
 
         // Nilai sudah dikunci: mata kuliah, periode, dan dosen pengampu tidak boleh berpindah (R-02).
         if ($class->grades_locked_at !== null
@@ -102,7 +129,11 @@ class ClassOfferingController extends Controller
         if (isset($data['period_id'])) {
             $this->checkPeriodOpen($data['period_id']);
         }
-        if (isset($data['course_id'])) {
+        if ($class->is_joint) {
+            if (isset($data['course_id']) || $programIds !== null) {
+                $this->assertJointCourse($data['course_id'] ?? $class->course_id, $programIds ?? $currentIds);
+            }
+        } elseif (isset($data['course_id'])) {
             $this->assertCourseFits($data['course_id'], $class->study_program_id);
         }
 
@@ -127,13 +158,18 @@ class ClassOfferingController extends Controller
         $old = $class->only(array_keys($data));
         $oldLecturer = $class->lecturer_id;
         $class->update($data);
+        if ($programIds !== null) {
+            $class->participantPrograms()->sync($programIds);
+            $old['program_ids'] = $currentIds;
+            $data['program_ids'] = $programIds;
+        }
         if ($class->lecturer_id !== $oldLecturer) {
             MeetingChange::lecturerChanged($class, $oldLecturer, $class->lecturer_id);
         }
 
-        Audit::record('class_offering.update', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, old: $old, new: $class->only(array_keys($data)));
+        Audit::record('class_offering.update', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, old: $old, new: $data);
 
-        return ApiResponse::success($this->item($class->load(['course', 'period', 'lecturer', 'studyProgram', 'schedules.room'])), 'Kelas diperbarui.');
+        return ApiResponse::success($this->item($class->load(['course', 'period', 'lecturer', 'studyProgram', 'participantPrograms', 'schedules.room'])), 'Kelas diperbarui.');
     }
 
     private function validated(Request $request, ?ClassOffering $current = null): array
@@ -151,9 +187,13 @@ class ClassOfferingController extends Controller
             'quota' => [$required, 'integer', 'min:1', 'max:500'],
             // Hanya dipakai saat membuat kelas; prodi kelas tidak berubah setelahnya.
             'studyProgramId' => [$current ? 'prohibited' : 'sometimes', 'nullable', 'string', 'ulid', Rule::exists('study_programs', 'id')],
+            // Kelas gabungan (hanya saat membuat): peserta dari beberapa prodi. Daftar pesertanya boleh diubah kemudian.
+            'isJoint' => [$current ? 'prohibited' : 'sometimes', 'boolean'],
+            'programIds' => ['sometimes', 'array', 'min:2', 'max:10'],
+            'programIds.*' => ['string', 'ulid', 'distinct', Rule::exists('study_programs', 'id')],
         ]);
 
-        $map = ['courseId' => 'course_id', 'periodId' => 'period_id', 'lecturerId' => 'lecturer_id', 'name' => 'name', 'quota' => 'quota', 'studyProgramId' => 'requested_program_id'];
+        $map = ['courseId' => 'course_id', 'periodId' => 'period_id', 'lecturerId' => 'lecturer_id', 'name' => 'name', 'quota' => 'quota', 'studyProgramId' => 'requested_program_id', 'isJoint' => 'is_joint', 'programIds' => 'program_ids'];
         $data = [];
         foreach ($input as $key => $value) {
             $data[$map[$key]] = $value;
@@ -183,6 +223,47 @@ class ClassOfferingController extends Controller
         $this->assertCourseFits($data['course_id'], $programId);
 
         return $programId;
+    }
+
+    /** Kelas gabungan hanya dibuat Staf Akademik atau Admin, tanpa prodi tunggal, dengan prodi peserta (minimal 2). */
+    private function resolveJoint(Request $request, array &$data, ?array $programIds): void
+    {
+        if ($request->user()->role === Role::StafProdi) {
+            throw new AuthorizationException('Kelas gabungan lintas prodi hanya dibuat Staf Akademik.');
+        }
+        if (($data['requested_program_id'] ?? null) !== null) {
+            throw ValidationException::withMessages(['studyProgramId' => 'Kelas gabungan tidak punya prodi tunggal.']);
+        }
+        unset($data['requested_program_id']);
+        if ($programIds === null) {
+            throw ValidationException::withMessages(['programIds' => 'Pilih minimal dua prodi peserta kelas gabungan.']);
+        }
+        $this->assertJointCourse($data['course_id'], $programIds);
+    }
+
+    /** Mata kuliah kelas gabungan: umum, atau milik salah satu prodi peserta. */
+    private function assertJointCourse(string $courseId, array $programIds): void
+    {
+        $owner = Course::whereKey($courseId)->value('study_program_id');
+
+        if ($owner !== null && ! in_array($owner, $programIds, true)) {
+            throw ValidationException::withMessages(['courseId' => 'Mata kuliah ini milik prodi yang bukan peserta kelas gabungan.']);
+        }
+    }
+
+    /** Prodi yang sudah punya KRS aktif di kelas ini tidak boleh dikeluarkan dari daftar peserta. */
+    private function assertCanDropPrograms(ClassOffering $class, array $current, array $new): void
+    {
+        $removed = array_values(array_diff($current, $new));
+        if ($removed === []) {
+            return;
+        }
+        $inUse = DB::table('krs_items as i')->join('krs as k', 'k.id', '=', 'i.krs_id')->join('users as u', 'u.id', '=', 'k.student_id')
+            ->where('i.class_id', $class->id)->whereIn('k.status', ['diajukan', 'disetujui_pa', 'disetujui'])
+            ->whereIn('u.study_program_id', $removed)->exists();
+        if ($inUse) {
+            throw ValidationException::withMessages(['programIds' => 'Prodi yang mahasiswanya sudah mengambil kelas ini tidak dapat dikeluarkan.']);
+        }
     }
 
     /** Mata kuliah milik prodi lain tidak boleh dibuka sebagai kelas prodi ini; mata kuliah umum boleh. */
@@ -230,6 +311,9 @@ class ClassOfferingController extends Controller
             'lecturerName' => $c->lecturer?->name,
             'studyProgramId' => $c->study_program_id,
             'studyProgramCode' => $c->studyProgram?->code,
+            'isJoint' => $c->is_joint,
+            'programIds' => $c->is_joint && $c->relationLoaded('participantPrograms') ? $c->participantPrograms->pluck('id')->sort()->values()->all() : [],
+            'programCodes' => $c->is_joint && $c->relationLoaded('participantPrograms') ? $c->participantPrograms->pluck('code')->sort()->values()->all() : [],
             'name' => $c->name,
             'quota' => $c->quota,
             'filled' => $c->filled,

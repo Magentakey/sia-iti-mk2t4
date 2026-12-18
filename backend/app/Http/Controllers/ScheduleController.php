@@ -33,7 +33,7 @@ class ScheduleController extends Controller
     {
         $class = ClassOffering::with('schedules.room')->findOrFail($id);
         if ($request->user()->role === Role::Mahasiswa) {
-            ProgramScope::hideUnlessReadable($request->user(), $class->study_program_id);
+            $class->hideUnlessOpenTo($request->user()->study_program_id);
         }
 
         return ApiResponse::success(['classId' => $class->id, 'slots' => $class->schedules->map(fn ($s) => self::slot($s))->all()]);

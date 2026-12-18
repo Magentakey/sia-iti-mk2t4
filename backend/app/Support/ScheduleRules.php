@@ -47,14 +47,14 @@ class ScheduleRules
 
     /**
      * Pesan bila ruang milik prodi lain. Ruang umum boleh dipakai semua kelas; ruang milik prodi hanya untuk kelas
-     * prodi itu (mata kuliah umum tanpa prodi hanya boleh di ruang umum). Null bila boleh.
+     * prodi itu (mata kuliah umum tanpa prodi dan kelas gabungan hanya boleh di ruang umum). Null bila boleh.
      */
     public static function roomOwnerMismatch(Room $room, ClassOffering $class): ?string
     {
         if ($room->study_program_id === null) {
             return null;
         }
-        $programId = $class->study_program_id ?? $class->course?->study_program_id;
+        $programId = $class->is_joint ? null : ($class->study_program_id ?? $class->course?->study_program_id);
         if ($programId === $room->study_program_id) {
             return null;
         }

@@ -83,8 +83,8 @@ class KrsController extends Controller
             return ApiResponse::success(['period' => $period ? $this->periodInfo($period) : null, 'studentSemester' => null, 'classes' => []]);
         }
 
-        $classes = ClassOffering::with(['course', 'lecturer', 'schedules.room'])
-            ->where('period_id', $period->id)->where('study_program_id', $student->study_program_id)
+        $classes = ClassOffering::with(['course', 'lecturer', 'schedules.room', 'participantPrograms'])
+            ->where('period_id', $period->id)->openToProgram($student->study_program_id)
             ->orderBy('id')->get()->sortBy(fn ($c) => [$c->course?->code, $c->name])->values();
 
         $courseIds = $classes->pluck('course_id')->unique()->all();
@@ -111,7 +111,8 @@ class KrsController extends Controller
             return [
                 'id' => $c->id, 'courseId' => $c->course_id, 'courseCode' => $c->course?->code, 'courseName' => $c->course?->name,
                 'courseCredits' => $c->course?->credits, 'name' => $c->name, 'lecturerName' => $c->lecturer?->name,
-                'quota' => $c->quota, 'filled' => $c->filled,
+                'quota' => $c->quota, 'filled' => $c->filled, 'isJoint' => $c->is_joint,
+                'jointPrograms' => $c->is_joint ? $c->participantPrograms->pluck('code')->sort()->values()->all() : [],
                 'schedule' => $c->schedules->map(fn ($s) => ScheduleController::slot($s))->all(),
                 'prerequisites' => $reqs, 'minSemester' => $need, 'eligible' => $reasons === [], 'reasons' => $reasons,
             ];

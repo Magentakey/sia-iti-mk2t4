@@ -74,7 +74,7 @@ class KrsRules
             throw ValidationException::withMessages(['classIds' => 'Akun Anda belum memiliki program studi. Hubungi Staf Prodi.']);
         }
 
-        $found = ClassOffering::with(['course', 'schedules'])->whereIn('id', $ids)->get()->keyBy('id');
+        $found = ClassOffering::with(['course', 'schedules', 'participantPrograms'])->whereIn('id', $ids)->get()->keyBy('id');
 
         $errors = [];
         $classes = collect();
@@ -82,7 +82,7 @@ class KrsRules
             $class = $found->get($id);
             if ($class === null || $class->period_id !== $period->id) {
                 $errors["classIds.$i"] = 'Kelas tidak tersedia pada periode ini.';
-            } elseif ($class->study_program_id !== $student->study_program_id) {
+            } elseif (! $class->isOpenTo($student->study_program_id)) {
                 $errors["classIds.$i"] = 'Kelas ini bukan untuk program studi Anda.';
             } else {
                 $classes->push($class);

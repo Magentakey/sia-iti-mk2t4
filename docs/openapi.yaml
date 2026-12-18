@@ -854,6 +854,8 @@ paths:
         Prodi kelas: Staf Prodi selalu prodinya sendiri (403 bila meminta prodi lain). Staf Akademik memakai
         studyProgramId, bila kosong prodi mata kuliah, lalu prodi dosen (422 bila tidak ada satu pun).
         Mata kuliah milik prodi lain tidak bisa dibuka sebagai kelas prodi ini (422); mata kuliah umum boleh.
+        Kelas gabungan (`isJoint` true + `programIds`): hanya Staf Akademik dan Admin; mata kuliah umum atau milik salah
+        satu prodi peserta; hanya boleh di ruang umum. Mahasiswa prodi peserta memilihnya di KRS.
       summary: Tambah kelas, satu dosen per kelas (Staf Akademik, Staf Prodi)
       requestBody:
         required: true
@@ -2189,7 +2191,14 @@ paths:
               type: object
               required: [studyProgramId, periodId, items]
               properties:
-                studyProgramId: { $ref: '#/components/schemas/Ulid' }
+                studyProgramId:
+          nullable: true
+          description: Kosong untuk kelas gabungan
+          allOf:
+            - { $ref: '#/components/schemas/Ulid' }
+        isJoint: { type: boolean, description: Kelas gabungan lintas prodi (v1.70.0) }
+        programIds: { type: array, items: { $ref: '#/components/schemas/Ulid' }, description: Prodi peserta kelas gabungan }
+        programCodes: { type: array, items: { type: string }, example: [SI, TI] }
                 periodId: { $ref: '#/components/schemas/Ulid' }
                 items:
                   type: array
@@ -5408,6 +5417,15 @@ components:
           nullable: true
           allOf:
             - { $ref: '#/components/schemas/Ulid' }
+        isJoint:
+          type: boolean
+          description: Hanya saat membuat dan hanya Staf Akademik atau Admin (Staf Prodi 403). Wajib bersama programIds; tanpa studyProgramId
+        programIds:
+          type: array
+          minItems: 2
+          maxItems: 10
+          items: { $ref: '#/components/schemas/Ulid' }
+          description: Prodi peserta kelas gabungan. Bisa diubah lewat PATCH kecuali mengeluarkan prodi yang mahasiswanya punya KRS aktif (422)
 
     Curriculum:
       type: object

@@ -6,6 +6,15 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.70.0 · Kelas gabungan lintas prodi
+- **Data:** kelas bisa ditandai gabungan (`isJoint`) dengan daftar prodi peserta (`programIds`, minimal 2). Kelas gabungan tidak punya prodi tunggal (`studyProgramId` kosong). Migrasi: kolom `class_offerings.is_joint`, `study_program_id` boleh kosong (dijaga CHECK: gabungan jika dan hanya jika prodi kosong), tabel `class_offering_programs`. Kelas lama tidak berubah.
+- **Siapa mengatur:** hanya Staf Akademik dan Admin yang membuat, mengubah, dan menjadwalkan kelas gabungan; Staf Prodi 403 saat membuat dan 404 saat mengubah atau menjadwalkan. Dosen pengampu tetap memindah pertemuan, presensi, dan nilai seperti biasa. Status gabungan dan prodi kelas tidak bisa diubah setelah dibuat; daftar prodi peserta boleh diubah, kecuali mengeluarkan prodi yang mahasiswanya sudah punya KRS aktif (diajukan, disetujui PA, disetujui): 422.
+- **KRS:** Mahasiswa melihat dan memilih kelas gabungan bila prodinya peserta (`GET /krs/mine/options` memuat `isJoint` dan `jointPrograms`); prodi lain 422 "Kelas ini bukan untuk program studi Anda.". Kuota, bentrok, dan batas SKS tetap satu kelas. `GET /class-offerings` dan jadwal kelas mengikuti cakupan yang sama untuk Mahasiswa; filter `studyProgramId` juga memuat kelas gabungan prodi itu.
+- **Mata kuliah dan ruang:** mata kuliah kelas gabungan umum, atau milik salah satu prodi peserta. Kelas gabungan hanya boleh memakai ruang umum (aturan ruang v1.69.0); pinjam ruang prodi menyusul di v1.71.0.
+- **Data master:** form Kelas (Staf Akademik) mendapat pilihan **Gabungan lintas prodi** dan kotak pilih prodi peserta; kolom Prodi menampilkan kode prodi peserta.
+- Asumsi (perlu disetujui tim): Staf Prodi belum bisa memantau presensi, EDOM, dan koreksi nilai kelas gabungan (hanya Staf Akademik dan Admin; koreksi nilai kelas gabungan menunggu keputusan siapa yang memutuskan); kelas gabungan tidak ikut hitungan laporan per prodi dari mata kuliah; mengeluarkan prodi dari kelas yang KRS-nya masih draf diizinkan.
+- Tes: `JointClassTest` (baru, 5 tes: pembuatan dan validasi, pemilihan di KRS per prodi, cakupan Staf Prodi dan Staf Akademik, ruang umum saja, ubah daftar peserta). Lint dan build frontend lulus; Pint dan tes PHP belum dijalankan.
+
 ### 18/12/2026 · v1.69.0 · Pemilik ruang dan Pengatur ruang
 - **Data:** ruang punya pemilik (`studyProgramId`): satu prodi, atau kosong (umum). Semua ruang lama menjadi umum; staf menandai mana yang milik prodi. Migrasi menambah satu kolom `rooms.study_program_id`.
 - **Siapa mengatur:** Staf Prodi mengelola ruang prodinya dan ruang umum (tambah, ubah, nonaktifkan); Staf Akademik ruang umum; Admin semua ruang. Ruang milik prodi lain dijawab 403 dengan petunjuk menghubungi Staf Prodi pemilik. Staf Prodi membuat ruang baru otomatis milik prodinya (boleh `studyProgramId: null` untuk umum); mengganti pemilik hanya Admin, atau Staf Akademik untuk menandai ruang umum sebagai milik prodi. Izin `room.write` kini juga untuk Staf Prodi.

@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import HeadModal from '../components/HeadModal';
 import RefSelect from '../components/RefSelect';
 import { ROLE_LABEL } from '../layout/nav';
-import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Field, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 
 const PER_PAGE = 10;
 // Server mengirim UTC; input datetime-local harus berisi jam perangkat, kalau tidak tiap simpan bergeser 7 jam di WIB.
@@ -110,7 +110,7 @@ export const MASTER = {
     columns: [
       { key: 'courseCode', header: 'Kode', mono: true },
       { key: 'courseName', header: 'Mata kuliah' },
-      { key: 'studyProgramCode', header: 'Prodi', mono: true, render: (r) => r.studyProgramCode || '-' },
+      { key: 'studyProgramCode', header: 'Prodi', mono: true, render: (r) => (r.isJoint ? `Gabungan: ${r.programCodes.join(', ')}` : r.studyProgramCode || '-') },
       { key: 'name', header: 'Kelas', mono: true },
       { key: 'lecturerName', header: 'Dosen' },
       { key: 'periodLabel', header: 'Periode' },
@@ -125,8 +125,10 @@ export const MASTER = {
       { key: 'lecturerId', label: 'Dosen pengampu', type: 'ref', endpoint: '/lecturers', optionLabel: (o) => o.name, labelKey: 'lecturerName', searchable: true },
       { key: 'name', label: 'Nama kelas', type: 'text', hint: 'Contoh: A' },
       { key: 'quota', label: 'Kuota', type: 'number' },
-      // Prodi kelas tidak bisa diubah setelah dibuat. Kosong = ikut prodi mata kuliah, lalu prodi dosen.
-      { key: 'studyProgramId', label: 'Program studi kelas', type: 'ref', endpoint: '/study-programs', optionLabel: (o) => `${o.code} - ${o.name}`, roles: ['staf_akademik'], createOnly: true, optional: true, placeholder: 'Ikuti mata kuliah atau dosen', hint: 'Staf Prodi otomatis memakai prodinya sendiri.' },
+      // Jenis kelas dan prodi kelas tidak bisa diubah setelah dibuat. Kosong = ikut prodi mata kuliah, lalu prodi dosen.
+      { key: 'isJoint', label: 'Jenis kelas', type: 'select', asBool: true, roles: ['staf_akademik'], createOnly: true, options: [{ value: 'false', label: 'Kelas satu prodi' }, { value: 'true', label: 'Gabungan lintas prodi' }], hint: 'Kelas gabungan hanya boleh di ruang umum dan diatur Staf Akademik.' },
+      { key: 'studyProgramId', label: 'Program studi kelas', type: 'ref', endpoint: '/study-programs', optionLabel: (o) => `${o.code} - ${o.name}`, roles: ['staf_akademik'], createOnly: true, optional: true, placeholder: 'Ikuti mata kuliah atau dosen', hint: 'Staf Prodi otomatis memakai prodinya sendiri.', showWhen: (form) => form.isJoint !== 'true' },
+      { key: 'programIds', label: 'Prodi peserta (minimal 2)', type: 'programs', roles: ['staf_akademik'], showWhen: (form, row) => form.isJoint === 'true' || Boolean(row?.isJoint) },
     ],
   },
   akun: {
@@ -159,21 +161,50 @@ export const MASTER = {
   },
 };
 
+/** Kotak pilih prodi peserta kelas gabungan. */
+function ProgramChecks({ label, value, error, onChange }) {
+  const [programs, setPrograms] = useState([]);
+  useEffect(() => {
+    api('/study-programs?perPage=100').then((res) => setPrograms(res.data)).catch(() => setPrograms([]));
+  }, []);
+  const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+
+  return (
+    <Field label={label} error={error}>
+      {programs.map((p) => (
+        <label key={p.id} className="t-body-m" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input type="checkbox" checked={value.includes(p.id)} onChange={() => toggle(p.id)} />
+          {p.code} - {p.name}
+        </label>
+      ))}
+    </Field>
+  );
+}
+
 function optionList(f) {
   return f.options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o));
 }
 
 function emptyForm(fields) {
-  return Object.fromEntries(fields.map((f) => [f.key, f.type === 'select' ? optionList(f)[0].value : '']));
+  return Object.fromEntries(fields.map((f) => [f.key, f.type === 'select' ? optionList(f)[0].value : f.type === 'programs' ? [] : '']));
 }
 
-function toPayload(fields, form, isEdit, role) {
+function toPayload(fields, form, isEdit, role, row) {
   const out = {};
   for (const f of fields) {
     if (!visibleTo(f, role)) continue;
     if (f.createOnly && isEdit) continue;
     if (f.lockOnEdit && isEdit && f.type !== 'ref') continue;
+    if (f.showWhen && !f.showWhen(form, row)) continue;
     const v = form[f.key];
+    if (f.type === 'programs') {
+      if (v.length) out[f.key] = v;
+      continue;
+    }
+    if (f.asBool) {
+      if (v === 'true') out[f.key] = true;
+      continue;
+    }
     if (v === '' || v == null) {
       // Saat ubah, kolom opsional yang dikosongkan dikirim null agar benar-benar terhapus.
       if (isEdit && f.nullable) out[f.key] = null;
@@ -254,7 +285,7 @@ export default function MasterPage({ config }) {
     setSaving(true);
     setFormErrors({});
     try {
-      const body = toPayload(config.fields, editing.form, Boolean(editing.id), user.role);
+      const body = toPayload(config.fields, editing.form, Boolean(editing.id), user.role, editing.row);
       if (editing.id) await api(`${config.endpoint}/${editing.id}`, { method: 'PATCH', body });
       else await api(config.endpoint, { method: 'POST', body });
       setEditing(null);
@@ -359,7 +390,7 @@ export default function MasterPage({ config }) {
         >
           <form id="master-form" className="form-grid" onSubmit={save} noValidate>
             {formErrors._ && <Alert>{formErrors._}</Alert>}
-            {config.fields.filter((f) => visibleTo(f, user.role) && !(f.createOnly && editing.id)).map((f) => {
+            {config.fields.filter((f) => visibleTo(f, user.role) && !(f.createOnly && editing.id) && (!f.showWhen || f.showWhen(editing.form, editing.row))).map((f) => {
               const common = {
                 label: f.optional ? `${f.label} (opsional)` : f.label,
                 hint: f.hint,
@@ -372,6 +403,14 @@ export default function MasterPage({ config }) {
                   <Select
                     key={f.key} {...common} options={optionList(f)}
                     disabled={Boolean(f.lockForSelf && editing.id === user.id)}
+                  />
+                );
+              }
+              if (f.type === 'programs') {
+                return (
+                  <ProgramChecks
+                    key={f.key} label={f.label} value={editing.form[f.key]} error={formErrors[f.key]}
+                    onChange={(ids) => setEditing({ ...editing, form: { ...editing.form, [f.key]: ids } })}
                   />
                 );
               }
