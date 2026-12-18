@@ -82,6 +82,9 @@ return [
         Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Pimpinan->value, Role::Dekan->value,
     ],
 
+    // Rekap KHS per prodi dan periode (v1.67.0, CSV): data per orang, jadi tanpa Pimpinan dan Dekan.
+    'report.grades.export' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value],
+
     // ---- v1.26: modul dari rancangan SIAKAD ----
     // Beranda ringkas per role dan pengumuman kampus (baca semua; tulis Staf Akademik, Admin, Pimpinan).
     'dashboard.read' => $semua,

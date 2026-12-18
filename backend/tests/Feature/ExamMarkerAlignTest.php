@@ -10,6 +10,7 @@ use App\Models\ClassOffering;
 use App\Models\Course;
 use App\Models\ExamSession;
 use App\Models\Krs;
+use App\Models\Room;
 use App\Models\StudyProgram;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -151,7 +152,7 @@ class ExamMarkerAlignTest extends TestCase
         $ti = StudyProgram::where('code', 'TI')->firstOrFail();
         $mk2 = Course::create(['code' => 'AL2', 'name' => 'MK Lain', 'credits' => 3, 'study_program_id' => $ti->id]);
         $lain = ClassOffering::create(['course_id' => $mk2->id, 'period_id' => $this->kelas->period_id, 'lecturer_id' => $this->dosen->id, 'study_program_id' => $ti->id, 'name' => 'A', 'quota' => 40]);
-        $ruang = \App\Models\Room::create(['code' => 'R-A1', 'name' => 'Ruang A1', 'capacity' => 40]);
+        $ruang = Room::create(['code' => 'R-A1', 'name' => 'Ruang A1', 'capacity' => 40]);
         ExamSession::where('class_id', $this->kelas->id)->update(['room_id' => $ruang->id]);
         ExamSession::create(['class_id' => $lain->id, 'kind' => 'uts', 'exam_date' => $this->tglPertemuan, 'start_minute' => 540, 'end_minute' => 630, 'room_id' => $ruang->id]);
 

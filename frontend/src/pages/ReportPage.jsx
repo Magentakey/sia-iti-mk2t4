@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { Alert, Badge, DataTable, PageHeader, Select } from '../components/ui';
+import { useAuth } from '../auth/AuthContext';
+import { DownloadSimple } from '@phosphor-icons/react';
+import { downloadFile } from './billingShared';
+import { Alert, Badge, Button, DataTable, PageHeader, Select } from '../components/ui';
 
 const pct = (v) => (v === null || v === undefined ? '-' : `${Number(v).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`);
 const num = (v) => (v === null || v === undefined ? '-' : Number(v).toLocaleString('id-ID'));
 
 /** Laporan agregat per prodi dan periode. Hanya angka ringkasan; kelompok kecil disamarkan untuk Pimpinan (I-02). */
 export default function ReportPage() {
+  const { user } = useAuth();
   const [periods, setPeriods] = useState([]);
   const [periodId, setPeriodId] = useState('');
   const [data, setData] = useState(null);
@@ -57,6 +61,9 @@ export default function ReportPage() {
           onChange={(e) => { setLoading(true); setPeriodId(e.target.value); }}
           options={[{ value: '', label: 'Periode aktif' }, ...periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}${p.status === 'aktif' ? ' (aktif)' : ''}` }))]}
         />
+        {['admin', 'staf_akademik', 'staf_prodi'].includes(user?.role) && (
+          <Button variant="secondary" icon={DownloadSimple} disabled={!data?.period} onClick={() => downloadFile(`/reports/grades/export${periodId ? `?periodId=${periodId}` : ''}`, 'rekap-khs.csv').catch((err) => setError(err.message))}>Unduh rekap KHS (CSV)</Button>
+        )}
         {data?.period && <Badge tone={data.period.status === 'aktif' ? 'success' : 'neutral'}>{data.period.academicYear} {data.period.semester}</Badge>}
       </div>
       {data && !data.period && <Alert tone="info">Belum ada periode aktif. Pilih periode lain untuk melihat laporan.</Alert>}

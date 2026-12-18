@@ -13,7 +13,9 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\AttendanceStats;
 use App\Support\Audit;
+use App\Support\CsvExport;
 use App\Support\GradeScale;
+use App\Support\Transcript;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -67,6 +69,60 @@ class ReportController extends Controller
             'programs' => $rows,
             'totals' => $this->totals($rows),
         ]);
+    }
+
+    /**
+     * Unduh rekap KHS per mahasiswa untuk satu periode (CSV): SKS dan IPS periode, SKS lulus dan IPK kumulatif, jumlah
+     * nilai tunda. Hanya mahasiswa yang punya nilai terkunci pada periode itu. Data per orang, jadi tidak untuk
+     * Pimpinan atau Dekan; Staf Prodi hanya prodinya (prodi lain 404).
+     */
+    public function gradesExport(Request $request)
+    {
+        $input = $request->validate([
+            'periodId' => ['nullable', 'string', 'ulid'],
+            'prodiId' => ['nullable', 'string', 'ulid'],
+        ]);
+        $user = $request->user();
+
+        $prodiId = $input['prodiId'] ?? null;
+        if ($user->role === Role::StafProdi) {
+            if ($prodiId !== null && $prodiId !== $user->study_program_id) {
+                throw new ModelNotFoundException;
+            }
+            $prodiId = $user->study_program_id ?? '';
+        } elseif ($prodiId !== null && ! StudyProgram::whereKey($prodiId)->exists()) {
+            throw new ModelNotFoundException;
+        }
+
+        $period = ! empty($input['periodId'])
+            ? AcademicPeriod::findOrFail($input['periodId'])
+            : AcademicPeriod::where('status', 'aktif')->first();
+        if (! $period) {
+            return ApiResponse::error('Belum ada periode aktif. Pilih periode.', 422, 'no_active_period');
+        }
+
+        $students = DB::table('class_grades as g')
+            ->join('class_offerings as c', 'c.id', '=', 'g.class_id')
+            ->join('users as u', 'u.id', '=', 'g.student_id')
+            ->leftJoin('study_programs as sp', 'sp.id', '=', 'u.study_program_id')
+            ->where('c.period_id', $period->id)
+            ->when($prodiId !== null, fn ($q) => $q->where('u.study_program_id', $prodiId))
+            ->distinct()->orderBy('u.identity_number')
+            ->get(['u.id', 'u.identity_number', 'u.name', 'sp.code as prodi'])
+            ->all();
+
+        $label = "{$period->academic_year} {$period->semester}";
+        $rows = array_map(function ($s) use ($period, $label) {
+            $t = Transcript::for($s->id);
+            $sem = collect($t['semesters'])->firstWhere('periodId', $period->id);
+
+            return [$s->identity_number, $s->name, $s->prodi, $label, $sem['credits'] ?? 0, $sem['gpa'] ?? null, $sem['cumulativeCredits'] ?? 0, $sem['cumulativeGpa'] ?? null, count($t['deferred'])];
+        }, $students);
+        Audit::record('report.export', actor: $user, request: $request, objectType: 'report', objectId: $period->id, new: ['kind' => 'khs-rekap', 'prodiId' => $prodiId, 'rows' => count($rows)]);
+
+        $header = ['NIM', 'Nama', 'Prodi', 'Periode', 'SKS periode', 'IPS', 'SKS lulus kumulatif', 'IPK kumulatif', 'Nilai tunda'];
+
+        return CsvExport::response("rekap-khs-{$period->academic_year}-{$period->semester}", CsvExport::render($header, $rows));
     }
 
     private function programRow(StudyProgram $p, ?AcademicPeriod $period, bool $masking): array

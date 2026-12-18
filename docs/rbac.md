@@ -57,6 +57,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `user.manage` | | | | | ya | |  |  |
 | `audit.read` | | | | | ya | |  |  |
 | `report.view` | | | ya | ya | ya | ya | | ya |
+| `report.grades.export` | | | ya | ya | ya | | | |
 | `billing.manage` |  |  |  |  |  |  | ya |  |
 | `billing.own` | ya |  |  |  |  |  |  |  |
 | `billing.status` |  |  | ya | ya |  |  |  |  |
@@ -172,6 +173,7 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - `report.view` (Staf Akademik, Staf Prodi, Admin, Pimpinan): `GET /reports/overview`, hanya angka agregat per prodi dan periode, tidak ada data per orang. Staf Prodi hanya prodinya (prodi lain 404); Staf Akademik dan Admin lintas prodi; Mahasiswa dan Dosen 403.
 - Pimpinan hanya agregat: rata-rata, kelulusan, sebaran nilai, jumlah KRS, dan kelayakan ujian dari kelompok kurang dari 5 orang disamarkan (`suppressed`), supaya angka tidak dipakai mengenali individu. Staf dan Admin sudah berhak melihat data per orang lewat modulnya, jadi tidak disamarkan.
 - Setiap pembukaan laporan masuk audit (`report.view`).
+- `report.grades.export` (Admin, Staf Akademik, Staf Prodi): `GET /reports/grades/export`, rekap KHS per mahasiswa untuk satu periode (CSV). Data per orang, jadi Pimpinan dan Dekan 403; Staf Prodi hanya prodinya (prodi lain 404). Masuk audit `report.export`.
 - Tagihan (v1.22.0, role baru `staf_keuangan`): `billing.manage` (hanya Staf Keuangan) untuk tarif, tagihan, pembayaran, pembalikan, dan dispensasi KRS; `billing.own` (Mahasiswa) untuk `GET /billing/mine`, hanya tagihan terbit miliknya; `billing.status` (Staf Akademik, Staf Prodi) hanya status lunas atau belum tanpa nominal, Staf Prodi hanya prodinya (prodi lain 404); `billing.summary` (Staf Keuangan, Pimpinan) agregat per prodi, kelompok kurang dari 5 disamarkan untuk Pimpinan. Admin tidak punya akses data tagihan. Staf Keuangan hanya punya `master.read` selain izin tagihan, sehingga tidak melihat KRS, nilai, atau presensi. Pembayaran tidak pernah diubah atau dihapus; salah catat dikoreksi lewat pembalikan.
 - Registrasi ulang dan QRIS demo (v1.34.0): `registration.read` (Staf Akademik) daftar status registrasi periode aktif tanpa nominal; Mahasiswa melihat statusnya lewat `GET /registration/mine` (`billing.own`). `GET /billing/mine/{id}/qris` (`billing.own`) hanya untuk tagihan terbit milik sendiri (milik orang lain 404) dan tidak mengubah status bayar.
 - Bukti transfer (v1.52.0), tanpa izin baru: Mahasiswa (`billing.own`) melihat rekening (`GET /billing/mine/bank`), mengirim bukti ke tagihan terbit miliknya (`POST /billing/mine/{id}/proofs`), menarik bukti yang masih menunggu, dan mengunduh bukti miliknya; milik orang lain 404. Staf Keuangan (`billing.manage`) mendaftar, mengunduh, menerima, dan menolak bukti di `/billing/proofs`. Menerima membuat pembayaran lewat jalur pencatatan yang sama dengan pencatatan manual; nominal tidak boleh melebihi sisa tagihan.

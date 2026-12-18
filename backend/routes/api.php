@@ -323,6 +323,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/billing/status', [BillingController::class, 'status'])->middleware('permission:billing.status');
         Route::get('/billing/summary', [BillingController::class, 'summary'])->middleware('permission:billing.summary');
         Route::get('/reports/overview', [ReportController::class, 'overview'])->middleware('permission:report.view');
+        Route::get('/reports/grades/export', [ReportController::class, 'gradesExport'])->middleware(['permission:report.grades.export', 'throttle:20,1']);
 
         Route::middleware('permission:krs.own')->group(function () {
             Route::get('/krs/mine', [KrsController::class, 'mine']);

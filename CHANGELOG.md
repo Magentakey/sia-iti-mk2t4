@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.67.0 · Ekspor rekap KHS per prodi dan periode
+- **Fitur:** halaman **Laporan** mendapat tombol **Unduh rekap KHS (CSV)** untuk Admin, Staf Akademik, dan Staf Prodi. Satu baris per mahasiswa yang punya nilai terkunci pada periode terpilih: NIM, nama, prodi, periode, SKS dan IPS periode, SKS lulus dan IPK kumulatif, jumlah nilai tunda. Format CSV sama dengan ekspor lain (titik koma, desimal koma, BOM UTF-8, anti CSV injection).
+- **API:** `GET /reports/grades/export?periodId=&prodiId=` dengan izin baru `report.grades.export` dan throttle 20/menit. Tanpa `periodId` memakai periode aktif (tidak ada: 422); id periode atau prodi tidak dikenal 404. Staf Prodi hanya prodinya (`prodiId` prodi lain 404). Setiap unduhan masuk audit `report.export`. Tanpa migrasi.
+- **Izin:** Pimpinan dan Dekan tidak diberi karena berkas memuat data per orang (laporan mereka sengaja agregat dan disamarkan); Dosen dan Mahasiswa 403.
+- Asumsi (perlu disetujui tim): hanya mahasiswa dengan nilai terkunci pada periode itu yang dimuat; cakupan prodi mengikuti prodi mahasiswa, bukan prodi kelas; IPK dan SKS lulus memakai nilai terbaik per mata kuliah seperti KHS.
+- Tes: `ReportGradesExportTest` (baru, 4 tes: login dan matriks peran, isi CSV dan audit, cakupan Staf Prodi, filter prodi dan periode tidak valid). Lint 0 error, build lulus; Pint dan tes PHP belum dijalankan.
+
 ### 18/12/2026 · v1.66.0 · Tombol samakan jadwal ujian juga untuk Dosen pengampu
 - **Siapa yang bisa:** tombol **Samakan dengan pertemuan** (v1.65.0) kini dimiliki **Dosen pengampu**, **Staf Prodi** (prodinya), dan **Staf Akademik**. Sebelumnya hanya penyusun jadwal; Dosen tidak punya akses ubah jadwal sehingga tidak bisa memakainya. Dosen hanya melihat tombolnya pada kelas yang ia ampu (bukan kelas yang hanya ia awasi); Dosen lain, pengawas, dan Staf Prodi prodi lain dijawab 404.
 - **API:** `POST /class-offerings/{id}/exam-sessions/{kind}/align` (tanpa body) dengan izin baru `exam.schedule.align`. Mengubah tanggal jadwal menjadi tanggal pertemuan bertanda UTS/UAS; jam, ruang, dan pengawas tetap. Memakai logika simpan jadwal yang sama dengan `PUT`, sehingga tanggal lampau (422), bentrok ruang, pengawas, atau peserta (409), periode selesai (409), notifikasi, dan audit `exam.session.set` (ditambah `aligned: true`) tetap berlaku. 404 bila belum ada jadwal; 422 bila belum ada pertemuan bertanda; sudah sama dijawab 200 tanpa perubahan. Tanpa migrasi. Tombol di halaman kini memakai endpoint ini untuk semua role.

@@ -2079,6 +2079,29 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /reports/grades/export:
+    get:
+      tags: [Laporan]
+      operationId: exportReportGrades
+      summary: Unduh rekap KHS per mahasiswa untuk satu periode (CSV)
+      description: >
+        Satu baris per mahasiswa yang punya nilai terkunci pada periode: SKS dan IPS periode, SKS lulus dan IPK
+        kumulatif, jumlah nilai tunda. `periodId` kosong = periode aktif (tidak ada: 422); id periode atau prodi tidak
+        dikenal 404. Staf Prodi hanya prodinya (`prodiId` prodi lain 404). Pimpinan dan Dekan 403. Masuk audit `report.export`.
+      parameters:
+        - { name: periodId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+        - { name: prodiId, in: query, schema: { $ref: '#/components/schemas/Ulid' } }
+      responses:
+        '200':
+          description: Berkas CSV
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /billing/rates:
     get:
       tags: [Tagihan]
