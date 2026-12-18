@@ -44,7 +44,7 @@ class RoomRequest extends Model
 
     /**
      * Apakah dosen pengampu kelas sudah mendapat persetujuan memakai ruang ini pada tanggal dan jam itu lewat pengajuan
-     * ruang (membuka ketidakcocokan jenis atau pemilik ruang untuk satu pertemuan).
+     * ruang (membuka ketidakcocokan pemilik ruang untuk satu pertemuan).
      */
     public static function grants(ClassOffering $class, Room $room, string $date, int $start, int $end): bool
     {

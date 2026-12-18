@@ -61,8 +61,8 @@ class RoomController extends Controller
         }
 
         return Listing::respond($query->orderBy('code')->paginate(Listing::perPage($request)), function (Room $r) use ($forClass) {
-            // Untuk daftar per kelas: alasan ruang perlu diajukan dulu (jenis atau pemilik tidak cocok), null bila langsung bisa dipakai.
-            $need = $forClass ? (ScheduleRules::roomTypeMismatch($r, $forClass->course) ?? ScheduleRules::roomOwnerMismatch($r, $forClass)) : null;
+            // Untuk daftar per kelas: alasan ruang perlu diajukan dulu (pemilik ruang bukan prodi kelas), null bila langsung bisa dipakai.
+            $need = $forClass ? ScheduleRules::roomOwnerMismatch($r, $forClass) : null;
 
             return $this->item($r) + ($forClass ? ['needsRequest' => $need !== null, 'requestReason' => $need] : []);
         });

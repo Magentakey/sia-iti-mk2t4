@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 19/12/2026 · v1.73.5 · Jenis ruang (teori/lab) tidak lagi memblokir ganti ruang
+- Pemblokiran karena jenis ruang tidak cocok (mis. lab untuk mata kuliah teori) dihapus: ruang lab bisa langsung dipilih tanpa pengajuan, baik di `PATCH /class-meetings/{id}` maupun `GET /rooms?classId=` (`needsRequest` kini hanya benar bila ruang milik prodi lain).
+- Yang tetap berlaku: bentrok tanggal dan jam (kelas, ujian, kegiatan; pesan menyebut siapa dan jamnya), kapasitas, ruang aktif, dan pemilik ruang. Ruang prodi lain tetap butuh pengajuan yang disetujui, hanya untuk tanggal dan jam yang diajukan.
+- Tes: `MeetingPlanTest` (tes lab diganti: lab langsung bisa dipakai; tes pengajuan dan tombol terapkan kini memakai ruang prodi lain dan disetujui Staf Prodi pemilik). Tes PHP belum dijalankan.
+
 ### 19/12/2026 · v1.73.4 · Ruang yang perlu pengajuan diblokir lagi, tombol terapkan memindah hari
 - **Membatalkan v1.73.3:** ruang yang jenisnya tidak cocok (mis. lab untuk mata kuliah teori) kembali wajib pengajuan yang disetujui; popup Ajukan ruang, label "perlu diajukan", `needsRequest`, dan tombol Terapkan ke pertemuan kembali.
 - **Izin hanya untuk periode pengajuan:** pengajuan disetujui membuka ruang itu hanya pada tanggal dan jam yang diajukan. Ganti hari ke ruang yang sama di tanggal atau jam lain tetap ditolak dan butuh pengajuan baru.

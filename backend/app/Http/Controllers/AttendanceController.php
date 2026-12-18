@@ -193,11 +193,8 @@ class AttendanceController extends Controller
                 if (! $room || $room->status !== 'aktif' || $room->capacity < $class->quota) {
                     throw ValidationException::withMessages(['roomId' => 'Ruang tidak ditemukan, tidak aktif, atau kapasitasnya kurang dari kuota kelas.']);
                 }
-                // Jenis atau pemilik ruang tidak cocok boleh dilewati bila pengajuan ruang dosen untuk jam ini sudah disetujui.
+                // Jenis ruang (teori/lab) tidak diperiksa. Pemilik ruang (prodi lain) boleh dilewati bila pengajuan dosen untuk jam ini sudah disetujui.
                 if (! RoomRequest::grants($class, $room, $input['date'], $start, $end)) {
-                    if ($mismatch = ScheduleRules::roomTypeMismatch($room, $class->course)) {
-                        throw ValidationException::withMessages(['roomId' => $mismatch.' Ajukan ruang ini lewat Pengajuan ruang agar bisa dipakai.']);
-                    }
                     if ($owner = ScheduleRules::roomOwnerMismatch($room, $class, $input['date'])) {
                         throw ValidationException::withMessages(['roomId' => $owner]);
                     }
