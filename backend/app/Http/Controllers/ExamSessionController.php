@@ -52,14 +52,15 @@ class ExamSessionController extends Controller
             ->whereIn('i.class_id', $ids)->whereIn('k.status', Krs::HOLDING)
             ->groupBy('i.class_id')->selectRaw('i.class_id, count(*) as n')->pluck('n', 'class_id');
 
-        $items = $classes->map(function (ClassOffering $c) use ($sessions, $counts, $user) {
+        $markers = ClassMeeting::where('exam_type', $kind)->whereNull('cancelled_at')->whereIn('class_id', $ids)->get()->keyBy('class_id');
+        $items = $classes->map(function (ClassOffering $c) use ($sessions, $counts, $user, $markers) {
             $s = $sessions->get($c->id);
 
             return [
                 'id' => $c->id, 'classId' => $c->id, 'courseCode' => $c->course?->code, 'courseName' => $c->course?->name, 'className' => $c->name,
                 'lecturerName' => $c->lecturer?->name, 'participants' => (int) ($counts[$c->id] ?? 0),
                 'isLecturer' => $c->lecturer_id === $user->id, 'isProctor' => $s?->proctor_id === $user->id,
-                'session' => $s?->toPayload(),
+                'session' => $s?->toPayload(), 'markerWarning' => $this->markerWarning($s, $markers->get($c->id)),
             ];
         })->sortBy(fn ($r) => [$r['session'] === null ? 1 : 0, $r['session']['date'] ?? '', $r['session']['startTime'] ?? '', $r['courseCode']])->values();
 
@@ -173,8 +174,9 @@ class ExamSessionController extends Controller
             $oldProctor = $existing?->proctor_id;
             $session = $existing ?? new ExamSession(['class_id' => $class->id, 'kind' => $kind]);
             $session->fill(['exam_date' => $input['examDate'], 'start_minute' => $start, 'end_minute' => $end, 'room_id' => $room?->id, 'proctor_id' => $proctor?->id]);
+            $marker = fn () => $this->markerWarning($session, ClassMeeting::where('class_id', $class->id)->where('exam_type', $kind)->whereNull('cancelled_at')->first());
             if ($existing !== null && $session->snapshot() === $old) {
-                return ApiResponse::success($session->load(['room', 'proctor'])->toPayload(), 'Tidak ada perubahan.');
+                return ApiResponse::success($session->load(['room', 'proctor'])->toPayload() + ['markerWarning' => $marker()], 'Tidak ada perubahan.');
             }
             $session->save();
             ExamNotice::saved($class, $session, $oldProctor, $existing === null);
@@ -183,7 +185,7 @@ class ExamSessionController extends Controller
                 old: $old, new: $session->snapshot() + ['classId' => $class->id, 'kind' => $kind],
             );
 
-            return ApiResponse::success($session->load(['room', 'proctor'])->toPayload(), 'Jadwal ujian disimpan.', $existing === null ? 201 : 200);
+            return ApiResponse::success($session->load(['room', 'proctor'])->toPayload() + ['markerWarning' => $marker()], 'Jadwal ujian disimpan.', $existing === null ? 201 : 200);
         });
     }
 
@@ -205,6 +207,16 @@ class ExamSessionController extends Controller
 
             return ApiResponse::success(null, 'Jadwal ujian dihapus.');
         });
+    }
+
+    /** Peringatan bila penanda UTS/UAS di pertemuan jatuh pada tanggal lain dari jadwal ujian; hanya informasi, tidak menolak. */
+    private function markerWarning(?ExamSession $session, ?ClassMeeting $marker): ?array
+    {
+        if ($session === null || $marker === null || $marker->meeting_date->format('Y-m-d') === $session->exam_date->format('Y-m-d')) {
+            return null;
+        }
+
+        return ['meetingNumber' => (int) $marker->number, 'meetingDate' => $marker->meeting_date->format('Y-m-d'), 'examDate' => $session->exam_date->format('Y-m-d')];
     }
 
     private function minutes(string $hhmm): int

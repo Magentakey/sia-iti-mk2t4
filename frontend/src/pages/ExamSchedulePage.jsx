@@ -34,12 +34,13 @@ export default function ExamSchedulePage() {
     setErrors({});
     const f = edit.form;
     try {
-      await api(`/class-offerings/${edit.row.classId}/exam-sessions/${kind}`, {
+      const res = await api(`/class-offerings/${edit.row.classId}/exam-sessions/${kind}`, {
         method: 'PUT',
         body: { examDate: f.examDate, startTime: f.startTime, endTime: f.endTime, roomId: f.roomId || null, proctorId: f.proctorId || null },
       });
       setEdit(null);
-      setNotice('Jadwal ujian disimpan. Peserta, dosen, dan pengawas diberi notifikasi.');
+      const w = res.data?.markerWarning;
+      setNotice(`Jadwal ujian disimpan. Peserta, dosen, dan pengawas diberi notifikasi.${w ? ` Peringatan: penanda ${kind.toUpperCase()} di pertemuan ${w.meetingNumber} bertanggal ${fmtDay(w.meetingDate)}, tidak sama dengan jadwal ujian.` : ''}`);
       setTick((t) => t + 1);
     } catch (err) {
       const det = err.payload?.error?.details || {};
@@ -66,7 +67,7 @@ export default function ExamSchedulePage() {
     { key: 'courseName', header: 'Mata kuliah', render: (r) => `${r.courseName} (${r.className})` },
     { key: 'lecturerName', header: 'Dosen', render: (r) => r.lecturerName || '-' },
     { key: 'participants', header: 'Peserta', num: true },
-    { key: 'date', header: 'Tanggal', render: (r) => (r.session ? fmtDay(r.session.date) : <Badge tone="warning">Belum dijadwalkan</Badge>) },
+    { key: 'date', header: 'Tanggal', render: (r) => (r.session ? (<>{fmtDay(r.session.date)}{r.markerWarning && <div><Badge tone="warning">{`Penanda ${kind.toUpperCase()} di pertemuan ${r.markerWarning.meetingNumber} (${fmtDay(r.markerWarning.meetingDate)})`}</Badge></div>}</>) : <Badge tone="warning">Belum dijadwalkan</Badge>) },
     { key: 'time', header: 'Jam', render: (r) => (r.session ? `${r.session.startTime}-${r.session.endTime}` : '-') },
     { key: 'room', header: 'Ruang', render: (r) => r.session?.roomCode || '-' },
     { key: 'proctor', header: 'Pengawas', render: (r) => r.session?.proctorName || '-' },
@@ -90,7 +91,7 @@ export default function ExamSchedulePage() {
       <PageHeader title="Jadwal ujian" subtitle={d?.period ? `Periode ${d.period.label}. Tanggal, jam, ruang, dan pengawas UTS/UAS per kelas.` : 'Tanggal, jam, ruang, dan pengawas UTS/UAS per kelas.'} />
       <div className="toolbar no-print"><Select label="Jenis ujian" value={kind} onChange={(e) => setParams({ kind: e.target.value })} options={[{ value: 'uts', label: 'UTS' }, { value: 'uas', label: 'UAS' }]} /><Button variant="secondary" onClick={() => setShowFull(true)}>Jadwal lengkap {kind.toUpperCase()}</Button></div>
       {error && <Alert>{error}</Alert>}
-      {notice && <Alert tone="success">{notice}</Alert>}
+      {notice && <Alert tone={notice.includes('Peringatan:') ? 'warning' : 'success'}>{notice}</Alert>}
       {d && !d.period && <Alert tone="warning">Belum ada periode aktif.</Alert>}
       <DataTable columns={columns} rows={d?.items || []} loading={!d && !error} empty="Belum ada kelas pada periode aktif." />
       {edit && (

@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.64.0 · Peringatan penanda UTS/UAS tidak sama dengan jadwal ujian
+- **Peringatan:** bila pertemuan kelas yang bertanda UTS atau UAS (v1.57.0) jatuh pada tanggal yang berbeda dari jadwal ujian kelas itu, halaman **Jadwal ujian** menampilkan lencana peringatan di kolom Tanggal (nomor dan tanggal pertemuan bertanda), dan setelah menyimpan muncul peringatan kuning. Hanya informasi: jadwal tetap tersimpan dan penanda tidak diubah otomatis; tidak ada tombol sesuaikan.
+- **API:** `markerWarning` (`meetingNumber`, `meetingDate`, `examDate`, atau `null`) pada tiap item `GET /exam-sessions` dan pada respons `PUT .../exam-sessions/{kind}`. Pertemuan yang dibatalkan tidak dihitung; kelas tanpa penanda atau tanpa jadwal tidak diperingatkan. Tanpa migrasi dan tanpa izin baru.
+- Asumsi (perlu disetujui tim): peringatan hanya bila penanda ada dan tanggalnya berbeda; pertemuan biasa pada tanggal ujian tidak diperingatkan; jadwal lengkap (termasuk Mahasiswa) tidak menampilkan peringatan.
+- Tes: `ExamMarkerWarningTest` (baru, 5 tes). Lint 0 error, build lulus; Pint dan tes PHP belum dijalankan.
+
 ### 18/12/2026 · v1.63.0 · Jadwal ujian lengkap untuk Mahasiswa
 - **Tampilan:** halaman **Ujian UTS/UAS** Mahasiswa mendapat tombol **Jadwal lengkap UTS/UAS** (jendela yang sama dengan halaman Jadwal ujian, dipisah ke `ExamFullScheduleModal`). Mahasiswa melihat semua mata kuliah prodinya, tidak hanya kelas yang ia ambil.
 - **Izin:** izin baru `exam.schedule.full` (Mahasiswa, Dosen, Staf Akademik, Staf Prodi, Admin) menggantikan `exam.schedule.read` pada `GET /exam-sessions/full`. Izin lama sengaja tidak dibuka untuk Mahasiswa karena daftar `GET /exam-sessions` memuat jumlah peserta dan data penyusunan. Mahasiswa terikat prodinya (`programId` diabaikan); tanpa prodi mendapat daftar kosong. Tanpa migrasi.
