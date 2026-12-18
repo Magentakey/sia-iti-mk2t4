@@ -84,3 +84,15 @@ php artisan db:seed --class=DemoRamaiSeeder
 - **Lainnya:** notifikasi (sebagian belum dibaca) untuk semua mahasiswa aktif, tujuh pengumuman untuk semua peran, dan enam kegiatan akademik baru (cuti, workshop, sidang, beasiswa, yudisium, wisuda).
 - **Belum ada data presensi:** pertemuan periode aktif baru mulai Januari 2027, jadi tidak ada pertemuan selesai untuk diisi. Status "Ditahan" (presensi di bawah 75%) baru terlihat setelah pertemuan berjalan.
 - Akun ramai tidak ada di daftar pindah akun demo (`docs/demo-switch.md`); masuk biasa dengan kata sandi di atas.
+
+## Kelas ramai: peserta, tugas per pertemuan, dan kiriman (v1.51.0)
+Opsional, terpisah dari DemoSeeder dan aman dijalankan ulang (tidak menggandakan data). Dijalankan setelah `php artisan db:seed`, boleh sebelum atau sesudah `DemoRamaiSeeder`:
+
+```bat
+php artisan db:seed --class=DemoKelasSeeder
+```
+
+- **Peserta:** setiap kelas periode aktif yang punya dosen diisi sampai paling sedikit 6 peserta (kuota tidak terlampaui) dari akun `mhsklsti01` sampai `mhsklsti12` (TI) dan `mhsklssi01` sampai `mhsklssi12` (SI), sandi `password`, KRS disetujui. Satu akun bisa memegang banyak kelas, jadi jadwalnya bisa bentrok; itu disengaja untuk uji tampilan.
+- **Tugas:** 10 tugas per kelas, ditempel di pertemuan 1, 2, 3, 4, 6, 7, 9, 11, 13, 15 (judul `Tugas P{nomor}: ...`). Bobot 3, 3, 4, 4, 5, 5, 6, 6, 0, 0 (dua terakhir berbobot 0 untuk menguji komponen tugas). Tenggat dari 40 hari lalu sampai 24 hari ke depan; tugas bernomor genap dalam urutan (ke-2, 4, ...) boleh terlambat. Kelas tanpa jadwal (kurang dari 16 pertemuan) dilewati.
+- **Kiriman:** enam kondisi peserta berdasarkan urutan di kelas (modulo 6): rajin dan dinilai tinggi; sering telat (kiriman setelah tenggat); setengah-setengah; tidak pernah kirim; kirim tetapi belum dinilai; nilai campuran dengan beberapa tugas kosong. Tidak semua sel terisi. Nilai hanya ada pada tugas yang tenggatnya sudah lewat. Riwayat kiriman (log) ikut dibuat.
+

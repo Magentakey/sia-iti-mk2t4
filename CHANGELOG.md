@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.51.0 · Seeder kelas ramai: peserta, tugas per pertemuan, dan kiriman
+- **`DemoKelasSeeder` (baru, opsional):** `php artisan db:seed --class=DemoKelasSeeder`. Aman dijalankan ulang. Tidak dipanggil oleh `DatabaseSeeder`, jadi tes dan produksi tidak terpengaruh.
+- **Peserta:** setiap kelas periode aktif berdosen diisi sampai paling sedikit 6 peserta (menghormati kuota) dari 24 akun baru (`mhsklsti01-12`, `mhsklssi01-12`, sandi `password`) dengan KRS disetujui.
+- **Tugas:** 10 tugas per kelas di pertemuan 1, 2, 3, 4, 6, 7, 9, 11, 13, 15, bobot 0-10 (dua terakhir berbobot 0), tenggat dari masa lalu sampai masa depan, sebagian boleh terlambat.
+- **Kiriman:** enam kondisi peserta (rajin, sering telat, setengah-setengah, tidak pernah kirim, belum dinilai, nilai campuran) lengkap dengan riwayat kiriman; sengaja tidak penuh.
+- Dokumen: `docs/demo-data.md` bagian baru. Tanpa tes (data demo saja) dan tanpa migrasi. Belum dijalankan di sandbox karena PHP tidak ada.
+
 ### 18/12/2026 · v1.50.0 · Ganti hari dari kalender pembelajaran dan bobot tugas 0-10
 - **Ganti hari di kalender:** Dosen pengampu membuka pertemuan di kalender pembelajaran (halaman Jadwal) lalu menekan **Ganti hari** untuk memindahkan pertemuan itu: tanggal baru (nama hari ditampilkan), jam mulai, jam selesai (otomatis mulai + SKS x 50 menit, tetap bisa diubah), dan alasan. Memakai `PATCH /class-meetings/{id}` yang sama dengan halaman presensi, jadi semua aturan lama berlaku (bentrok, libur, presensi tercatat butuh alasan, pertemuan lain tidak bergeser, mahasiswa diberi tahu). Mahasiswa tidak melihat tombol ini. Kalender langsung diperbarui.
 - **Bobot tugas 0-10:** rentang bobot tugas kini 0 sampai 10 (sebelumnya 1-10). Tugas baru yang bobotnya tidak diisi bernilai **0**. Kolom bobot punya placeholder `0 = tidak dinilai` dan keterangan bahwa bobot 0 tidak masuk perhitungan nilai komponen tugas.
