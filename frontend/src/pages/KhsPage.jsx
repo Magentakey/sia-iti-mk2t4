@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { DownloadSimple } from '@phosphor-icons/react';
 import { api } from '../api';
 import { Alert, Badge, Button, DataTable, PageHeader, Select } from '../components/ui';
+import { downloadFile } from './billingShared';
 import { fmtScore } from './gradeShared';
 
 /**
@@ -62,6 +64,7 @@ export default function KhsPage() {
         <Button role="tab" aria-selected={tab === 'khs'} variant={tab === 'khs' ? 'primary' : 'secondary'} onClick={() => setTab('khs')}>KHS per semester</Button>
         <Button role="tab" aria-selected={tab === 'transkrip'} variant={tab === 'transkrip' ? 'primary' : 'secondary'} onClick={() => setTab('transkrip')}>Transkrip lengkap</Button>
         <Button variant="secondary" onClick={() => window.print()}>Cetak / simpan PDF</Button>
+        <Button variant="secondary" icon={DownloadSimple} disabled={!data || data.semesters.length === 0} onClick={() => downloadFile('/grades/mine/export', 'khs.csv').catch((err) => setError(err.message))}>Unduh CSV</Button>
       </div>
       {data && data.semesters.length === 0 && <Alert tone="info">Belum ada nilai yang dikunci.</Alert>}
 

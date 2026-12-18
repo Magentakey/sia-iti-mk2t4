@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.58.0 · Ekspor KHS dan rekap nilai (CSV)
+- **Tombol unduh:** halaman **Nilai** Mahasiswa mendapat **Unduh CSV** (KHS per semester dengan IPS dan IPK kumulatif). Halaman nilai kelas (Dosen, Staf Prodi, Staf Akademik, Admin) mendapat **Unduh rekap CSV** (NIM, nama, tiap komponen, nilai akhir, huruf, bobot, status Final, Pratinjau, atau Belum lengkap).
+- **Format:** CSV UTF-8 dengan BOM, pemisah titik koma, desimal koma, supaya langsung terbuka benar di Excel berlokal Indonesia. Sel berawalan `=`, `+`, `-`, `@` diberi apostrof (cegah CSV injection).
+- **API:** `GET /class-offerings/{id}/grades/export`, `GET /grades/mine/export`, `GET /students/{id}/transcript/export`. Memakai izin yang sudah ada (`grade.class.read`, `grade.own`, `grade.student.read`) dan cakupan data yang sama dengan endpoint JSON-nya (di luar cakupan 404). Dibatasi 20 per menit. Audit `grade.export` untuk rekap kelas dan KHS mahasiswa lain (KHS sendiri tidak diaudit). Tanpa migrasi atau izin baru.
+- Asumsi (perlu disetujui tim): format CSV saja (belum Excel `.xlsx` atau PDF dari server); KHS mahasiswa untuk peninjau belum punya tombol di antarmuka (baru lewat API); KHS CSV mengikuti aturan tampilan, jadi nilai tertahan EDOM tidak ikut.
+- Tes: `GradeExportTest` (baru, 10 tes: login, matriks peran, rekap pratinjau, rekap final, cakupan 404 rekap, KHS sendiri, KHS kosong, tidak bocor ke mahasiswa lain, KHS peninjau dan audit, cakupan 404 KHS) dan `CsvExportTest` (unit, 4 tes). Lint 0 error, build lulus; Pint dan tes PHP belum dijalankan.
+
 ### 18/12/2026 · v1.57.0 · Notifikasi penanda ujian
 - **Penanda UTS/UAS:** saat pertemuan ditandai UTS atau UAS (`PATCH /class-meetings/{id}/exam`), seluruh peserta kelas (KRS menahan kursi) diberi notifikasi `pembelajaran` berisi pertemuan, tanggal, jam, dan ruang. Penanda yang dipindah ke pertemuan lain menyebut pertemuan sebelumnya; penanda yang dilepas diberitahukan juga (tanggal ujian belum ditetapkan). Dosen pengampu ikut diberi tahu bila yang menandai Staf Akademik atau Staf Prodi. Menandai ulang dengan jenis yang sama tidak mengirim apa pun.
 - **Pindah pertemuan ujian:** judul dan isi notifikasi jadwal berubah, jadwal bentrok, dan jadwal mengajar berubah kini memuat label **(UTS)** atau **(UAS)** bila pertemuan itu penanda ujian.

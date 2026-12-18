@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Lock, Plus, Trash } from '@phosphor-icons/react';
+import { DownloadSimple, Lock, Plus, Trash } from '@phosphor-icons/react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { Alert, Badge, Button, Input, Modal, PageHeader } from '../components/ui';
+import { downloadFile } from './billingShared';
 import { firstErrors, fmtScore } from './gradeShared';
 
 const MAX_COMPONENTS = 8;
@@ -110,7 +111,14 @@ export default function GradeEntryPage() {
       <PageHeader
         title={`Nilai ${data.courseCode} kelas ${data.className}`}
         subtitle={`${data.courseName} · ${data.credits} SKS · ${data.students.length} peserta`}
-        actions={data.locked ? <Badge tone="success">Terkunci</Badge> : <Badge tone="warning">Belum dikunci</Badge>}
+        actions={(
+          <>
+            {data.locked ? <Badge tone="success">Terkunci</Badge> : <Badge tone="warning">Belum dikunci</Badge>}
+            {data.students.length > 0 && (
+              <Button variant="secondary" icon={DownloadSimple} type="button" onClick={() => downloadFile(`/class-offerings/${classId}/grades/export`, `rekap-${data.courseCode}-${data.className}.csv`).catch((err) => setError(err.message))}>Unduh rekap CSV</Button>
+            )}
+          </>
+        )}
       />
       <p className="t-body"><Link to="/nilai">Kembali ke daftar kelas</Link></p>
       {error && <Alert>{error}</Alert>}

@@ -1518,6 +1518,63 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /class-offerings/{id}/grades/export:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Nilai]
+      operationId: exportClassGrades
+      summary: Unduh rekap nilai satu kelas (CSV)
+      description: >
+        Kolom NIM, Nama, tiap komponen, Nilai akhir, Huruf, Bobot, Status (Final, Pratinjau, atau Belum lengkap).
+        Cakupan sama dengan `GET /class-offerings/{id}/grades`; di luar cakupan 404. Dibatasi 20 per menit. Audit `grade.export`.
+      responses:
+        '200':
+          description: Berkas CSV (UTF-8 dengan BOM, pemisah titik koma, desimal koma)
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /grades/mine/export:
+    get:
+      tags: [Nilai]
+      operationId: exportMyTranscript
+      summary: Unduh KHS saya (CSV, Mahasiswa)
+      description: >
+        Satu baris per mata kuliah per semester beserta IPS dan IPK kumulatif. Isinya sama dengan `GET /grades/mine`
+        (nilai yang tertahan EDOM tidak ikut). Dibatasi 20 per menit. Tidak diaudit karena data sendiri.
+      responses:
+        '200':
+          description: Berkas CSV (UTF-8 dengan BOM, pemisah titik koma, desimal koma)
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /students/{id}/transcript/export:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Nilai]
+      operationId: exportStudentTranscript
+      summary: Unduh KHS satu mahasiswa (CSV)
+      description: >
+        Format sama dengan `GET /grades/mine/export`. Cakupan peninjau sama dengan `GET /students/{id}/transcript`;
+        di luar cakupan 404. Dibatasi 20 per menit. Audit `grade.export`.
+      responses:
+        '200':
+          description: Berkas CSV (UTF-8 dengan BOM, pemisah titik koma, desimal koma)
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /grade-corrections:
     get:
       tags: [Nilai]

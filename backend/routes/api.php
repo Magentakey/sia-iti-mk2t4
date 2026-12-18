@@ -208,6 +208,7 @@ Route::prefix('v1')->group(function () {
         });
         // Nilai (v1.17.0). Dosen pengampu mengelola nilai kelasnya; relasi dicek di controller.
         Route::get('/class-offerings/{id}/grades', [GradeController::class, 'show'])->middleware('permission:grade.class.read');
+        Route::get('/class-offerings/{id}/grades/export', [GradeController::class, 'exportClass'])->middleware(['permission:grade.class.read', 'throttle:20,1']);
         Route::middleware('permission:grade.manage')->group(function () {
             Route::get('/class-offerings/{id}/assignment-scores', [AssignmentSubmissionController::class, 'scores']);
             Route::put('/class-offerings/{id}/grade-components', [GradeController::class, 'saveComponents']);
@@ -216,7 +217,9 @@ Route::prefix('v1')->group(function () {
         });
         Route::post('/class-offerings/{id}/grades/unlock', [GradeController::class, 'unlock'])->middleware('permission:grade.unlock');
         Route::get('/grades/mine', [GradeController::class, 'mine'])->middleware('permission:grade.own');
+        Route::get('/grades/mine/export', [GradeController::class, 'mineExport'])->middleware(['permission:grade.own', 'throttle:20,1']);
         Route::get('/students/{id}/transcript', [GradeController::class, 'transcript'])->middleware('permission:grade.student.read');
+        Route::get('/students/{id}/transcript/export', [GradeController::class, 'transcriptExport'])->middleware(['permission:grade.student.read', 'throttle:20,1']);
         Route::get('/grade-corrections', [GradeCorrectionController::class, 'index'])->middleware('permission:grade.correction.read');
         Route::post('/grade-corrections', [GradeCorrectionController::class, 'store'])->middleware('permission:grade.correct');
         Route::post('/grade-corrections/{id}/decision', [GradeCorrectionController::class, 'decision'])->middleware('permission:grade.correction.decide');

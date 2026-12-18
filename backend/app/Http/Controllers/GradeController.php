@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\AcademicRelations;
 use App\Support\ApiResponse;
 use App\Support\Audit;
+use App\Support\CsvExport;
 use App\Support\GradeScale;
 use App\Support\Notifier;
 use App\Support\ProgramScope;
@@ -259,8 +260,56 @@ class GradeController extends Controller
     /** KHS satu mahasiswa untuk peninjau yang berhak (Dosen PA, Kaprodi, Staf Prodi prodinya, Staf Akademik, Admin). */
     public function transcript(Request $request, string $id): JsonResponse
     {
+        $student = $this->viewableStudent($request->user(), $id);
+
+        return ApiResponse::success(['studentId' => $student->id, 'studentName' => $student->name, 'studentIdentity' => $student->identity_number] + Transcript::for($student));
+    }
+
+    /** Unduh KHS saya (CSV). Isinya sama dengan tampilan: nilai tertahan EDOM tidak ikut. */
+    public function mineExport(Request $request)
+    {
+        $user = $request->user();
+
+        return CsvExport::response("khs-{$user->identity_number}", $this->khsCsv(Transcript::for($user, true)));
+    }
+
+    /** Unduh KHS satu mahasiswa (CSV) untuk peninjau yang berhak; cakupannya sama dengan transcript(). */
+    public function transcriptExport(Request $request, string $id)
+    {
+        $student = $this->viewableStudent($request->user(), $id);
+        Audit::record('grade.export', actor: $request->user(), request: $request, objectType: 'user', objectId: $student->id, new: ['kind' => 'khs']);
+
+        return CsvExport::response("khs-{$student->identity_number}", $this->khsCsv(Transcript::for($student)));
+    }
+
+    /** Unduh rekap nilai satu kelas (CSV). Cakupannya sama dengan show(). */
+    public function exportClass(Request $request, string $id)
+    {
+        $class = ClassOffering::with(['course', 'lockedBy'])->findOrFail($id);
+        $this->assertCanSee($request->user(), $class);
+        $p = $this->payload($class, $request->user());
+        Audit::record('grade.export', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id, new: ['kind' => 'rekap', 'rows' => count($p['students'])]);
+
+        $header = array_merge(['NIM', 'Nama'], array_column($p['components'], 'name'), ['Nilai akhir', 'Huruf', 'Bobot', 'Status']);
+        $rows = array_map(function (array $s) use ($p) {
+            $status = $p['locked'] ? 'Final' : ($s['finalScore'] === null ? 'Belum lengkap' : 'Pratinjau');
+
+            return array_merge(
+                [$s['studentIdentity'], $s['studentName']],
+                array_map(fn ($c) => $s['scores'][$c['id']] ?? null, $p['components']),
+                [$s['finalScore'], $s['letter'], $s['points'], $status],
+            );
+        }, $p['students']);
+
+        return CsvExport::response("rekap-{$p['courseCode']}-{$p['className']}", CsvExport::render($header, $rows));
+    }
+
+    // ---- Bantu ----
+
+    /** Mahasiswa yang boleh dilihat peninjau (di luar cakupan 404, sama seperti tidak ada). */
+    private function viewableStudent(User $viewer, string $id): User
+    {
         $student = User::where('role', Role::Mahasiswa->value)->findOrFail($id);
-        $viewer = $request->user();
 
         $allowed = match ($viewer->role) {
             Role::StafAkademik, Role::Admin => true,
@@ -272,10 +321,22 @@ class GradeController extends Controller
             throw new ModelNotFoundException;
         }
 
-        return ApiResponse::success(['studentId' => $student->id, 'studentName' => $student->name, 'studentIdentity' => $student->identity_number] + Transcript::for($student));
+        return $student;
     }
 
-    // ---- Bantu ----
+    /** KHS per semester: satu baris per mata kuliah, IPS dan IPK kumulatif diulang di tiap baris semester. */
+    private function khsCsv(array $t): string
+    {
+        $header = ['Periode', 'Kode', 'Mata kuliah', 'Kelas', 'SKS', 'Nilai', 'Huruf', 'Bobot', 'IPS', 'IPK kumulatif'];
+        $rows = [];
+        foreach ($t['semesters'] as $sem) {
+            foreach ($sem['courses'] as $c) {
+                $rows[] = [$sem['label'], $c['courseCode'], $c['courseName'], $c['className'], $c['credits'], $c['finalScore'], $c['letter'], $c['points'], $sem['gpa'], $sem['cumulativeGpa']];
+            }
+        }
+
+        return CsvExport::render($header, $rows);
+    }
 
     private function locked(): JsonResponse
     {
