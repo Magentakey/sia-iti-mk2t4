@@ -197,6 +197,7 @@ Route::prefix('v1')->group(function () {
             Route::patch('/study-programs/{id}', [StudyProgramController::class, 'update']);
         });
         Route::put('/study-programs/{id}/head', [StudyProgramHeadController::class, 'update'])->middleware('permission:study_program.head');
+        Route::get('/rooms/{id}/day', [RoomController::class, 'day'])->middleware('permission:room.schedule');
         Route::middleware('permission:room.write')->group(function () {
             Route::post('/rooms', [RoomController::class, 'store']);
             Route::patch('/rooms/{id}', [RoomController::class, 'update']);

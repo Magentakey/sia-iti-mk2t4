@@ -194,6 +194,9 @@ class AttendanceController extends Controller
                 if ($mismatch = ScheduleRules::roomTypeMismatch($room, $class->course)) {
                     throw ValidationException::withMessages(['roomId' => $mismatch]);
                 }
+                if ($owner = ScheduleRules::roomOwnerMismatch($room, $class)) {
+                    throw ValidationException::withMessages(['roomId' => $owner]);
+                }
             }
             // Kelas dengan pertemuan terjadwal: nomor tidak harus urut waktu (mis. Senin pindah ke Selasa minggu depan).
             $planned = $this->hasPlan($class->id);

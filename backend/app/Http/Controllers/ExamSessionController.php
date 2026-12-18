@@ -17,6 +17,7 @@ use App\Support\Audit;
 use App\Support\ExamNotice;
 use App\Support\MeetingChange;
 use App\Support\ProgramScope;
+use App\Support\ScheduleRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +71,7 @@ class ExamSessionController extends Controller
             'period' => ['id' => $period->id, 'label' => "{$period->academic_year} {$period->semester}"], 'kind' => $kind, 'canManage' => $manage,
             'items' => $items,
             'options' => $manage ? [
-                'rooms' => Room::where('status', 'aktif')->orderBy('code')->get(['id', 'code', 'name', 'capacity', 'type'])->map(fn ($r) => ['id' => $r->id, 'code' => $r->code, 'name' => $r->name, 'capacity' => (int) $r->capacity, 'type' => $r->type])->all(),
+                'rooms' => Room::with('studyProgram:id,code')->where('status', 'aktif')->orderBy('code')->get()->map(fn ($r) => ['id' => $r->id, 'code' => $r->code, 'name' => $r->name, 'capacity' => (int) $r->capacity, 'type' => $r->type, 'studyProgramId' => $r->study_program_id, 'studyProgramCode' => $r->studyProgram?->code])->all(),
                 'proctors' => User::where('role', Role::Dosen->value)->where('status', 'aktif')->orderBy('name')->get(['id', 'name'])->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->all(),
             ] : null,
         ]);
@@ -218,6 +219,9 @@ class ExamSessionController extends Controller
             if (! empty($input['roomId'])) {
                 $room = Room::whereKey($input['roomId'])->where('status', 'aktif')->first()
                     ?? throw ValidationException::withMessages(['roomId' => 'Ruang tidak ditemukan atau tidak aktif.']);
+                if ($owner = ScheduleRules::roomOwnerMismatch($room, $class)) {
+                    throw ValidationException::withMessages(['roomId' => $owner]);
+                }
             }
             $proctor = null;
             if (! empty($input['proctorId'])) {

@@ -522,13 +522,20 @@ paths:
         - name: status
           in: query
           schema: { type: string, enum: [aktif, nonaktif] }
+        - name: type
+          in: query
+          schema: { type: string, enum: [teori, lab] }
+        - name: studyProgramId
+          in: query
+          description: "`umum` untuk ruang tanpa pemilik, atau id prodi pemilik"
+          schema: { type: string }
       responses:
         '200': { $ref: '#/components/responses/RoomList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [Master data]
       operationId: createRoom
-      summary: Tambah ruang (Staf Akademik, Admin)
+      summary: Tambah ruang (Staf Akademik, Staf Prodi, Admin). Staf Prodi otomatis pemilik prodinya, prodi lain 403.
       requestBody:
         required: true
         content:
@@ -554,7 +561,7 @@ paths:
     patch:
       tags: [Master data]
       operationId: updateRoom
-      summary: Ubah ruang (Staf Akademik, Admin). Tidak ada hapus, pakai status nonaktif.
+      summary: Ubah ruang. Admin semua; Staf Akademik ruang umum; Staf Prodi ruang umum dan prodinya; selain itu 403. Tidak ada hapus, pakai status nonaktif.
       requestBody:
         required: true
         content:
@@ -562,6 +569,53 @@ paths:
             schema: { $ref: '#/components/schemas/RoomInput' }
       responses:
         '200': { $ref: '#/components/responses/RoomOne' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /rooms/{id}/day:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Master data]
+      operationId: getRoomDay
+      summary: Jadwal satu ruang pada satu tanggal (Staf Akademik, Staf Prodi, Admin)
+      description: Kuliah atau pertemuan (tidak dibatalkan) dan ujian, urut jam. Tanggal bawaan hari ini.
+      parameters:
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Pemakaian ruang pada tanggal itu
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/SuccessEnvelope' }
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          room: { $ref: '#/components/schemas/Room' }
+                          date: { type: string, format: date }
+                          entries:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                kind: { type: string, enum: [kuliah, ujian] }
+                                label: { type: string, example: Pertemuan 3 }
+                                startTime: { type: string, example: '08:00' }
+                                endTime: { type: string, example: '09:40' }
+                                classId: { type: string }
+                                courseCode: { type: string }
+                                courseName: { type: string }
+                                className: { type: string }
+                                lecturerName: { type: string, nullable: true }
+                                programCode: { type: string, nullable: true }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -4769,6 +4823,8 @@ components:
         name: { type: string, example: Ruang Kuliah 101 }
         capacity: { type: integer, minimum: 1, maximum: 1000, example: 40 }
         type: { type: string, enum: [teori, lab], description: Jenis ruang; default teori }
+        studyProgramId: { type: string, nullable: true, description: Prodi pemilik; null = umum }
+        studyProgramCode: { type: string, nullable: true }
         status: { type: string, enum: [aktif, nonaktif] }
 
     RoomInput:
@@ -4779,6 +4835,7 @@ components:
         name: { type: string, maxLength: 100 }
         capacity: { type: integer, minimum: 1, maximum: 1000 }
         type: { type: string, enum: [teori, lab], default: teori }
+        studyProgramId: { type: string, nullable: true, description: Prodi pemilik; null = umum. Staf Prodi hanya prodinya atau null }
         status: { type: string, enum: [aktif, nonaktif] }
 
     AdvisorAssignment:

@@ -78,12 +78,19 @@ export const MASTER = {
     ],
   },
   ruang: {
-    title: 'Ruang', endpoint: '/rooms', writeRoles: ['staf_akademik', 'admin'], search: true,
+    title: 'Ruang', endpoint: '/rooms', writeRoles: ['staf_akademik', 'staf_prodi', 'admin'], search: true,
+    // Admin semua ruang; Staf Akademik ruang umum; Staf Prodi ruang umum dan prodinya. Server tetap yang memutuskan (403).
+    canEdit: (row, user) => user.role === 'admin' || !row.studyProgramId || (user.role === 'staf_prodi' && row.studyProgramId === user.studyProgramId),
+    listFilters: [
+      { param: 'type', label: 'Jenis', options: [{ value: 'teori', label: 'Teori' }, { value: 'lab', label: 'Lab' }] },
+      { param: 'status', label: 'Status', options: [{ value: 'aktif', label: 'Aktif' }, { value: 'nonaktif', label: 'Nonaktif' }] },
+    ],
     columns: [
       { key: 'code', header: 'Kode', mono: true },
       { key: 'name', header: 'Nama ruang' },
       { key: 'capacity', header: 'Kapasitas', num: true },
       { key: 'type', header: 'Jenis', render: (r) => (r.type === 'lab' ? 'Lab' : 'Teori') },
+      { key: 'studyProgramCode', header: 'Pemilik', render: (r) => r.studyProgramCode || 'Umum' },
       { key: 'status', header: 'Status', render: (r) => <Badge tone={r.status === 'aktif' ? 'success' : 'neutral'}>{r.status}</Badge> },
     ],
     fields: [
@@ -91,6 +98,8 @@ export const MASTER = {
       { key: 'name', label: 'Nama ruang', type: 'text' },
       { key: 'capacity', label: 'Kapasitas', type: 'number' },
       { key: 'type', label: 'Jenis ruang', type: 'select', options: ['teori', 'lab'], optional: true },
+      // Staf Prodi: ruang baru otomatis milik prodinya (ditentukan server). Ruang umum dan penggantian pemilik lewat Staf Akademik atau Admin.
+      { key: 'studyProgramId', label: 'Pemilik ruang', type: 'ref', endpoint: '/study-programs', optionLabel: (o) => `${o.code} - ${o.name}`, labelKey: 'studyProgramCode', roles: ['staf_akademik', 'admin'], optional: true, nullable: true, placeholder: 'Umum (semua prodi)', hint: 'Kosongkan untuk ruang umum. Ruang milik prodi hanya diatur Staf Prodi pemilik.' },
       { key: 'status', label: 'Status', type: 'select', options: ['aktif', 'nonaktif'] },
     ],
   },

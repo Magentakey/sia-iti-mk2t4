@@ -20,7 +20,9 @@ return [
     'notification.own' => $semua,
     'study_program.write' => [Role::Admin->value, Role::StafAkademik->value],
     'study_program.head' => [Role::Admin->value, Role::StafAkademik->value],
-    'room.write' => [Role::Admin->value, Role::StafAkademik->value],
+    // Ruang: Staf Prodi mengelola ruang prodinya dan ruang umum; Staf Akademik ruang umum; Admin semuanya (dicek di controller).
+    'room.write' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value],
+    'room.schedule' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value],
     'advisor.read' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value],
     'advisor.manage' => [Role::StafAkademik->value, Role::StafProdi->value],
     'period.write' => [Role::StafAkademik->value],

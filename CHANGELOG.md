@@ -6,6 +6,15 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.69.0 · Pemilik ruang dan Pengatur ruang
+- **Data:** ruang punya pemilik (`studyProgramId`): satu prodi, atau kosong (umum). Semua ruang lama menjadi umum; staf menandai mana yang milik prodi. Migrasi menambah satu kolom `rooms.study_program_id`.
+- **Siapa mengatur:** Staf Prodi mengelola ruang prodinya dan ruang umum (tambah, ubah, nonaktifkan); Staf Akademik ruang umum; Admin semua ruang. Ruang milik prodi lain dijawab 403 dengan petunjuk menghubungi Staf Prodi pemilik. Staf Prodi membuat ruang baru otomatis milik prodinya (boleh `studyProgramId: null` untuk umum); mengganti pemilik hanya Admin, atau Staf Akademik untuk menandai ruang umum sebagai milik prodi. Izin `room.write` kini juga untuk Staf Prodi.
+- **Siapa boleh memakai:** kelas prodi X boleh memakai ruang umum dan ruang milik X; ruang prodi lain ditolak 422 ("Hubungi Staf Prodi ... untuk meminjam"). Berlaku di jadwal kelas, pindah ruang pertemuan, dan jadwal ujian, termasuk saat Staf Akademik menyusun jadwal. Mata kuliah umum tanpa prodi hanya di ruang umum. Peminjaman antar prodi menyusul di v1.70.0.
+- **Pengatur ruang:** halaman baru (`/akademik/pengatur-ruang`) untuk Admin, Staf Akademik, Staf Prodi: filter pemilik (umum atau prodi), jenis, status, dan cari; pilih ruang dan tanggal untuk melihat pemakaian seharian (kuliah atau pertemuan dan ujian: jam, mata kuliah, dosen, prodi). Data master Ruang mendapat kolom dan field pemilik serta filter jenis dan status.
+- **API:** `GET /rooms/{id}/day?date=` (izin baru `room.schedule`); `GET /rooms` menerima filter `type` dan `studyProgramId` (`umum` atau id prodi) dan memuat `studyProgramId` dan `studyProgramCode`; pilihan ruang di `GET /exam-sessions` memuat pemilik.
+- Asumsi (perlu disetujui tim): jadwal dan pertemuan yang sudah tersimpan tidak dicek ulang; Admin boleh mengatur semua ruang; jadwal harian memuat pertemuan yang tidak dibatalkan dan ujian pada ruang itu; ruang umum boleh diatur semua Staf Prodi.
+- Tes: `RoomOwnerTest` (baru, 6 tes: pembuatan oleh Staf Prodi, siapa boleh mengatur, ganti pemilik, jadwal kelas, pindah ruang pertemuan dan ujian, jadwal harian dan filter). `RoomTest` disesuaikan (Staf Prodi kini boleh menulis ruang). Lint 0 error, build lulus; Pint dan tes PHP belum dijalankan.
+
 ### 18/12/2026 · v1.68.0 · Jenis ruang (teori atau lab)
 - **Data:** ruang punya `type` (`teori` atau `lab`) dan mata kuliah punya `roomType` (jenis ruang yang dibutuhkan). Keduanya default `teori`, jadi data lama tidak berubah perilaku. Form **Ruang** dan **Mata kuliah** di Data master mendapat pilihan jenis; ruang LAB1 pada seeder inti berjenis lab. Migrasi: 1 kolom di `rooms`, 1 kolom di `courses`.
 - **Aturan:** jenis ruang harus sama dengan kebutuhan mata kuliah, dicek di (1) jadwal kelas `PUT /class-offerings/{id}/schedules` (kesalahan di `slots.N.roomId`), (2) pindah ruang pertemuan, dan Pelanggaran 422 dengan pesan jenis ruang. Bentrok ruang dan kapasitas tidak berubah. Tanpa izin baru.

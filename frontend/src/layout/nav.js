@@ -35,6 +35,7 @@ const master = {
   classes: { label: 'Kelas ditawarkan', to: '/master/kelas', icon: Buildings },
 };
 
+const roomPlanner = { label: 'Pengatur ruang', to: '/akademik/pengatur-ruang', icon: DoorOpen };
 const advisors = { label: 'Dosen PA', to: '/akademik/dosen-pa', icon: UserCheck };
 const krsReview = (label) => ({ label, to: '/akademik/persetujuan-krs', icon: ListChecks });
 const examSchedule = { label: 'Jadwal ujian', to: '/jadwal-ujian', icon: CalendarCheck };
@@ -88,19 +89,19 @@ export const NAV = {
   ],
   staf_akademik: [
     { items: common },
-    { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
+    { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, roomPlanner, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, examSchedule, { label: 'Jadwal akademik', to: '/akademik/jadwal-akademik', icon: CalendarBlank }, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, payStatus, { label: 'Registrasi ulang', to: '/akademik/registrasi-ulang', icon: ClipboardText }, report] },
     { title: 'Layanan mahasiswa', items: [letters, statusSem, biodataM, activitiesM, supportM, finalM, graduationM] },
   ],
   staf_prodi: [
     { items: common },
-    { title: 'Master data', items: [master.courses, master.rooms, master.classes] },
+    { title: 'Master data', items: [master.courses, master.rooms, roomPlanner, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, examSchedule, advisors, krsReview('Persetujuan KRS'), gradeCorrection, attendanceMonitor, payStatus, report] },
     { title: 'Layanan mahasiswa', items: [letters, statusSem, biodataM, activitiesM, supportM, finalM, graduationM] },
   ],
   admin: [
     { items: common },
-    { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, master.classes] },
+    { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, roomPlanner, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, examSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, report] },
     { title: 'Layanan mahasiswa', items: [letters, statusSem, finalM, graduationM] },
     { title: 'Administrasi', items: [{ label: 'Akun pengguna', to: '/master/akun', icon: UsersThree }, { label: 'Audit log', to: '/admin/audit-log', icon: ListChecks }] },

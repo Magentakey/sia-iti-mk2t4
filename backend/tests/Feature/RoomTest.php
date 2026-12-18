@@ -29,7 +29,7 @@ class RoomTest extends TestCase
         return [
             'admin' => ['admin', true],
             'stafakademik' => ['stafakademik', true],
-            'stafprodi' => ['stafprodi', false],
+            'stafprodi' => ['stafprodi', true],
             'pimpinan' => ['pimpinan', false],
             'dosen01' => ['dosen01', false],
             'mahasiswa01' => ['mahasiswa01', false],

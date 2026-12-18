@@ -46,6 +46,24 @@ class ScheduleRules
     }
 
     /**
+     * Pesan bila ruang milik prodi lain. Ruang umum boleh dipakai semua kelas; ruang milik prodi hanya untuk kelas
+     * prodi itu (mata kuliah umum tanpa prodi hanya boleh di ruang umum). Null bila boleh.
+     */
+    public static function roomOwnerMismatch(Room $room, ClassOffering $class): ?string
+    {
+        if ($room->study_program_id === null) {
+            return null;
+        }
+        $programId = $class->study_program_id ?? $class->course?->study_program_id;
+        if ($programId === $room->study_program_id) {
+            return null;
+        }
+        $owner = $room->studyProgram?->code ?? 'lain';
+
+        return "Ruang {$room->code} milik prodi {$owner}. Hubungi Staf Prodi {$owner} untuk meminjam.";
+    }
+
+    /**
      * Periksa semua slot kelas $class. $slots: [['day'=>int,'start'=>int,'end'=>int,'room'=>Room], ...].
      * Kesalahan dikunci per slot: slots.N.field.
      */
@@ -65,6 +83,8 @@ class ScheduleRules
                 $errors["slots.$i.roomId"] = "Kapasitas ruang {$a['room']->code} ({$a['room']->capacity}) kurang dari kuota kelas ({$class->quota}).";
             } elseif ($mismatch = self::roomTypeMismatch($a['room'], $class->course)) {
                 $errors["slots.$i.roomId"] = $mismatch;
+            } elseif ($owner = self::roomOwnerMismatch($a['room'], $class)) {
+                $errors["slots.$i.roomId"] = $owner;
             }
         }
 
