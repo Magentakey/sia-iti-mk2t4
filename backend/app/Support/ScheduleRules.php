@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\ClassSchedule;
+use App\Models\Course;
 use App\Models\Krs;
 use App\Models\Room;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,15 @@ class ScheduleRules
         return (int) $m[1] * 60 + (int) $m[2];
     }
 
+    /** Pesan bila jenis ruang tidak cocok dengan kebutuhan mata kuliah (default teori); null bila cocok. */
+    public static function roomTypeMismatch(Room $room, ?Course $course): ?string
+    {
+        $need = $course?->room_type ?? 'teori';
+        $has = $room->type ?? 'teori';
+
+        return $has === $need ? null : "Ruang {$room->code} berjenis {$has}, mata kuliah ini membutuhkan ruang {$need}.";
+    }
+
     /**
      * Periksa semua slot kelas $class. $slots: [['day'=>int,'start'=>int,'end'=>int,'room'=>Room], ...].
      * Kesalahan dikunci per slot: slots.N.field.
@@ -53,6 +63,8 @@ class ScheduleRules
                 $errors["slots.$i.roomId"] = "Ruang {$a['room']->code} tidak aktif.";
             } elseif ($a['room']->capacity < $class->quota) {
                 $errors["slots.$i.roomId"] = "Kapasitas ruang {$a['room']->code} ({$a['room']->capacity}) kurang dari kuota kelas ({$class->quota}).";
+            } elseif ($mismatch = self::roomTypeMismatch($a['room'], $class->course)) {
+                $errors["slots.$i.roomId"] = $mismatch;
             }
         }
 

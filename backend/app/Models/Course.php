@@ -11,7 +11,7 @@ class Course extends Model
 {
     use HasUlids;
 
-    protected $fillable = ['code', 'name', 'credits', 'study_program_id'];
+    protected $fillable = ['code', 'name', 'credits', 'room_type', 'study_program_id'];
 
     public function studyProgram(): BelongsTo
     {

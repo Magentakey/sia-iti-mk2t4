@@ -66,11 +66,13 @@ export const MASTER = {
       { key: 'name', header: 'Nama mata kuliah' },
       { key: 'studyProgramCode', header: 'Prodi', mono: true, render: (r) => r.studyProgramCode || 'Umum' },
       { key: 'credits', header: 'SKS', num: true },
+      { key: 'roomType', header: 'Ruang', render: (r) => (r.roomType === 'lab' ? 'Lab' : 'Teori') },
     ],
     fields: [
       { key: 'code', label: 'Kode', type: 'text' },
       { key: 'name', label: 'Nama mata kuliah', type: 'text' },
       { key: 'credits', label: 'SKS', type: 'number' },
+      { key: 'roomType', label: 'Jenis ruang yang dibutuhkan', type: 'select', options: ['teori', 'lab'], optional: true },
       // Staf Prodi selalu memakai prodinya sendiri (ditentukan server), jadi field ini hanya untuk Staf Akademik.
       { key: 'studyProgramId', label: 'Program studi', type: 'ref', endpoint: '/study-programs', optionLabel: (o) => `${o.code} - ${o.name}`, roles: ['staf_akademik'], optional: true, nullable: true, placeholder: 'Umum (semua prodi)', hint: 'Kosongkan untuk mata kuliah umum yang dipakai lintas prodi.' },
     ],
@@ -81,12 +83,14 @@ export const MASTER = {
       { key: 'code', header: 'Kode', mono: true },
       { key: 'name', header: 'Nama ruang' },
       { key: 'capacity', header: 'Kapasitas', num: true },
+      { key: 'type', header: 'Jenis', render: (r) => (r.type === 'lab' ? 'Lab' : 'Teori') },
       { key: 'status', header: 'Status', render: (r) => <Badge tone={r.status === 'aktif' ? 'success' : 'neutral'}>{r.status}</Badge> },
     ],
     fields: [
       { key: 'code', label: 'Kode', type: 'text', hint: 'Huruf, angka, titik, strip. Contoh: LAB-1' },
       { key: 'name', label: 'Nama ruang', type: 'text' },
       { key: 'capacity', label: 'Kapasitas', type: 'number' },
+      { key: 'type', label: 'Jenis ruang', type: 'select', options: ['teori', 'lab'], optional: true },
       { key: 'status', label: 'Status', type: 'select', options: ['aktif', 'nonaktif'] },
     ],
   },

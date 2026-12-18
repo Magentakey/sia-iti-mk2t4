@@ -143,6 +143,7 @@ Hanya membaca `phone`, `currentPassword`, `newPassword`. `role`, `status`, `user
 - BR-16 dijaga dua arah dengan kunci baris dosen di dalam transaksi: Dosen PA tidak bisa jadi Kaprodi, Kaprodi tidak bisa jadi Dosen PA.
 - Scope (I-02): Staf Prodi hanya melihat dan mengubah penugasan mahasiswa prodinya sendiri; mahasiswa prodi lain dijawab sama seperti tidak ada (422 pada penugasan, 404 pada mengakhiri). Staf Akademik dan Admin lintas prodi (Admin hanya baca).
 - Ruang: `GET /rooms` semua role; `POST/PATCH /rooms` Staf Akademik dan Admin; tidak ada hapus (pakai `status: nonaktif`).
+- Jenis ruang (v1.68.0): ruang berjenis `teori` atau `lab`, mata kuliah punya `roomType` (jenis ruang yang dibutuhkan, default `teori`). Jadwal kelas dan pindah ruang pertemuan ditolak 422 bila jenis ruang tidak sama; jadwal ujian tidak dibatasi jenis ruang. Tanpa izin baru.
 - Asumsi yang perlu disetujui tim: Dosen PA harus dari prodi yang sama dengan mahasiswa; Staf Prodi boleh menetapkan Dosen PA prodinya; hanya Staf Akademik dan Admin yang menetapkan Kaprodi.
 
 ## Pembatasan prodi: mata kuliah, kelas, kurikulum (I-02)

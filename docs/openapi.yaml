@@ -4768,6 +4768,7 @@ components:
         code: { type: string, example: R101 }
         name: { type: string, example: Ruang Kuliah 101 }
         capacity: { type: integer, minimum: 1, maximum: 1000, example: 40 }
+        type: { type: string, enum: [teori, lab], description: Jenis ruang; default teori }
         status: { type: string, enum: [aktif, nonaktif] }
 
     RoomInput:
@@ -4777,6 +4778,7 @@ components:
         code: { type: string, pattern: '^[A-Za-z0-9_.-]{1,20}$', example: R101 }
         name: { type: string, maxLength: 100 }
         capacity: { type: integer, minimum: 1, maximum: 1000 }
+        type: { type: string, enum: [teori, lab], default: teori }
         status: { type: string, enum: [aktif, nonaktif] }
 
     AdvisorAssignment:
@@ -4867,6 +4869,7 @@ components:
         code: { type: string, example: IF101 }
         name: { type: string, example: Algoritma dan Pemrograman }
         credits: { type: integer, minimum: 1, example: 3 }
+        roomType: { type: string, enum: [teori, lab], description: Jenis ruang yang dibutuhkan; default teori }
         studyProgramId:
           description: Prodi pemilik. null = mata kuliah umum (lintas prodi)
           nullable: true
@@ -4884,6 +4887,7 @@ components:
         code: { type: string, example: IF101 }
         name: { type: string, example: Algoritma dan Pemrograman }
         credits: { type: integer, minimum: 1, example: 3 }
+        roomType: { type: string, enum: [teori, lab], default: teori }
         studyProgramId:
           description: Staf Akademik saja; kosong atau null = mata kuliah umum. Staf Prodi selalu prodinya sendiri
           nullable: true

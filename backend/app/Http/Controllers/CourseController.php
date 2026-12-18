@@ -44,7 +44,7 @@ class CourseController extends Controller
         $input['studyProgramId'] = $programId;
 
         $course = DB::transaction(function () use ($input, $programId) {
-            $course = Course::create(['code' => $input['code'], 'name' => $input['name'], 'credits' => $input['credits'], 'study_program_id' => $programId]);
+            $course = Course::create(['code' => $input['code'], 'name' => $input['name'], 'credits' => $input['credits'], 'room_type' => $input['roomType'] ?? 'teori', 'study_program_id' => $programId]);
             $course->prerequisites()->sync($input['prerequisiteIds'] ?? []);
 
             return $course;
@@ -75,7 +75,7 @@ class CourseController extends Controller
         $old = $this->item($course);
 
         DB::transaction(function () use ($course, $input, $changesProgram) {
-            $course->update(array_intersect_key($input, array_flip(['code', 'name', 'credits'])));
+            $course->update(array_intersect_key($input, array_flip(['code', 'name', 'credits'])) + (isset($input['roomType']) ? ['room_type' => $input['roomType']] : []));
 
             if ($changesProgram) {
                 $course->update(['study_program_id' => $input['studyProgramId']]);
@@ -101,6 +101,7 @@ class CourseController extends Controller
             'code' => [$required, 'string', 'regex:/^[A-Za-z0-9._-]{1,20}$/', Rule::unique('courses', 'code')->ignore($current?->id)],
             'name' => [$required, 'string', 'max:150'],
             'credits' => [$required, 'integer', 'min:1', 'max:8'],
+            'roomType' => ['sometimes', Rule::in(['teori', 'lab'])],
             'studyProgramId' => ['sometimes', 'nullable', 'string', 'ulid', Rule::exists('study_programs', 'id')],
             'prerequisiteIds' => ['sometimes', 'array', 'max:10'],
             'prerequisiteIds.*' => ['string', 'ulid', 'distinct', Rule::exists('courses', 'id')],
@@ -165,6 +166,7 @@ class CourseController extends Controller
             'code' => $c->code,
             'name' => $c->name,
             'credits' => $c->credits,
+            'roomType' => $c->room_type ?? 'teori',
             'studyProgramId' => $c->study_program_id,
             'studyProgramCode' => $c->studyProgram?->code,
             'prerequisiteIds' => $c->prerequisites->pluck('id')->sort()->values()->all(),

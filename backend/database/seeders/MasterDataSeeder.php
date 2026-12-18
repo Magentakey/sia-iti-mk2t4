@@ -54,7 +54,7 @@ class MasterDataSeeder extends Seeder
 
         Room::firstOrCreate(['code' => 'R101'], ['name' => 'Ruang Kuliah 101', 'capacity' => 40]);
         Room::firstOrCreate(['code' => 'R102'], ['name' => 'Ruang Kuliah 102', 'capacity' => 40]);
-        Room::firstOrCreate(['code' => 'LAB1'], ['name' => 'Laboratorium Komputer 1', 'capacity' => 30]);
+        Room::firstOrCreate(['code' => 'LAB1'], ['name' => 'Laboratorium Komputer 1', 'capacity' => 30, 'type' => 'lab']);
 
         $dosen = User::where('username', 'dosen01')->first();
         $mahasiswa = User::where('username', 'mahasiswa01')->first();

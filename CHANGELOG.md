@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 18/12/2026 · v1.68.0 · Jenis ruang (teori atau lab)
+- **Data:** ruang punya `type` (`teori` atau `lab`) dan mata kuliah punya `roomType` (jenis ruang yang dibutuhkan). Keduanya default `teori`, jadi data lama tidak berubah perilaku. Form **Ruang** dan **Mata kuliah** di Data master mendapat pilihan jenis; ruang LAB1 pada seeder inti berjenis lab. Migrasi: 1 kolom di `rooms`, 1 kolom di `courses`.
+- **Aturan:** jenis ruang harus sama dengan kebutuhan mata kuliah, dicek di (1) jadwal kelas `PUT /class-offerings/{id}/schedules` (kesalahan di `slots.N.roomId`), (2) pindah ruang pertemuan, dan Pelanggaran 422 dengan pesan jenis ruang. Bentrok ruang dan kapasitas tidak berubah. Tanpa izin baru.
+- **Respons:** `GET /rooms` dan `GET /courses` memuat `type` dan `roomType`; pilihan ruang di `GET /exam-sessions` memuat `type`.
+- Asumsi (perlu disetujui tim): jadwal dan pertemuan yang sudah tersimpan tidak dicek ulang, aturan berlaku saat disimpan atau diubah; mengubah jenis ruang atau mata kuliah tidak membatalkan jadwal lama; ujian tidak dibatasi jenis ruang.
+- Tes: `RoomTypeTest` (baru, 5 tes: data dan validasi ruang, data dan validasi mata kuliah, jadwal kelas, pindah ruang pertemuan, ujian bebas jenis ruang). Lint 0 error, build lulus; Pint dan tes PHP belum dijalankan.
+
 ### 18/12/2026 · v1.67.0 · Ekspor rekap KHS per prodi dan periode
 - **Fitur:** halaman **Laporan** mendapat tombol **Unduh rekap KHS (CSV)** untuk Admin, Staf Akademik, dan Staf Prodi. Satu baris per mahasiswa yang punya nilai terkunci pada periode terpilih: NIM, nama, prodi, periode, SKS dan IPS periode, SKS lulus dan IPK kumulatif, jumlah nilai tunda. Format CSV sama dengan ekspor lain (titik koma, desimal koma, BOM UTF-8, anti CSV injection).
 - **API:** `GET /reports/grades/export?periodId=&prodiId=` dengan izin baru `report.grades.export` dan throttle 20/menit. Tanpa `periodId` memakai periode aktif (tidak ada: 422); id periode atau prodi tidak dikenal 404. Staf Prodi hanya prodinya (`prodiId` prodi lain 404). Setiap unduhan masuk audit `report.export`. Tanpa migrasi.

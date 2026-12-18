@@ -19,6 +19,7 @@ use App\Support\ClassDuration;
 use App\Support\MeetingChange;
 use App\Support\MeetingPlanner;
 use App\Support\ProgramScope;
+use App\Support\ScheduleRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -189,6 +190,9 @@ class AttendanceController extends Controller
                 $room = Room::find($input['roomId']);
                 if (! $room || $room->status !== 'aktif' || $room->capacity < $class->quota) {
                     throw ValidationException::withMessages(['roomId' => 'Ruang tidak ditemukan, tidak aktif, atau kapasitasnya kurang dari kuota kelas.']);
+                }
+                if ($mismatch = ScheduleRules::roomTypeMismatch($room, $class->course)) {
+                    throw ValidationException::withMessages(['roomId' => $mismatch]);
                 }
             }
             // Kelas dengan pertemuan terjadwal: nomor tidak harus urut waktu (mis. Senin pindah ke Selasa minggu depan).

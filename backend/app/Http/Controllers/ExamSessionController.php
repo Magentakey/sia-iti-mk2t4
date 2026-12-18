@@ -70,7 +70,7 @@ class ExamSessionController extends Controller
             'period' => ['id' => $period->id, 'label' => "{$period->academic_year} {$period->semester}"], 'kind' => $kind, 'canManage' => $manage,
             'items' => $items,
             'options' => $manage ? [
-                'rooms' => Room::where('status', 'aktif')->orderBy('code')->get(['id', 'code', 'name', 'capacity'])->map(fn ($r) => ['id' => $r->id, 'code' => $r->code, 'name' => $r->name, 'capacity' => (int) $r->capacity])->all(),
+                'rooms' => Room::where('status', 'aktif')->orderBy('code')->get(['id', 'code', 'name', 'capacity', 'type'])->map(fn ($r) => ['id' => $r->id, 'code' => $r->code, 'name' => $r->name, 'capacity' => (int) $r->capacity, 'type' => $r->type])->all(),
                 'proctors' => User::where('role', Role::Dosen->value)->where('status', 'aktif')->orderBy('name')->get(['id', 'name'])->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->all(),
             ] : null,
         ]);

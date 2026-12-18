@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 
 class RoomController extends Controller
 {
-    private const FIELDS = ['code', 'name', 'capacity', 'status'];
+    private const FIELDS = ['code', 'name', 'capacity', 'type', 'status'];
 
     public function index(Request $request): JsonResponse
     {
@@ -62,12 +62,13 @@ class RoomController extends Controller
             'code' => [$required, 'string', 'regex:/^[A-Za-z0-9_.-]{1,20}$/', Rule::unique('rooms', 'code')->ignore($current?->id)],
             'name' => [$required, 'string', 'max:100'],
             'capacity' => [$required, 'integer', 'min:1', 'max:1000'],
+            'type' => ['sometimes', Rule::in(['teori', 'lab'])],
             'status' => ['sometimes', Rule::in(['aktif', 'nonaktif'])],
         ]);
     }
 
     private function item(Room $r): array
     {
-        return ['id' => $r->id, 'code' => $r->code, 'name' => $r->name, 'capacity' => $r->capacity, 'status' => $r->status];
+        return ['id' => $r->id, 'code' => $r->code, 'name' => $r->name, 'capacity' => $r->capacity, 'type' => $r->type, 'status' => $r->status];
     }
 }

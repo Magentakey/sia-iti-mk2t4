@@ -9,8 +9,8 @@ class Room extends Model
 {
     use HasUlids;
 
-    protected $fillable = ['code', 'name', 'capacity', 'status'];
+    protected $fillable = ['code', 'name', 'capacity', 'type', 'status'];
 
     // Sama dengan default di database, supaya respons tidak null sebelum model dimuat ulang.
-    protected $attributes = ['status' => 'aktif'];
+    protected $attributes = ['status' => 'aktif', 'type' => 'teori'];
 }
