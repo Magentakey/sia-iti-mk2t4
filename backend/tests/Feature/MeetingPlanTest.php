@@ -256,6 +256,22 @@ class MeetingPlanTest extends TestCase
         $this->assertSame('2026-12-15', $this->tanggal(1));
     }
 
+    public function test_pertemuan_hasil_pengajuan_bisa_diedit_lagi_tanpa_bentrok_dengan_dirinya_sendiri(): void
+    {
+        [$ruangSi, $stafSi] = $this->ruangSi();
+        MeetingPlanner::sync($this->kelas);
+        $body = ['roomId' => $ruangSi->id, 'title' => 'Kuliah di ruang SI', 'date' => '2026-12-15', 'startTime' => '09:00', 'endTime' => '11:00', 'reason' => 'Butuh ruang SI', 'meetingId' => $this->ke(1)->id];
+
+        $this->masuk('stafakademik');
+        $id = $this->postJson('/api/v1/room-requests', $body)->assertStatus(201)->json('data.id');
+        $this->masuk($stafSi);
+        $this->postJson("/api/v1/room-requests/{$id}/decision", ['decision' => 'setuju'])->assertOk();
+
+        $this->masuk('stafakademik');   // edit ulang di ruang, tanggal, dan jam yang sama tidak boleh bentrok dengan pengajuannya sendiri
+        $this->pindah($this->ke(1), '2026-12-15', '09:00', '11:00', ['roomId' => $ruangSi->id])->assertOk();
+        $this->pindah($this->ke(1), '2026-12-15', '09:30', '10:30', ['roomId' => $ruangSi->id])->assertOk();
+    }
+
     public function test_persetujuan_tidak_memindah_otomatis_bila_dosen_bentrok_dan_tombol_terapkan_tetap_ada(): void
     {
         [$ruangSi, $stafSi] = $this->ruangSi();

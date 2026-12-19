@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 19/12/2026 · v1.73.11 · Pertemuan tidak lagi bentrok dengan pengajuan ruangnya sendiri
+- Pengecekan bentrok (`ScheduleConflict`) kini mengabaikan pengajuan ruang disetujui yang tertaut ke pertemuan yang sedang dipindah. Sebelumnya, pertemuan yang sudah dipindah lewat pengajuan Staf Akademik atau Staf Prodi ditolak saat diedit lagi ("Ruang ... bentrok dengan kegiatan ... pertemuan 1"), dan pemindahan otomatis saat persetujuan gagal karena menabrak pengajuannya sendiri.
+- Pengajuan dosen pengampu sendiri sudah dikecualikan sejak v1.73.x; kini berlaku untuk pengaju mana pun selama tertaut ke pertemuan itu. Bentrok dengan kegiatan lain tetap ditolak.
+- Tes: `MeetingPlanTest` +1 (edit ulang pertemuan hasil pengajuan). Tes PHP belum dijalankan di sandbox.
+
 ### 19/12/2026 · v1.73.10 · Hari libur tidak lagi memblokir pindah pertemuan
 - Pindah pertemuan ke tanggal libur atau cuti bersama (`PATCH /class-meetings/{id}`) tidak lagi ditolak. Respons memuat `holiday` (nama libur atau `null`) dan frontend menampilkan catatan "tanggal itu libur". Pesan merah "Tanggal itu libur, tidak ada perkuliahan" yang muncul sebelum popup Ajukan ruang kini tidak ada.
 - Pengajuan ruang kegiatan (semua role) memang tidak memeriksa libur; kini ada tes yang memastikannya, termasuk pengajuan dosen yang tertaut ke pertemuan: disetujui di hari libur, pertemuan ikut pindah otomatis.

@@ -101,7 +101,9 @@ class ScheduleConflict
 
         $events = RoomRequest::with('requester:id,name')->where('status', RoomRequest::DISETUJUI)->whereDate('date', $date)
             ->where('start_minute', '<', $end)->where('end_minute', '>', $start)
-            ->when($exceptRequestId, fn ($q) => $q->where('id', '!=', $exceptRequestId))->get();
+            ->when($exceptRequestId, fn ($q) => $q->where('id', '!=', $exceptRequestId))
+            ->when($exceptMeetingId, fn ($q) => $q->where(fn ($w) => $w->whereNull('meeting_id')->orWhere('meeting_id', '!=', $exceptMeetingId)))   // pengajuan milik pertemuan yang sedang dipindah bukan lawan bentrok
+            ->get();
         foreach ($events as $r) {
             $out[] = ['who' => "kegiatan \"{$r->title}\" oleh {$r->requester?->name}", 'start' => $r->start_minute, 'end' => $r->end_minute, 'room' => $r->room_id, 'lecturer' => null, 'owner' => $r->requested_by];
         }
