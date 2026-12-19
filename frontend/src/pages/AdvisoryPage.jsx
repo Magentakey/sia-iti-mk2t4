@@ -76,6 +76,7 @@ function AdvisorSide() {
   async function send(body) { await api(`/advisory/students/${sel.student.id}/messages`, { method: 'POST', body: { body } }); await open(sel.student.id); }
   const cols = [
     { key: 'studentName', header: 'Mahasiswa', render: (r) => `${r.studentIdentity || '-'} ${r.studentName}` },
+    { key: 'skkm', header: 'Poin SKKM', render: (r) => <><Badge tone={r.skkm.met ? 'success' : 'warning'}>{r.skkm.points}/{r.skkm.minPoints}</Badge>{r.skkm.pending > 0 && <span className="t-caption muted"> {r.skkm.pending} menunggu</span>}</> },
     { key: 'unread', header: 'Belum dibaca', num: true }, { key: 'lastMessage', header: 'Pesan terakhir', render: (r) => r.lastMessage || '-' },
     { key: 'lastAt', header: 'Waktu', render: (r) => fmtDate(r.lastAt) },
     { key: '_a', header: '', render: (r) => <Button variant="secondary" onClick={() => open(r.studentId)}>Buka</Button> },
@@ -89,6 +90,7 @@ function AdvisorSide() {
         <div className="panel">
           <h2 className="t-h20">{sel.student.identity} {sel.student.name}</h2>
           {sel.krsStatus && <p>Status KRS: {GENERIC_STATUS[sel.krsStatus]?.[0] || sel.krsStatus}</p>}
+          {sel.skkm && <p>Poin SKKM: {sel.skkm.points} dari minimal {sel.skkm.minPoints} ({sel.skkm.met ? 'terpenuhi' : `kurang ${sel.skkm.remaining}`}).</p>}
           <Thread messages={sel.messages} onSend={send} />
         </div>
       )}

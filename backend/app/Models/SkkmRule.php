@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 /**
  * Aturan minimal poin SKKM. Cakupan: angkatan dan atau prodi; kosong berarti semua. Untuk satu mahasiswa dipakai aturan
@@ -34,10 +35,15 @@ class SkkmRule extends Model
     /** Aturan yang berlaku untuk mahasiswa ini, atau null bila belum ada yang cocok. */
     public static function match(User $student): ?self
     {
-        return self::query()
-            ->where(fn ($q) => $q->whereNull('entry_year')->when($student->entry_year, fn ($w) => $w->orWhere('entry_year', $student->entry_year)))
-            ->where(fn ($q) => $q->whereNull('study_program_id')->when($student->study_program_id, fn ($w) => $w->orWhere('study_program_id', $student->study_program_id)))
-            ->get()
+        return self::pick(self::query()->get(), $student);
+    }
+
+    /** Pilih aturan paling spesifik dari kumpulan `$rules` yang sudah dimuat (dipakai rekap agar tanpa query per mahasiswa). */
+    public static function pick(Collection $rules, User $student): ?self
+    {
+        return $rules
+            ->filter(fn (self $r) => ($r->entry_year === null || $r->entry_year === (int) $student->entry_year)
+                && ($r->study_program_id === null || $r->study_program_id === $student->study_program_id))
             ->sortByDesc(fn (self $r) => ($r->entry_year !== null ? 2 : 0) + ($r->study_program_id !== null ? 1 : 0))
             ->first();
     }

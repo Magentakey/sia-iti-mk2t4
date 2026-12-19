@@ -12,6 +12,7 @@ use App\Support\AcademicRelations;
 use App\Support\ApiResponse;
 use App\Support\Audit;
 use App\Support\Notifier;
+use App\Support\SkkmProgress;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -57,12 +58,13 @@ class AdvisoryController extends Controller
     {
         $me = $request->user();
         $ids = AdvisorAssignment::where('lecturer_id', $me->id)->whereNull('ended_at')->pluck('student_id');
-        $students = User::whereIn('id', $ids)->orderBy('name')->get(['id', 'name', 'identity_number']);
-        $rows = $students->map(function (User $s) {
+        $students = User::whereIn('id', $ids)->orderBy('name')->get(['id', 'name', 'identity_number', 'entry_year', 'study_program_id']);
+        $skkm = SkkmProgress::for($students);
+        $rows = $students->map(function (User $s) use ($skkm) {
             $last = AdvisoryMessage::where('student_id', $s->id)->orderByDesc('created_at')->orderByDesc('id')->first();
 
             return [
-                'studentId' => $s->id, 'studentName' => $s->name, 'studentIdentity' => $s->identity_number,
+                'studentId' => $s->id, 'studentName' => $s->name, 'studentIdentity' => $s->identity_number, 'skkm' => $skkm[$s->id],
                 'unread' => AdvisoryMessage::where('student_id', $s->id)->where('author_id', $s->id)->whereNull('read_at')->count(),
                 'lastMessage' => $last ? mb_substr($last->body, 0, 80) : null, 'lastAt' => $last?->created_at?->toIso8601String(),
             ];
@@ -79,6 +81,7 @@ class AdvisoryController extends Controller
         return ApiResponse::success([
             'student' => ['id' => $student->id, 'name' => $student->name, 'identity' => $student->identity_number],
             'krsStatus' => $this->krsStatus($student->id),
+            'skkm' => SkkmProgress::for(collect([$student]))[$student->id],
             'messages' => $this->thread($student->id, $request->user()->id),
         ]);
     }

@@ -50,6 +50,7 @@ use App\Http\Controllers\RoomRequestController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\SkkmKindController;
+use App\Http\Controllers\SkkmReportController;
 use App\Http\Controllers\SkkmRuleController;
 use App\Http\Controllers\StatusRequestController;
 use App\Http\Controllers\StudentController;
@@ -399,6 +400,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/skkm/kinds', [SkkmKindController::class, 'index'])->middleware('permission:skkm.rule.read');
         Route::post('/skkm/kinds', [SkkmKindController::class, 'store'])->middleware('permission:skkm.rule.manage');
         Route::patch('/skkm/kinds/{id}', [SkkmKindController::class, 'update'])->middleware('permission:skkm.rule.manage');
+        Route::get('/skkm/summary', [SkkmReportController::class, 'index'])->middleware('permission:skkm.report');
+        Route::get('/skkm/summary/export', [SkkmReportController::class, 'export'])->middleware('permission:skkm.report');
         Route::get('/skkm/rules', [SkkmRuleController::class, 'index'])->middleware('permission:skkm.rule.read');
         Route::post('/skkm/rules', [SkkmRuleController::class, 'store'])->middleware('permission:skkm.rule.manage');
         Route::patch('/skkm/rules/{id}', [SkkmRuleController::class, 'update'])->middleware('permission:skkm.rule.manage');

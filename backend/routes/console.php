@@ -22,3 +22,6 @@ Schedule::command('attendance:warn-low')->dailyAt('06:00')->onOneServer();
 
 // Nilai tunda (T) yang batas waktunya lewat diselesaikan otomatis (v1.59.0).
 Schedule::command('grades:expire-deferred')->dailyAt('03:00')->onOneServer();
+
+// Pengingat SKKM: mahasiswa (sebulan sekali), dosen terkait, dan Staf PKA (v1.76.0). Aman diulang (kunci notifikasi).
+Schedule::command('skkm:remind')->dailyAt('07:00')->onOneServer();

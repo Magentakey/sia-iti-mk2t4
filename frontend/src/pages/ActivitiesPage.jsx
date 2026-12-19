@@ -53,6 +53,19 @@ export function ActivitiesMinePage() {
         actions={<Button icon={Plus} onClick={() => setForm({ ...EMPTY, errors: {}, error: '' })}>Tambah</Button>} />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
+      {data && (
+        <div className="panel">
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <strong>{data.totalPoints} dari {data.minPoints} poin</strong>
+            <span className="muted">{data.remainingPoints > 0 ? `Kurang ${data.remainingPoints} poin` : 'Syarat poin terpenuhi'}</span>
+          </div>
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={data.percent} aria-label="Progres poin SKKM"
+            style={{ height: 8, borderRadius: 4, background: 'var(--neutral-subtle)', margin: 'var(--space-8) 0', overflow: 'hidden' }}>
+            <div style={{ width: `${data.percent}%`, height: '100%', background: data.remainingPoints > 0 ? 'var(--info)' : 'var(--success)' }} />
+          </div>
+          {data.pendingCount > 0 && <span className="t-caption muted">{data.pendingCount} pengajuan menunggu validasi, perkiraan tambahan sampai {data.pendingPoints} poin bila disetujui.</span>}
+        </div>
+      )}
       {required.length > 0 && (
         <p className="t-caption muted">
           * Wajib diikuti minimal sekali: {required.map((r) => `${r.label} (${r.done ? 'sudah' : 'belum'})`).join(', ')}.

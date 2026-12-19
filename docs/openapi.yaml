@@ -4139,7 +4139,7 @@ paths:
     get:
       tags: ['Konsultasi']
       operationId: listAdvisees
-      summary: "Mahasiswa bimbingan aktif beserta jumlah pesan belum dibaca (Dosen)"
+      summary: "Mahasiswa bimbingan aktif beserta jumlah pesan belum dibaca dan ringkasan poin SKKM (skkm: points, pending, minPoints, remaining, met) (Dosen)"
       responses:
         '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -4406,7 +4406,7 @@ paths:
     get:
       tags: ['Aktivitas']
       operationId: getMyActivities
-      summary: "Pengajuan SKKM sendiri: total poin, jenis aktif (kinds) dengan poin per jenis, tingkat dan pengali, dosen terkait"
+      summary: "Pengajuan SKKM sendiri: total poin, progres (remainingPoints, percent, pendingCount, pendingPoints perkiraan), jenis aktif (kinds) dengan poin per jenis, tingkat dan pengali, dosen terkait"
       responses:
         '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -4488,6 +4488,32 @@ paths:
         '409': { description: "Tidak menunggu konfirmasi", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /skkm/summary:
+    get:
+      tags: ['Aktivitas']
+      operationId: skkmSummary
+      summary: "Rekap poin SKKM per mahasiswa aktif, paling kurang di atas (Staf PKA, Staf Akademik; Staf Prodi hanya prodinya); meta.summary memuat total, met, notMet, pending"
+      parameters:
+        - { name: entryYear, in: query, schema: { type: integer } }
+        - { name: studyProgramId, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [memenuhi, belum] } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: perPage, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /skkm/summary/export:
+    get:
+      tags: ['Aktivitas']
+      operationId: skkmSummaryExport
+      summary: "Rekap poin SKKM sebagai CSV (filter sama; UTF-8 BOM, titik koma); tercatat di audit log (skkm.export)"
+      responses:
+        '200': { description: "Berkas CSV", content: { text/csv: { schema: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /skkm/rules:
     get:
       tags: ['Aktivitas']

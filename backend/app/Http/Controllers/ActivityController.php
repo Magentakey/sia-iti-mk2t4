@@ -38,6 +38,8 @@ class ActivityController extends Controller
         $catalog = SkkmKind::catalog();
         $active = $catalog->where('active', true);
         $approved = $rows->where('status', 'disetujui');
+        $total = (int) $approved->sum('points');
+        $min = SkkmRule::minFor($request->user(), (int) config('activities.min_points'));
 
         return ApiResponse::success([
             'categories' => $active->map(fn ($k) => $k->label)->all(),
@@ -47,13 +49,34 @@ class ActivityController extends Controller
             ])->values()->all(),
             'levels' => array_keys(config('activities.levels')),
             'levelMultipliers' => config('activities.levels'),
-            'minPoints' => SkkmRule::minFor($request->user(), (int) config('activities.min_points')),
+            'minPoints' => $min,
+            'remainingPoints' => max(0, $min - $total),
+            'percent' => $min > 0 ? min(100, intdiv($total * 100, $min)) : 100,
+            'pendingCount' => $rows->where('status', 'diajukan')->count(),
+            'pendingPoints' => $this->pendingEstimate($rows, $catalog),
             'requiredCategories' => $active->where('required', true)
                 ->map(fn ($k, $key) => ['category' => $key, 'label' => $k->label, 'done' => $approved->where('category', $key)->isNotEmpty()])
                 ->values()->all(),
-            'totalPoints' => (int) $approved->sum('points'),
+            'totalPoints' => $total,
             'items' => $rows->map(fn ($a) => self::item($a, false, $catalog))->all(),
         ]);
+    }
+
+    /** Perkiraan poin pengajuan yang masih menunggu: dasar x tingkat per jenis, dibatasi sisa batas total jenisnya. */
+    private function pendingEstimate(Collection $rows, Collection $catalog): int
+    {
+        $sum = 0;
+        foreach ($rows->where('status', 'diajukan')->groupBy('category') as $key => $list) {
+            $kind = $catalog->get($key);
+            if ($kind === null) {
+                continue;
+            }
+            $raw = (int) $list->sum(fn ($a) => SkkmKind::rawPoints($kind, $a->level));
+            $earned = (int) $rows->where('status', 'disetujui')->where('category', $key)->sum('points');
+            $sum += $kind->max_points === null ? $raw : max(0, min($raw, $kind->max_points - $earned));
+        }
+
+        return $sum;
     }
 
     /** Dosen yang bisa ditunjuk sebagai dosen terkait (pendamping lomba, pembimbing kegiatan). */

@@ -14,6 +14,7 @@ import { BiodataManagePage, BiodataMinePage } from './pages/BiodataPage';
 import { EvaluationMinePage, EvaluationResultPage } from './pages/EvaluationPage';
 import { FinalProjectMinePage, FinalProjectsManagePage } from './pages/FinalProjectPages';
 import SkkmKindsPage from './pages/SkkmKindsPage';
+import SkkmReportPage from './pages/SkkmReportPage';
 import SkkmRulesPage from './pages/SkkmRulesPage';
 import TeachingClassesPage from './pages/TeachingClassesPage';
 import { GraduationManagePage, GraduationMinePage } from './pages/GraduationPages';
@@ -139,6 +140,7 @@ export default function App() {
         <Route path="presensi/scan/:token" element={only(['mahasiswa'], <AttendanceScanPage />)} />
         <Route path="skkm/jenis" element={only(['staf_pka', 'staf_akademik', 'staf_prodi', 'admin'], <SkkmKindsPage />)} />
         <Route path="aktivitas-dosen" element={only(['dosen'], <ActivitiesLecturerPage />)} />
+        <Route path="skkm/rekap" element={only(['staf_pka', 'staf_akademik', 'staf_prodi'], <SkkmReportPage />)} />
         <Route path="skkm/aturan" element={only(['staf_pka', 'staf_akademik', 'staf_prodi', 'admin'], <SkkmRulesPage />)} />
         <Route path="tagihan" element={user?.role === 'mahasiswa' ? <BillingMinePage /> : <Navigate to="/" replace />} />
         <Route path="keuangan/tagihan" element={user?.role === 'staf_keuangan' ? <BillingPage /> : <Navigate to="/" replace />} />
