@@ -39,7 +39,7 @@ php artisan migrate:fresh --seed
 | mahasiswa06 | TI, 2025, sem 3 | ditolak (catatan PA) | belum bayar, ada dispensasi | perbaiki dan ajukan ulang, dispensasi |
 | mahasiswa07 | SI, 2025, sem 3 | kosong | draf (belum terbit) | KRS tidak diblokir karena tagihan belum terbit |
 | mahasiswa08 | SI, 2024 | kosong | terbit, belum bayar | blokir KRS prodi lain, cakupan Staf Prodi SI; tombol "Bayar dengan QRIS (demo)" di Tagihan saya |
-| mahasiswa09 | TI, 2023, sem 7 | riwayat 6 semester | lunas | **siap yudisium** (144 SKS, TA lulus, poin 11): ajukan yudisium sendiri |
+| mahasiswa09 | TI, 2023, sem 7 | riwayat 6 semester | lunas | **siap yudisium** (144 SKS, TA lulus, poin SKKM 40): ajukan yudisium sendiri |
 | mahasiswa10 | TI, 2023, sem 7 | riwayat 6 semester | lunas | **sidang sudah lewat, menunggu hasil**: Staf Prodi mencatat hasil sidang |
 | mahasiswa11 | TI, 2023, sem 7 | riwayat 6 semester | lunas | **proposal TA diajukan**: Staf Prodi menyetujui dan menunjuk pembimbing |
 | mahasiswa12 | TI, 2023, sem 7 | riwayat 6 semester | lunas | **proposal disetujui**: Staf Prodi menjadwalkan sidang dan menunjuk penguji; ada catatan bimbingan |
@@ -97,4 +97,4 @@ php artisan db:seed --class=DemoKelasSeeder
 - **Tugas:** 10 tugas per kelas, ditempel di pertemuan 1, 2, 3, 4, 6, 7, 9, 11, 13, 15 (judul `Tugas P{nomor}: ...`). Bobot 3, 3, 4, 4, 5, 5, 6, 6, 0, 0 (dua terakhir berbobot 0 untuk menguji komponen tugas). Tenggat dari 40 hari lalu sampai 24 hari ke depan; tugas bernomor genap dalam urutan (ke-2, 4, ...) boleh terlambat. Kelas tanpa jadwal (kurang dari 16 pertemuan) dilewati.
 - **Kiriman:** enam kondisi peserta berdasarkan urutan di kelas (modulo 6): rajin dan dinilai tinggi; sering telat (kiriman setelah tenggat); setengah-setengah; tidak pernah kirim; kirim tetapi belum dinilai; nilai campuran dengan beberapa tugas kosong. Tidak semua sel terisi. Nilai hanya ada pada tugas yang tenggatnya sudah lewat. Riwayat kiriman (log) ikut dibuat.
 
-**Aturan SKKM demo (v1.74.0).** `DemoGraduationSeeder` membuat aturan default 10 poin (supaya skenario yudisium `mahasiswa09` dengan 11 poin tetap berlaku) dan angkatan 2026 minimal 20 poin sebagai contoh angkatan berbeda. Tanpa aturan, cadangan sistem 80 poin (`SKKM_DEFAULT_MIN_POINTS`). Kategori Organisasi dan Publikasi ilmiah bertanda * (wajib diikuti sekali) di halaman Aktivitas dan prestasi mahasiswa, hanya pemberitahuan.
+**Aturan SKKM demo (v1.74.0).** `DemoGraduationSeeder` membuat aturan default 10 poin (skenario yudisium `mahasiswa09` punya 40 poin: juara lomba nasional 30 dan organisasi 10, sejak v1.75.0) dan angkatan 2026 minimal 20 poin sebagai contoh angkatan berbeda. Tanpa aturan, cadangan sistem 80 poin (`SKKM_DEFAULT_MIN_POINTS`). Kategori Organisasi dan Publikasi ilmiah bertanda * (wajib diikuti sekali) di halaman Aktivitas dan prestasi mahasiswa, hanya pemberitahuan.

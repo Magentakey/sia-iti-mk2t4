@@ -135,14 +135,15 @@ return [
     'biodata.validate' => [Role::StafAkademik->value],
     // Aktivitas, prestasi, SKPI.
     'activity.own' => [Role::Mahasiswa->value],
-    'activity.read' => [Role::StafAkademik->value, Role::StafProdi->value],
-    'activity.validate' => [Role::StafAkademik->value, Role::StafProdi->value],
+    'activity.read' => [Role::StafPka->value, Role::StafAkademik->value, Role::StafProdi->value],
+    'activity.validate' => [Role::StafPka->value],
+    'activity.confirm' => [Role::Dosen->value],
     // Aturan SKKM (v1.74.0): minimal poin per angkatan dan prodi. Staf PKA (Pusat Kemahasiswaan dan Alumni) mengatur; staf lain hanya membaca.
     'skkm.rule.read' => [Role::StafPka->value, Role::StafAkademik->value, Role::StafProdi->value, Role::Admin->value],
     'skkm.rule.manage' => [Role::StafPka->value],
     // Kegiatan pendukung (KKN, KP, PKL, PKM).
     'evidence.upload' => [Role::Mahasiswa->value],
-    'evidence.download' => [Role::Mahasiswa->value, Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value],
+    'evidence.download' => [Role::Mahasiswa->value, Role::Dosen->value, Role::StafPka->value, Role::StafAkademik->value, Role::StafProdi->value],
     'support.own' => [Role::Mahasiswa->value],
     'support.manage' => [Role::StafProdi->value, Role::StafAkademik->value],
     'support.read' => [Role::Dosen->value, Role::StafProdi->value, Role::StafAkademik->value],

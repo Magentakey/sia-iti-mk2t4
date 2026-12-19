@@ -20,6 +20,7 @@ use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\Krs;
 use App\Models\Payment;
+use App\Models\SkkmKind;
 use App\Models\SkkmRule;
 use App\Models\StudentActivity;
 use App\Models\StudyProgram;
@@ -85,9 +86,9 @@ class DemoGraduationSeeder extends Seeder
         $this->finalProject($p['m11'], $staff, 'diajukan', 'Analisis Sentimen Ulasan Mahasiswa terhadap Layanan Akademik Menggunakan Naive Bayes', []);
         $this->finalProject($p['m12'], $staff, 'disetujui', 'Perancangan Sistem Peminjaman Ruang dan Laboratorium Berbasis Web', []);
 
-        // Poin aktivitas (dihitung seperti server: dasar kategori x pengali tingkat). Dua aktivitas disetujui = 11 poin, syarat 10.
+        // Poin aktivitas (dihitung seperti server: dasar kategori x pengali tingkat). Dua aktivitas disetujui (30 + 10 = 40 poin), syarat 10.
         foreach (['m09', 'm13'] as $k) {
-            $this->activity($p[$k], 'lomba', 'Juara 2 Lomba Pemrograman Tingkat Nasional', 'nasional', 'Peserta', '2025-10-18', $akademik);
+            $this->activity($p[$k], 'lomba_juara', 'Juara 2 Lomba Pemrograman Tingkat Nasional', 'nasional', 'Peserta', '2025-10-18', $akademik);
             $this->activity($p[$k], 'organisasi', 'Pengurus Himpunan Mahasiswa Teknik Informatika', 'kampus', 'Sekretaris', '2025-03-01', $akademik);
         }
 
@@ -290,7 +291,7 @@ class DemoGraduationSeeder extends Seeder
 
     private function activity(User $student, string $category, string $title, string $level, string $role, string $date, User $validator): void
     {
-        $points = (int) config("activities.categories.$category.base") * (int) config("activities.levels.$level");
+        $points = SkkmKind::pointsFor(SkkmKind::where('key', $category)->firstOrFail(), $level);
         StudentActivity::firstOrCreate(['student_id' => $student->id, 'title' => $title], [
             'category' => $category, 'level' => $level, 'role_name' => $role, 'activity_date' => $date, 'points' => $points,
             'status' => 'disetujui', 'decided_by' => $validator->id, 'decided_at' => now()->subDays(30),

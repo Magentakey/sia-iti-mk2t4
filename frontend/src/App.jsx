@@ -2,7 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import AppShell from './layout/AppShell';
 import { NAV } from './layout/nav';
-import { ActivitiesManagePage, ActivitiesMinePage, SkpiPage } from './pages/ActivitiesPage';
+import { ActivitiesLecturerPage, ActivitiesManagePage, ActivitiesMinePage, SkpiPage } from './pages/ActivitiesPage';
 import AdvisoryPage from './pages/AdvisoryPage';
 import AnnouncementsPage from './pages/AnnouncementsPage';
 import AuditLogPage from './pages/AuditLogPage';
@@ -13,6 +13,7 @@ import { ClassMaterialsManagePage, ClassMaterialsMinePage } from './pages/ClassM
 import { BiodataManagePage, BiodataMinePage } from './pages/BiodataPage';
 import { EvaluationMinePage, EvaluationResultPage } from './pages/EvaluationPage';
 import { FinalProjectMinePage, FinalProjectsManagePage } from './pages/FinalProjectPages';
+import SkkmKindsPage from './pages/SkkmKindsPage';
 import SkkmRulesPage from './pages/SkkmRulesPage';
 import TeachingClassesPage from './pages/TeachingClassesPage';
 import { GraduationManagePage, GraduationMinePage } from './pages/GraduationPages';
@@ -136,6 +137,8 @@ export default function App() {
         <Route path="presensi/kelas/:classId" element={ATTENDANCE_READ_ROLES.includes(user?.role) ? <AttendanceClassPage /> : <Navigate to="/" replace />} />
         <Route path="presensi/pertemuan/:meetingId" element={ATTENDANCE_READ_ROLES.includes(user?.role) ? <AttendanceMeetingPage /> : <Navigate to="/" replace />} />
         <Route path="presensi/scan/:token" element={only(['mahasiswa'], <AttendanceScanPage />)} />
+        <Route path="skkm/jenis" element={only(['staf_pka', 'staf_akademik', 'staf_prodi', 'admin'], <SkkmKindsPage />)} />
+        <Route path="aktivitas-dosen" element={only(['dosen'], <ActivitiesLecturerPage />)} />
         <Route path="skkm/aturan" element={only(['staf_pka', 'staf_akademik', 'staf_prodi', 'admin'], <SkkmRulesPage />)} />
         <Route path="tagihan" element={user?.role === 'mahasiswa' ? <BillingMinePage /> : <Navigate to="/" replace />} />
         <Route path="keuangan/tagihan" element={user?.role === 'staf_keuangan' ? <BillingPage /> : <Navigate to="/" replace />} />
@@ -161,7 +164,7 @@ export default function App() {
         <Route path="akademik/biodata" element={only(['staf_akademik', 'staf_prodi'], <BiodataManagePage canValidate={user?.role === 'staf_akademik'} />)} />
         <Route path="aktivitas" element={only(['mahasiswa'], <ActivitiesMinePage />)} />
         <Route path="skpi" element={only(['mahasiswa'], <SkpiPage />)} />
-        <Route path="akademik/aktivitas" element={only(['staf_akademik', 'staf_prodi'], <ActivitiesManagePage />)} />
+        <Route path="akademik/aktivitas" element={only(['staf_pka', 'staf_akademik', 'staf_prodi'], <ActivitiesManagePage />)} />
         <Route path="kegiatan" element={only(['mahasiswa'], <SupportMinePage />)} />
         <Route path="akademik/kegiatan" element={only(['dosen', 'staf_akademik', 'staf_prodi'], <SupportManagePage />)} />
         <Route path="tugas-akhir" element={only(['mahasiswa'], <FinalProjectMinePage />)} />

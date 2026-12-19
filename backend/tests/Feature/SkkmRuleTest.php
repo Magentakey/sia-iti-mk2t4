@@ -158,7 +158,7 @@ class SkkmRuleTest extends TestCase
 
         $this->poin($this->mhs, 3);
         $res = $this->postJson('/api/v1/final-project', $this->proposal())->assertStatus(409)->assertJsonPath('error.type', 'skkm_not_enough');
-        $this->assertStringContainsString('kurang 2', $res->json('error.message'));
+        $this->assertStringContainsString('kurang 2', $res->json('message'));
 
         $this->poin($this->mhs, 3);   // total 6 cukup untuk angkatan 2024 (minimal 5)
         $this->postJson('/api/v1/final-project', $this->proposal())->assertCreated();

@@ -109,8 +109,10 @@ class DashboardController extends Controller
                 ['Pengajuan surat diproses', LetterRequest::where('status', 'diproses')->count(), '/akademik/surat'],
                 ['Pengajuan yudisium menunggu keputusan', GraduationRequest::where('status', 'diajukan')->count(), '/akademik/yudisium'],
                 ['Biodata menunggu validasi', $this->biodataPending(), '/akademik/biodata'],
-                ['Aktivitas menunggu validasi', StudentActivity::where('status', 'diajukan')->count(), '/akademik/aktivitas'],
                 ['Kegiatan pendukung menunggu keputusan', SupportActivity::where('status', 'diajukan')->count(), '/akademik/kegiatan'],
+            ],
+            Role::StafPka => [
+                ['Pengajuan SKKM menunggu validasi', StudentActivity::where('status', 'diajukan')->count(), '/akademik/aktivitas'],
             ],
             Role::Admin => [
                 ['Pengajuan surat diproses', LetterRequest::where('status', 'diproses')->count(), '/akademik/surat'],
@@ -147,7 +149,6 @@ class DashboardController extends Controller
             ['Pengajuan surat diproses', LetterRequest::where('status', 'diproses')
                 ->whereIn('type', LetterType::where('prodi_can_process', true)->select('code'))
                 ->whereIn('student_id', $students())->count(), '/akademik/surat'],
-            ['Aktivitas menunggu validasi', StudentActivity::where('status', 'diajukan')->whereIn('student_id', $students())->count(), '/akademik/aktivitas'],
             ['Kegiatan pendukung menunggu keputusan', SupportActivity::where('status', 'diajukan')->whereIn('student_id', $students())->count(), '/akademik/kegiatan'],
         ];
     }
@@ -161,6 +162,7 @@ class DashboardController extends Controller
             ['KRS menunggu validasi Anda', Krs::where('status', Krs::DIAJUKAN)->whereIn('student_id', $advisees())
                 ->whereIn('student_id', User::where('status', 'aktif')->select('id'))->count(), '/akademik/persetujuan-krs'],
             ['Pengajuan status semester menunggu Anda', StudentStatusRequest::where('status', 'diajukan')->whereIn('student_id', $advisees())->count(), '/akademik/status-semester'],
+            ['Kegiatan SKKM menunggu konfirmasi Anda', StudentActivity::where('lecturer_id', $user->id)->where('status', 'diajukan')->where('lecturer_status', 'menunggu')->count(), '/aktivitas-dosen'],
             ['Pesan konsultasi belum dibaca', AdvisoryMessage::whereNull('read_at')->whereColumn('author_id', 'student_id')->whereIn('student_id', $advisees())->count(), '/konsultasi'],
         ];
     }
