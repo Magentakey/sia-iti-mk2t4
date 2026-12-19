@@ -52,10 +52,16 @@ class PaymentProofTest extends TestCase
         Sanctum::actingAs(is_string($user) ? User::where('username', $user)->firstOrFail() : $user);
     }
 
+    /** Tanggal kampus (WIB): validasi server memakai zona akademik, bukan UTC, jadi tes tidak boleh bergantung pada jam. */
+    private function hari(): \Illuminate\Support\Carbon
+    {
+        return now(config('academic.timezone'));
+    }
+
     private function kirim(array $over = [], ?UploadedFile $file = null, ?Invoice $inv = null)
     {
         return $this->post('/api/v1/billing/mine/'.($inv ?? $this->inv)->id.'/proofs', $over + [
-            'amount' => 2000000, 'transferredAt' => now()->toDateString(), 'senderName' => 'Mahasiswa Contoh 1', 'senderBank' => 'BNI',
+            'amount' => 2000000, 'transferredAt' => $this->hari()->toDateString(), 'senderName' => 'Mahasiswa Contoh 1', 'senderBank' => 'BNI',
             'file' => $file ?? UploadedFile::fake()->create('bukti transfer.pdf', 100, 'application/pdf'),
         ], ['Accept' => 'application/json']);
     }
@@ -91,7 +97,7 @@ class PaymentProofTest extends TestCase
         $this->masuk($this->mhs);
         $this->kirim(['amount' => 5000001])->assertStatus(422)->assertJsonValidationErrors(['amount'], 'error.details');
         $this->kirim(['amount' => 0])->assertStatus(422);
-        $this->kirim(['transferredAt' => now()->addDay()->toDateString()])->assertStatus(422)->assertJsonValidationErrors(['transferredAt'], 'error.details');
+        $this->kirim(['transferredAt' => $this->hari()->addDay()->toDateString()])->assertStatus(422)->assertJsonValidationErrors(['transferredAt'], 'error.details');
         $this->kirim([], UploadedFile::fake()->create('shell.php', 10, 'application/x-php'))->assertStatus(422);
         $this->kirim([], UploadedFile::fake()->create('palsu.pdf', 10, 'text/x-php'))->assertStatus(422);
         $this->kirim([], UploadedFile::fake()->create('besar.pdf', 6000, 'application/pdf'))->assertStatus(422);
@@ -188,7 +194,7 @@ class PaymentProofTest extends TestCase
         $this->kirim()->assertStatus(409)->assertJsonPath('error.type', 'invalid_status');
 
         $this->inv->update(['status' => 'terbit']);
-        Payment::create(['invoice_id' => $this->inv->id, 'kind' => 'bayar', 'amount' => 5000000, 'paid_at' => now()->toDateString(), 'method' => 'tunai', 'reference' => 'LUNAS-1', 'recorded_by' => $this->keu->id]);
+        Payment::create(['invoice_id' => $this->inv->id, 'kind' => 'bayar', 'amount' => 5000000, 'paid_at' => $this->hari()->toDateString(), 'method' => 'tunai', 'reference' => 'LUNAS-1', 'recorded_by' => $this->keu->id]);
         $this->kirim(['amount' => 1000])->assertStatus(409)->assertJsonPath('error.type', 'already_paid');
     }
 }

@@ -6,6 +6,9 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 20/12/2026 · v1.76.2 · Tes tagihan tidak bergantung jam
+- `BillingInstallmentTest` dan `PaymentProofTest` memakai `now()` (UTC) untuk tanggal yang divalidasi server dengan zona akademik (WIB), sehingga 6 tes gagal antara pukul 00.00 dan 07.00 WIB (tanggal UTC masih kemarin). Tes kini memakai tanggal WIB (`config('academic.timezone')`). Kode aplikasi tidak berubah dan tidak terkait v1.76.0.
+
 ### 20/12/2026 · v1.76.1 · Perbaikan tes rekap SKKM
 - Tes `SkkmReportTest` mencari akun demo `mahasiswa02` dan seterusnya yang tidak ada di seeder tes (hanya `mahasiswa01` dan `dosen01`), sehingga 8 tes gagal saat setUp. Kini tes membuat sendiri mahasiswa, dosen, dan penugasan Dosen PA yang dibutuhkan. Kode aplikasi tidak berubah.
 

@@ -44,10 +44,16 @@ class BillingInstallmentTest extends TestCase
         Sanctum::actingAs($user);
     }
 
+    /** Tanggal kampus (WIB): validasi server memakai zona akademik, bukan UTC, jadi tes tidak boleh bergantung pada jam. */
+    private function hari(): \Illuminate\Support\Carbon
+    {
+        return now(config('academic.timezone'));
+    }
+
     private function rencana(array $over = [])
     {
         return $this->postJson('/api/v1/billing/invoices/'.$this->inv->id.'/installments', $over + [
-            'count' => 3, 'firstDueDate' => now()->toDateString(), 'intervalDays' => 30,
+            'count' => 3, 'firstDueDate' => $this->hari()->toDateString(), 'intervalDays' => 30,
         ]);
     }
 
@@ -59,7 +65,7 @@ class BillingInstallmentTest extends TestCase
         $this->assertSame([333335, 333333, 333333], array_column($rows, 'amount'));
         $this->assertSame(1000001, array_sum(array_column($rows, 'amount')));
         $this->assertSame(['menunggu', 'menunggu', 'menunggu'], array_column($rows, 'state'));
-        $this->assertSame(now()->addDays(30)->toDateString(), $rows[1]['dueDate']);
+        $this->assertSame($this->hari()->addDays(30)->toDateString(), $rows[1]['dueDate']);
         $this->assertTrue(AuditLog::where('action', 'billing.installments.set')->exists());
         $this->assertTrue(UserNotification::where('user_id', $this->mhs->id)->where('title', 'Rencana cicilan tagihan')->exists());
 
@@ -71,7 +77,7 @@ class BillingInstallmentTest extends TestCase
     {
         $this->masuk($this->keu);
         $this->rencana();
-        Payment::create(['invoice_id' => $this->inv->id, 'kind' => 'bayar', 'amount' => 400000, 'paid_at' => now()->toDateString(), 'method' => 'tunai', 'reference' => 'TUNAI-1', 'recorded_by' => $this->keu->id]);
+        Payment::create(['invoice_id' => $this->inv->id, 'kind' => 'bayar', 'amount' => 400000, 'paid_at' => $this->hari()->toDateString(), 'method' => 'tunai', 'reference' => 'TUNAI-1', 'recorded_by' => $this->keu->id]);
         $rows = $this->getJson('/api/v1/billing/invoices/'.$this->inv->id)->json('data.installments');
         $this->assertSame(['lunas', 'menunggu', 'menunggu'], array_column($rows, 'state'));
         $this->assertSame([0, 266668, 333333], array_column($rows, 'unpaid'));
@@ -105,7 +111,7 @@ class BillingInstallmentTest extends TestCase
     {
         $this->masuk($this->keu);
         $this->rencana();
-        Payment::create(['invoice_id' => $this->inv->id, 'kind' => 'bayar', 'amount' => 333335, 'paid_at' => now()->toDateString(), 'method' => 'tunai', 'reference' => 'TUNAI-2', 'recorded_by' => $this->keu->id]);
+        Payment::create(['invoice_id' => $this->inv->id, 'kind' => 'bayar', 'amount' => 333335, 'paid_at' => $this->hari()->toDateString(), 'method' => 'tunai', 'reference' => 'TUNAI-2', 'recorded_by' => $this->keu->id]);
 
         $this->travelTo(now()->addDays(35));
         $this->artisan('billing:apply-late-fees')->assertSuccessful();
@@ -124,7 +130,7 @@ class BillingInstallmentTest extends TestCase
         $this->masuk($this->keu);
         $this->rencana(['count' => 1])->assertStatus(422);
         $this->rencana(['count' => 7])->assertStatus(422);
-        $this->rencana(['firstDueDate' => now()->subDay()->toDateString()])->assertStatus(422);
+        $this->rencana(['firstDueDate' => $this->hari()->subDay()->toDateString()])->assertStatus(422);
         $this->rencana(['intervalDays' => 3])->assertStatus(422);
 
         $this->rencana()->assertCreated();
