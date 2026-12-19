@@ -535,7 +535,7 @@ paths:
           schema: { type: boolean }
         - name: classId
           in: query
-          description: "Hanya ruang yang bisa dipakai kelas ini untuk memindah pertemuan (aktif, muat kuota; ruang umum, ruang prodi kelas, atau pinjaman disetujui). Dosen hanya kelas yang diampu (404 bila bukan), Staf Prodi kelas prodinya, Staf Akademik semua; role lain 403. Tiap ruang memuat `needsRequest` dan `requestReason` (jenis atau pemilik tidak cocok; perlu diajukan lewat `/room-requests`)."
+          description: "Ruang aktif yang muat kuota kelas ini untuk memindah pertemuan, termasuk ruang prodi lain (bertanda perlu diajukan). Dosen hanya kelas yang diampu (404 bila bukan), Staf Prodi kelas prodinya, Staf Akademik semua; role lain 403. Ruang prodi lain ikut tampil dan memuat `needsRequest` dan `requestReason` (perlu diajukan lewat `/room-requests`)."
           schema: { type: string, format: ulid }
       responses:
         '200': { $ref: '#/components/responses/RoomList' }
@@ -677,18 +677,19 @@ paths:
       tags: [Master data]
       operationId: listRoomRequests
       summary: Daftar peminjaman ruang untuk kegiatan
-      description: Mahasiswa dan dosen hanya pengajuannya sendiri; Staf Prodi ruang prodinya; Staf Akademik ruang umum. Yang belum diputuskan tampil lebih dulu.
+      description: Mahasiswa dan dosen hanya pengajuannya sendiri; Staf Prodi ruang prodinya dan pengajuannya sendiri; Staf Akademik ruang umum dan pengajuannya sendiri. `mine=true` membatasi ke pengajuan sendiri. Yang belum diputuskan tampil lebih dulu.
       parameters:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/PerPage' }
         - { name: status, in: query, schema: { type: string, enum: [diajukan, disetujui, ditolak, dibatalkan, dicabut] } }
+        - { name: mine, in: query, schema: { type: boolean } }
       responses:
         '200': { description: Daftar pengajuan, content: { application/json: { schema: { $ref: '#/components/schemas/RoomRequestList' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Master data]
       operationId: createRoomRequest
-      summary: Ajukan pinjam ruang untuk kegiatan (Mahasiswa, Dosen)
+      summary: Ajukan pinjam ruang untuk kegiatan (Mahasiswa, Dosen, Staf Akademik, Staf Prodi)
       description: >
         Semua ruang aktif boleh diajukan. 422 bila tanggal lewat, jam tidak urut, peserta melebihi kapasitas, ruang
         nonaktif, ruang bentrok dengan kelas, ujian, atau kegiatan disetujui (pesan menyebut siapa dan jamnya), atau

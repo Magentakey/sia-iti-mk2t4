@@ -22,7 +22,7 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `room.loan.request` | | | ya | ya | | |  |  |
 | `room.loan.decide` | | | | ya | | |  |  |
 | `room.request.read` | ya | ya | ya | ya | | |  |  |
-| `room.request.create` | ya | ya | | | | |  |  |
+| `room.request.create` | ya | ya | ya | ya | | |  |  |
 | `room.request.decide` | | | ya | ya | | |  |  |
 | `advisor.read` | | | ya | ya | ya | |  |  |
 | `advisor.manage` | | | ya | ya | | |  |  |

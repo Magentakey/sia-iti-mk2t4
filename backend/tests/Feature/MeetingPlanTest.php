@@ -113,7 +113,7 @@ class MeetingPlanTest extends TestCase
         return $this->patchJson("/api/v1/class-meetings/{$m->id}", ['date' => $tanggal, 'startTime' => $mulai, 'endTime' => $selesai] + $lain);
     }
 
-    public function test_daftar_ruang_kelas_hanya_ruang_umum_dan_prodi_sendiri(): void
+    public function test_daftar_ruang_kelas_memuat_ruang_prodi_lain_dengan_tanda_perlu_diajukan(): void
     {
         Room::create(['code' => 'T-LAB', 'name' => 'Lab TI', 'capacity' => 60, 'type' => 'lab', 'study_program_id' => $this->kelas->study_program_id]);
         Room::create(['code' => 'S-LAB', 'name' => 'Lab SI', 'capacity' => 60, 'study_program_id' => StudyProgram::where('code', 'SI')->value('id')]);
@@ -121,9 +121,12 @@ class MeetingPlanTest extends TestCase
         $url = "/api/v1/rooms?classId={$this->kelas->id}&perPage=100";
 
         $this->masuk($this->dosen);
-        $kode = collect($this->getJson($url)->assertOk()->json('data'))->pluck('code');
-        $this->assertTrue($kode->contains('T-901') && $kode->contains('T-LAB'));
-        $this->assertFalse($kode->contains('S-LAB') || $kode->contains('T-KECIL'));
+        $daftar = collect($this->getJson($url)->assertOk()->json('data'))->keyBy('code');
+        $this->assertTrue($daftar->has('T-901') && $daftar->has('T-LAB') && $daftar->has('S-LAB'));
+        $this->assertFalse($daftar->has('T-KECIL'));   // kapasitas kurang dari kuota tetap disaring
+        $this->assertFalse($daftar['T-901']['needsRequest'] || $daftar['T-LAB']['needsRequest']);
+        $this->assertTrue($daftar['S-LAB']['needsRequest']);   // ruang prodi lain: wajib pengajuan
+        $this->assertNotEmpty($daftar['S-LAB']['requestReason']);
 
         $this->masuk(User::factory()->create(['role' => Role::Dosen, 'username' => 'dosen-asing']));
         $this->getJson($url)->assertStatus(404);
@@ -229,6 +232,29 @@ class MeetingPlanTest extends TestCase
 
         $this->masuk($this->mhs);
         $this->postJson("/api/v1/room-requests/{$id}/apply")->assertStatus(404);
+    }
+
+    public function test_staf_akademik_mengajukan_ruang_prodi_lain_dan_menerapkannya_ke_pertemuan(): void
+    {
+        [$ruangSi, $stafSi] = $this->ruangSi();
+        MeetingPlanner::sync($this->kelas);
+        $body = ['roomId' => $ruangSi->id, 'title' => 'Kuliah di ruang SI', 'date' => '2026-12-15', 'startTime' => '09:00', 'endTime' => '11:00', 'reason' => 'Butuh ruang SI', 'meetingId' => $this->ke(1)->id];
+
+        $this->masuk('stafakademik');
+        $this->postJson('/api/v1/room-requests', ['roomId' => $this->ruang->id] + $body)->assertStatus(422);   // ruang umum bisa diatur sendiri
+        $id = $this->postJson('/api/v1/room-requests', $body)->assertStatus(201)->json('data.id');
+        $this->pindah($this->ke(1), '2026-12-15', '09:00', '11:00', ['roomId' => $ruangSi->id])->assertStatus(422);
+        $this->getJson('/api/v1/room-requests?mine=1')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.canDecide', false)->assertJsonPath('data.0.canApply', false);
+        $this->postJson("/api/v1/room-requests/{$id}/decision", ['decision' => 'setuju'])->assertStatus(404);
+
+        $this->masuk($stafSi);
+        $this->postJson("/api/v1/room-requests/{$id}/decision", ['decision' => 'setuju'])->assertOk();
+
+        $this->masuk('stafakademik');
+        $this->getJson('/api/v1/room-requests?mine=1')->assertOk()->assertJsonPath('data.0.canApply', true);
+        $this->postJson("/api/v1/room-requests/{$id}/apply")->assertOk()->assertJsonPath('data.applied', true);
+        $this->assertSame($ruangSi->id, $this->ke(1)->room_id);
+        $this->assertSame('2026-12-15', $this->tanggal(1));
     }
 
     public function test_daftar_pertemuan_membuat_16_pertemuan_mingguan_dengan_uts_dan_uas(): void

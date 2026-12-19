@@ -142,7 +142,7 @@ export default function App() {
         <Route path="laporan/tagihan" element={user?.role === 'pimpinan' ? <BillingSummaryPage /> : <Navigate to="/" replace />} />
         <Route path="laporan" element={REPORT_ROLES.includes(user?.role) ? <ReportPage /> : <Navigate to="/" replace />} />
         <Route path="pengumuman" element={<AnnouncementsPage />} />
-        <Route path="pengajuan" element={only(['mahasiswa', 'dosen'], <SubmissionsPage />)} />
+        <Route path="pengajuan" element={only(['mahasiswa', 'dosen', 'staf_akademik', 'staf_prodi'], <SubmissionsPage />)} />
         <Route path="surat" element={<Navigate to="/pengajuan" replace />} />
         <Route path="surat/:id/cetak" element={only(['mahasiswa'], <LetterPrintPage mine />)} />
         <Route path="akademik/surat" element={only(['staf_akademik', 'staf_prodi', 'admin'], <LettersManagePage />)} />

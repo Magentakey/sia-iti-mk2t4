@@ -4,7 +4,7 @@ import RoomRequestsPanel from '../components/RoomRequestsPanel';
 import { PageHeader, Select } from '../components/ui';
 import { LettersMinePage } from './LettersPage';
 
-/** Pengajuan: jenis Surat (mahasiswa) dan Ruang (mahasiswa dan dosen). */
+/** Pengajuan: jenis Surat (mahasiswa) dan Ruang (mahasiswa, dosen, dan staf). */
 export default function SubmissionsPage() {
   const { user } = useAuth();
   const kinds = [...(user.role === 'mahasiswa' ? [{ value: 'surat', label: 'Pengajuan surat' }] : []), { value: 'ruang', label: 'Pengajuan ruang' }];

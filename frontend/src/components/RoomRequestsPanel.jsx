@@ -11,7 +11,7 @@ const tgl = (d) => d.split('-').reverse().join('/');
 const EMPTY = { roomId: '', title: '', date: '', startTime: '', endTime: '', participants: '', reason: '' };
 
 /**
- * Peminjaman ruang untuk kegiatan. mode "mine": mahasiswa dan dosen mengajukan dan melihat pengajuannya sendiri.
+ * Peminjaman ruang untuk kegiatan. mode "mine": mahasiswa, dosen, dan staf mengajukan dan melihat pengajuannya sendiri.
  * mode "decide": Staf Prodi (ruang prodinya) dan Staf Akademik (ruang umum) menyetujui, menolak, atau mencabut.
  */
 export default function RoomRequestsPanel({ mode }) {
@@ -29,10 +29,10 @@ export default function RoomRequestsPanel({ mode }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api(`/room-requests?page=${page}&perPage=20`);
+      const res = await api(`/room-requests?page=${page}&perPage=20${mode === 'mine' ? '&mine=1' : ''}`);
       setRows(res.data); setMeta(res.meta); setError('');
     } catch (err) { setError(err.message); } finally { setLoading(false); }
-  }, [page]);
+  }, [page, mode]);
   useEffect(() => { load(); }, [load]);
   // Status ikut diperbarui saat tab dibuka lagi (mis. setelah staf menyetujui).
   useEffect(() => {

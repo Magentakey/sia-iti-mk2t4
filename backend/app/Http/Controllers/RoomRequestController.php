@@ -23,7 +23,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Peminjaman ruang untuk kegiatan oleh mahasiswa dan dosen (di luar jadwal kelas). Semua ruang aktif bisa diajukan;
+ * Peminjaman ruang untuk kegiatan oleh mahasiswa, dosen, dan staf (di luar jadwal kelas). Semua ruang aktif bisa diajukan;
  * yang memutuskan hanya staf pemilik ruang: Staf Prodi prodi pemilik, atau Staf Akademik untuk ruang umum. Pesan
  * bentrok menyebut kelas atau kegiatan yang memakai ruang dan jamnya. Kegiatan disetujui tampil di jadwal ruang
  * dan ikut dihitung sebagai bentrok saat kelas memindah pertemuan (ScheduleConflict).
@@ -34,13 +34,15 @@ class RoomRequestController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $request->validate(Listing::rules() + ['status' => ['sometimes', Rule::in(['diajukan', 'disetujui', 'ditolak', 'dibatalkan', 'dicabut'])]]);
+        $request->validate(Listing::rules() + ['status' => ['sometimes', Rule::in(['diajukan', 'disetujui', 'ditolak', 'dibatalkan', 'dicabut'])], 'mine' => ['sometimes', 'boolean']]);
         $user = $request->user();
+        $mine = $request->boolean('mine');
 
         $page = RoomRequest::with(self::WITH)
-            ->when($user->role === Role::StafProdi, fn ($q) => $q->whereHas('room', fn ($r) => $r->where('study_program_id', $user->study_program_id)))
-            ->when($user->role === Role::StafAkademik, fn ($q) => $q->whereHas('room', fn ($r) => $r->whereNull('study_program_id')))
-            ->when(in_array($user->role, [Role::Mahasiswa, Role::Dosen], true), fn ($q) => $q->where('requested_by', $user->id))
+            // Staf: pengajuan untuk ruang yang ia putuskan, ditambah pengajuannya sendiri; mine=1 hanya pengajuannya sendiri.
+            ->when(! $mine && $user->role === Role::StafProdi, fn ($q) => $q->where(fn ($w) => $w->whereHas('room', fn ($r) => $r->where('study_program_id', $user->study_program_id))->orWhere('requested_by', $user->id)))
+            ->when(! $mine && $user->role === Role::StafAkademik, fn ($q) => $q->where(fn ($w) => $w->whereHas('room', fn ($r) => $r->whereNull('study_program_id'))->orWhere('requested_by', $user->id)))
+            ->when($mine || in_array($user->role, [Role::Mahasiswa, Role::Dosen], true), fn ($q) => $q->where('requested_by', $user->id))
             ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
             ->orderByRaw("CASE status WHEN 'diajukan' THEN 0 ELSE 1 END")->orderByDesc('date')->orderByDesc('id')
             ->paginate(Listing::perPage($request));
@@ -64,8 +66,15 @@ class RoomRequestController extends Controller
         // Pertemuan yang ruangnya mau diganti (dari form ganti ruang): hanya pertemuan kelas yang diampu pengaju.
         $meetingId = null;
         if (! empty($input['meetingId'])) {
-            $meetingId = ClassMeeting::whereKey($input['meetingId'])->whereHas('classOffering', fn ($c) => $c->where('lecturer_id', $user->id))->value('id')
-                ?? throw ValidationException::withMessages(['meetingId' => 'Pertemuan tidak ditemukan atau bukan kelas yang Anda ampu.']);
+            // Dosen: kelas yang diampu; Staf Prodi: kelas prodinya; Staf Akademik: semua kelas.
+            $scope = match ($user->role) {
+                Role::Dosen => fn ($c) => $c->where('lecturer_id', $user->id),
+                Role::StafProdi => fn ($c) => $c->where('study_program_id', $user->study_program_id),
+                Role::StafAkademik => fn ($c) => $c,
+                default => fn ($c) => $c->whereRaw('1 = 0'),
+            };
+            $meetingId = ClassMeeting::whereKey($input['meetingId'])->whereHas('classOffering', $scope)->value('id')
+                ?? throw ValidationException::withMessages(['meetingId' => 'Pertemuan tidak ditemukan atau di luar kewenangan Anda.']);
         }
         $room = Room::with('studyProgram')->findOrFail($input['roomId']);
         $start = ScheduleRules::minutes($input['startTime']);
@@ -79,6 +88,9 @@ class RoomRequestController extends Controller
         }
         if ($room->status !== 'aktif') {
             throw ValidationException::withMessages(['roomId' => 'Ruang tidak aktif.']);
+        }
+        if ($this->canDecide($user, $room)) {
+            throw ValidationException::withMessages(['roomId' => "Ruang {$room->code} bisa Anda atur langsung, tidak perlu pengajuan."]);
         }
         if (! empty($input['participants']) && $input['participants'] > $room->capacity) {
             throw ValidationException::withMessages(['participants' => "Peserta melebihi kapasitas ruang {$room->code} ({$room->capacity})."]);
@@ -169,7 +181,7 @@ class RoomRequestController extends Controller
 
         return DB::transaction(function () use ($id, $input, $user, $request) {
             $row = RoomRequest::with(['room', 'requester:id,name'])->whereKey($id)->lockForUpdate()->firstOrFail();
-            if (! $this->canDecide($user, $row->room)) {
+            if (! $this->canDecide($user, $row->room) || $row->requested_by === $user->id) {   // pengaju tidak memutuskan pengajuannya sendiri
                 throw new ModelNotFoundException;
             }
             $need = $input['decision'] === 'cabut' ? RoomRequest::DISETUJUI : RoomRequest::DIAJUKAN;
@@ -240,7 +252,7 @@ class RoomRequestController extends Controller
             'applied' => $this->applied($r),
             'canApply' => $r->requested_by === $user->id && $r->status === RoomRequest::DISETUJUI && $r->meeting !== null && ! $this->applied($r) && ! $this->ended($r),
             'canCancel' => $r->requested_by === $user->id && in_array($r->status, ['diajukan', 'disetujui'], true) && ! $this->ended($r),
-            'canDecide' => $r->room !== null && $this->canDecide($user, $r->room) && in_array($r->status, ['diajukan', 'disetujui'], true),
+            'canDecide' => $r->room !== null && $r->requested_by !== $user->id && $this->canDecide($user, $r->room) && in_array($r->status, ['diajukan', 'disetujui'], true),
         ];
     }
 }

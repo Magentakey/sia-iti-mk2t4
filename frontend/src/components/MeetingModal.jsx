@@ -82,7 +82,7 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
       const text = (d && Object.values(d).map((v) => v[0]).join(' ')) || err.message;
       setMove((v) => ({ ...v, saving: false, error: text }));
       const room = move.rooms.find((o) => o.id === move.roomId);
-      if (d?.roomId && room?.needsRequest) setOffer({ room, reason: d.roomId[0] });
+      if (d?.roomId && room?.needsRequest && ['dosen', 'staf_akademik', 'staf_prodi'].includes(user.role)) setOffer({ room, reason: d.roomId[0] });
     }
   }
 

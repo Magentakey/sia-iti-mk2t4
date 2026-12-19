@@ -28,7 +28,7 @@ return [
     'room.loan.decide' => [Role::StafProdi->value],
     // Peminjaman ruang untuk kegiatan oleh mahasiswa dan dosen; yang memutuskan staf pemilik ruang (dicek di controller).
     'room.request.read' => [Role::Mahasiswa->value, Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value],
-    'room.request.create' => [Role::Mahasiswa->value, Role::Dosen->value],
+    'room.request.create' => [Role::Mahasiswa->value, Role::Dosen->value, Role::StafAkademik->value, Role::StafProdi->value],
     'room.request.decide' => [Role::StafAkademik->value, Role::StafProdi->value],
     'room.schedule' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value],
     'advisor.read' => [Role::Admin->value, Role::StafAkademik->value, Role::StafProdi->value],

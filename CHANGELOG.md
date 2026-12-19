@@ -6,6 +6,19 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 19/12/2026 · v1.73.8 · Staf Akademik dan Staf Prodi bisa mengajukan ruang prodi lain dan menerapkannya
+- **Pengajuan oleh staf:** izin `room.request.create` kini juga untuk Staf Akademik dan Staf Prodi. Popup Ajukan ruang muncul di form ganti ruang (Kalender dan presensi kelas) untuk dosen, Staf Akademik, dan Staf Prodi saat memilih ruang prodi lain. `meetingId` diterima untuk kelas yang diampu (dosen), kelas prodinya (Staf Prodi), atau semua kelas (Staf Akademik).
+- **Terapkan ke pertemuan:** pengajuan staf yang disetujui tertaut ke pertemuan, sehingga ganti ruang di tanggal dan jam itu diizinkan (`RoomRequest::grants` kini juga menghitung pengajuan tertaut ke pertemuan kelas) dan tombol Terapkan ke pertemuan memindahkannya.
+- **Halaman Pengajuan** (`/pengajuan`) kini ada di menu Staf Akademik dan Staf Prodi (jenis Ruang). `GET /room-requests?mine=1` hanya memuat pengajuan sendiri; tanpa `mine`, staf melihat pengajuan untuk ruang yang ia putuskan ditambah pengajuannya sendiri, dan status terbaru langsung tampil.
+- **Aturan:** pengaju tidak bisa memutuskan pengajuannya sendiri (404), dan staf tidak bisa mengajukan ruang yang bisa ia atur langsung (ruang umum bagi Staf Akademik, ruang prodinya bagi Staf Prodi): 422.
+- Tes: `MeetingPlanTest` +1 (Staf Akademik mengajukan ruang SI, disetujui Staf Prodi SI, diterapkan; tidak bisa memutuskan sendiri; ruang umum ditolak). Lint dan build frontend lulus; tes PHP belum dijalankan.
+
+### 19/12/2026 · v1.73.7 · Ruang dan lab prodi lain tampil di pilihan ganti ruang, wajib pengajuan
+- `GET /rooms?classId=` kini memuat semua ruang aktif yang muat kuota kelas, termasuk ruang dan lab milik prodi lain. Ruang prodi lain bertanda `needsRequest: true` (dan `requestReason`) kecuali ada pinjaman disetujui untuk kelas itu; ruang umum dan ruang prodi kelas tetap bebas pengajuan.
+- Memilih ruang prodi lain tetap ditolak saat disimpan kecuali ada pengajuan atau pinjaman yang disetujui, hanya untuk tanggal dan jam yang diajukan. Opsi diberi label "perlu diajukan" di form ganti ruang.
+- Popup Ajukan ruang kini hanya muncul untuk peran yang boleh mengajukan (dosen, mahasiswa). Staf Akademik dan Staf Prodi melihat pesan penolakan yang mengarahkan ke Staf Prodi pemilik (pinjaman di halaman Peminjaman ruang).
+- Tes: `MeetingPlanTest` (daftar ruang per kelas kini memuat ruang prodi lain dengan tanda perlu diajukan). Lint dan build frontend lulus; tes PHP belum dijalankan.
+
 ### 19/12/2026 · v1.73.6 · Jenis ruang tidak memblokir jadwal mingguan dan pindah otomatis pinjaman
 - Pengecekan jenis ruang (teori/lab) dihapus dari penyusunan jadwal mingguan kelas (`PUT /class-offerings/{id}/schedules`) dan dari pemindahan pertemuan otomatis saat pinjaman ruang disetujui, sejalan dengan v1.73.5. Yang tetap: ruang aktif, kapasitas, pemilik ruang, dan bentrok.
 - Memperbaiki `RoomTypeTest` yang masih menuntut penolakan jenis ruang (tes pindah ruang pertemuan rusak sejak v1.73.5): kini menguji bahwa ruang berjenis berbeda boleh dipakai.

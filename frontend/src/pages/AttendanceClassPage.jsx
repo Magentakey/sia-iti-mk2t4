@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Eye, PencilSimple as Pencil, Plus } from '@phosphor-icons/react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
+import { useAuth } from '../auth/AuthContext';
 import { Alert, Badge, Button, DataTable, Modal, PageHeader } from '../components/ui';
 import { firstErrors } from './gradeShared';
 import RoomRequestOfferModal from '../components/RoomRequestOfferModal';
@@ -12,6 +13,7 @@ import { endAfter } from './scheduleShared';
 export default function AttendanceClassPage() {
   const { classId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [info, setInfo] = useState(null);
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState('');
@@ -67,7 +69,7 @@ export default function AttendanceClassPage() {
       const errs = firstErrors(err);
       setMove((m) => ({ ...m, error: Object.values(errs).join(' ') || err.message }));
       const room = rooms.find((o) => o.id === roomId);
-      if (errs.roomId && room?.needsRequest) setOffer({ room, reason: errs.roomId });
+      if (errs.roomId && room?.needsRequest && ['dosen', 'staf_akademik', 'staf_prodi'].includes(user.role)) setOffer({ room, reason: errs.roomId });
     }
     setBusy(false);
   }

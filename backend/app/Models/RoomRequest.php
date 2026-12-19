@@ -48,7 +48,9 @@ class RoomRequest extends Model
      */
     public static function grants(ClassOffering $class, Room $room, string $date, int $start, int $end): bool
     {
-        return self::where('status', self::DISETUJUI)->where('requested_by', $class->lecturer_id)->where('room_id', $room->id)
+        // Pengajuan dosen pengampu, atau pengajuan staf yang tertaut ke pertemuan kelas ini.
+        return self::where('status', self::DISETUJUI)->where('room_id', $room->id)
+            ->where(fn ($q) => $q->where('requested_by', $class->lecturer_id)->orWhereIn('meeting_id', ClassMeeting::where('class_id', $class->id)->select('id')))
             ->whereDate('date', $date)->where('start_minute', '<=', $start)->where('end_minute', '>=', $end)->exists();
     }
 }

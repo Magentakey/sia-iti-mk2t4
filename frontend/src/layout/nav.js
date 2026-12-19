@@ -18,6 +18,7 @@ export const ROLE_LABEL = {
 const home = { label: 'Beranda', to: '/', icon: House };
 const announcements = { label: 'Pengumuman', to: '/pengumuman', icon: Megaphone };
 const statusSem = { label: 'Status semester', to: '/akademik/status-semester', icon: CalendarCheck };
+const submissionsM = { label: 'Pengajuan ruang', to: '/pengajuan', icon: Envelope };
 const letters = { label: 'Pengajuan surat', to: '/akademik/surat', icon: Envelope };
 const biodataM = { label: 'Biodata mahasiswa', to: '/akademik/biodata', icon: IdentificationCard };
 const activitiesM = { label: 'Validasi aktivitas', to: '/akademik/aktivitas', icon: Trophy };
@@ -90,13 +91,13 @@ export const NAV = {
   ],
   staf_akademik: [
     { items: common },
-    { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, roomPlanner, roomLoans, master.classes] },
+    { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, roomPlanner, roomLoans, submissionsM, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, examSchedule, { label: 'Jadwal akademik', to: '/akademik/jadwal-akademik', icon: CalendarBlank }, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, payStatus, { label: 'Registrasi ulang', to: '/akademik/registrasi-ulang', icon: ClipboardText }, report] },
     { title: 'Layanan mahasiswa', items: [letters, statusSem, biodataM, activitiesM, supportM, finalM, graduationM] },
   ],
   staf_prodi: [
     { items: common },
-    { title: 'Master data', items: [master.courses, master.rooms, roomPlanner, roomLoans, master.classes] },
+    { title: 'Master data', items: [master.courses, master.rooms, roomPlanner, roomLoans, submissionsM, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, examSchedule, advisors, krsReview('Persetujuan KRS'), gradeCorrection, attendanceMonitor, payStatus, report] },
     { title: 'Layanan mahasiswa', items: [letters, statusSem, biodataM, activitiesM, supportM, finalM, graduationM] },
   ],
