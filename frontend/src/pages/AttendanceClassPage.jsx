@@ -63,7 +63,7 @@ export default function AttendanceClassPage() {
       setMove(null);
       setNotice(res.data.studentConflicts > 0
         ? `Jadwal diubah. ${res.data.studentConflicts} mahasiswa bentrok dengan kelas lain; mereka dan Staf Akademik sudah diberi tahu.`
-        : 'Jadwal diubah.');
+        : `Jadwal diubah.${res.data.holiday ? ` Catatan: tanggal itu libur (${res.data.holiday}).` : ''}`);
       setTick((t) => t + 1);
     } catch (err) {
       const errs = firstErrors(err);

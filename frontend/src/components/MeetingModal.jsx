@@ -74,7 +74,7 @@ export default function MeetingModal({ classId, number, onClose, onChanged }) {
         body: { date: move.date, startTime: move.startTime, endTime: move.endTime, roomId: move.roomId || null, topic: move.topic || null, reason: move.reason.trim() || null },
       });
       setMove(null);
-      setNotice(res.data.studentConflicts > 0 ? `Jadwal diubah. ${res.data.studentConflicts} mahasiswa bentrok dengan kelas lain; mereka sudah diberi tahu.` : 'Jadwal diubah.');
+      setNotice((res.data.studentConflicts > 0 ? `Jadwal diubah. ${res.data.studentConflicts} mahasiswa bentrok dengan kelas lain; mereka sudah diberi tahu.` : 'Jadwal diubah.') + (res.data.holiday ? ` Catatan: tanggal itu libur (${res.data.holiday}).` : ''));
       await load();
       onChanged?.();
     } catch (err) {

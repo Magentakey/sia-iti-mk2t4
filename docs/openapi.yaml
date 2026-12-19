@@ -751,7 +751,10 @@ paths:
       summary: Putuskan atau cabut pengajuan (Staf Prodi pemilik ruang, atau Staf Akademik untuk ruang umum)
       description: >
         `setuju` dan `tolak` dari diajukan; `cabut` dari disetujui. `note` wajib untuk `tolak` dan `cabut`. Selain
-        pemilik ruang 404. `setuju` diperiksa ulang terhadap bentrok (422, key `decision`).
+        pemilik ruang 404; pengaju tidak bisa memutuskan pengajuannya sendiri (404). `setuju` diperiksa ulang terhadap bentrok (422, key `decision`).
+        Bila pengajuan tertaut ke pertemuan (`meetingId`), `setuju` langsung memindah pertemuan ke ruang, tanggal, dan jam
+        pengajuan atas nama pengaju (`applied: true`); bila gagal (mis. dosen bentrok) persetujuan tetap tersimpan dan
+        pengaju bisa memakai `POST /room-requests/{id}/apply`.
       requestBody:
         required: true
         content:
@@ -2102,7 +2105,7 @@ paths:
       description: >
         Sejak v1.31.1 mahasiswa diberi notifikasi dan respons memuat `studentConflicts` (jumlah mahasiswa yang bentrok).
         Sejak v1.31.0 Staf Akademik dan Staf Prodi (prodinya) juga boleh, selama belum ada presensi (409 `meeting_started`).
-        Pertemuan terjadwal (`planned`) tidak terikat urutan nomor, tidak bisa dipindah ke hari libur, dan pertemuan lain
+        Pertemuan terjadwal (`planned`) tidak terikat urutan nomor, boleh dipindah ke hari libur (respons memuat `holiday` berisi nama libur, atau null), dan pertemuan lain
         tidak bergeser. Bentrok dicek berdasarkan dosen dan ruang. Pertemuan tidak bisa dibatalkan atau dihapus (sejak v1.39.0), hanya dipindah.
         Untuk pertemuan yang belum mulai, atau pertemuan yang sudah mulai atau terlewat (mis. dosen sakit, kelas
         Selasa dipindah ke Sabtu) dan seluruh catatan presensinya dihapus, status kembali menjadi

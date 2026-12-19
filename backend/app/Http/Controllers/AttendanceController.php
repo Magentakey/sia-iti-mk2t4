@@ -204,8 +204,6 @@ class AttendanceController extends Controller
             $planned = $this->hasPlan($class->id);
             if (! $planned) {
                 $this->assertOrder($class->id, $meeting->number, $input['date'], $start, $end, 'startTime', $meeting->id);
-            } elseif (AcademicEvent::whereIn('kind', AcademicEvent::NO_CLASS)->where('start_date', '<=', $input['date'])->where('end_date', '>=', $input['date'])->exists()) {
-                throw ValidationException::withMessages(['date' => 'Tanggal itu libur, tidak ada perkuliahan.']);
             }
             $this->assertFree($class, $input['date'], $start, $end, $roomId, $meeting->id, 'startTime');
 
@@ -230,9 +228,11 @@ class AttendanceController extends Controller
 
             $changed = $old['date'] !== $input['date'] || $old['time'] !== ClassSchedule::clock($start).'-'.ClassSchedule::clock($end) || $old['roomId'] !== $roomId;
             $conflicts = $changed ? MeetingChange::rescheduled($meeting, $class, $old['date'].' '.$old['time'], $request->user()) : 0;
+            // Hari libur tidak memblokir (mis. pinjam ruang di hari libur); hanya dikabarkan agar pengguna sadar.
+            $holiday = AcademicEvent::whereIn('kind', AcademicEvent::NO_CLASS)->where('start_date', '<=', $input['date'])->where('end_date', '>=', $input['date'])->value('title');
 
             return ApiResponse::success(
-                $this->meetingPayload($meeting->load('classOffering.course'), $request->user()) + ['studentConflicts' => $conflicts],
+                $this->meetingPayload($meeting->load('classOffering.course'), $request->user()) + ['studentConflicts' => $conflicts, 'holiday' => $holiday],
                 'Jadwal pertemuan diubah.',
             );
         });

@@ -6,6 +6,18 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 19/12/2026 · v1.73.10 · Hari libur tidak lagi memblokir pindah pertemuan
+- Pindah pertemuan ke tanggal libur atau cuti bersama (`PATCH /class-meetings/{id}`) tidak lagi ditolak. Respons memuat `holiday` (nama libur atau `null`) dan frontend menampilkan catatan "tanggal itu libur". Pesan merah "Tanggal itu libur, tidak ada perkuliahan" yang muncul sebelum popup Ajukan ruang kini tidak ada.
+- Pengajuan ruang kegiatan (semua role) memang tidak memeriksa libur; kini ada tes yang memastikannya, termasuk pengajuan dosen yang tertaut ke pertemuan: disetujui di hari libur, pertemuan ikut pindah otomatis.
+- Tidak berubah: perkuliahan yang belum dipindah tetap melewati hari libur tanpa menghabiskan nomor pertemuan, dan pengingat tidak dikirim untuk jadwal mingguan yang jatuh di hari libur.
+- Tes: `MeetingPlanTest` (tes pindah ke libur diganti: boleh dengan `holiday`; +1 pengajuan di hari libur), `RoomRequestTest` +1 (mahasiswa mengajukan di hari libur). Lint dan build frontend lulus; tes PHP belum dijalankan.
+
+### 19/12/2026 · v1.73.9 · Pengajuan ruang yang disetujui langsung memindah pertemuan
+- Saat Staf Prodi pemilik (atau Staf Akademik untuk ruang umum) menyetujui pengajuan yang tertaut ke pertemuan, pertemuan **langsung dipindah** ke ruang, tanggal, dan jam pengajuan atas nama pengaju, lewat aturan ganti jadwal yang sama (bentrok, kapasitas, notifikasi mahasiswa tetap berlaku). Respons `decision` memuat `applied: true`, dan notifikasi ke pengaju menyebut pertemuan sudah dipindah.
+- Bila pemindahan otomatis gagal (mis. dosen bentrok di jam itu), persetujuan tetap tersimpan, alasannya disebut di notifikasi, dan tombol **Terapkan ke pertemuan** tetap tersedia sebagai cadangan.
+- Teks popup Ajukan ruang dan pesan keputusan di halaman Peminjaman ruang disesuaikan.
+- Tes: `MeetingPlanTest` +1 (dosen bentrok: tidak otomatis, tombol tetap ada); 2 tes pengajuan (dosen dan Staf Akademik) kini menegaskan pertemuan pindah otomatis. Lint dan build frontend lulus; tes PHP belum dijalankan.
+
 ### 19/12/2026 · v1.73.8 · Staf Akademik dan Staf Prodi bisa mengajukan ruang prodi lain dan menerapkannya
 - **Pengajuan oleh staf:** izin `room.request.create` kini juga untuk Staf Akademik dan Staf Prodi. Popup Ajukan ruang muncul di form ganti ruang (Kalender dan presensi kelas) untuk dosen, Staf Akademik, dan Staf Prodi saat memilih ruang prodi lain. `meetingId` diterima untuk kelas yang diampu (dosen), kelas prodinya (Staf Prodi), atau semua kelas (Staf Akademik).
 - **Terapkan ke pertemuan:** pengajuan staf yang disetujui tertaut ke pertemuan, sehingga ganti ruang di tanggal dan jam itu diizinkan (`RoomRequest::grants` kini juga menghitung pengajuan tertaut ke pertemuan kelas) dan tombol Terapkan ke pertemuan memindahkannya.

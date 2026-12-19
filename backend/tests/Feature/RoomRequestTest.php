@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Models\AcademicEvent;
 use App\Models\ClassMeeting;
 use App\Models\Room;
 use App\Models\RoomRequest;
@@ -79,6 +80,15 @@ class RoomRequestTest extends TestCase
         $this->putuskan($b, 'setuju')->assertOk();
         $this->putuskan($b, 'cabut', 'Ruang dipakai ujian')->assertOk()->assertJsonPath('data.status', 'dicabut');
         $this->assertSame(3, UserNotification::where('user_id', User::where('username', 'mahasiswa01')->value('id'))->where('kind', 'ruang')->count());
+    }
+
+    public function test_ruang_tetap_bisa_diajukan_dan_disetujui_pada_hari_libur(): void
+    {
+        AcademicEvent::create(['title' => 'Libur uji', 'kind' => 'libur', 'start_date' => $this->tgl, 'end_date' => $this->tgl]);
+        $this->masuk('mahasiswa01');
+        $id = $this->ajukan()->assertStatus(201)->json('data.id');
+        $this->masuk('stafakademik');
+        $this->putuskan($id, 'setuju')->assertOk()->assertJsonPath('data.status', 'disetujui');
     }
 
     public function test_validasi_dan_bentrok_menyebut_kegiatan_yang_memakai_ruang(): void
