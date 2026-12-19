@@ -12,4 +12,5 @@ enum Role: string
     case Pimpinan = 'pimpinan';
     case StafKeuangan = 'staf_keuangan';
     case Dekan = 'dekan';
+    case StafPka = 'staf_pka';
 }

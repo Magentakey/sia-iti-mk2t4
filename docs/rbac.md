@@ -11,107 +11,109 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 - Menambah izin: tambah baris di config, pakai di route, tes matriks otomatis ikut menguji.
 
 ## Matriks saat ini
-| Izin | Mahasiswa | Dosen | Staf Akademik | Staf Prodi | Admin | Pimpinan | Staf Keuangan | Dekan |
-|---|---|---|---|---|---|---|---|---|
-| `master.read` | ya | ya | ya | ya | ya | ya | ya | ya |
-| `study_program.write` | | | ya | | ya | |  |  |
-| `study_program.head` | | | ya | | ya | |  |  |
-| `room.write` | | | ya | ya | ya | |  |  |
-| `room.schedule` | | | ya | ya | ya | |  |  |
-| `room.loan.read` | | | ya | ya | ya | |  |  |
-| `room.loan.request` | | | ya | ya | | |  |  |
-| `room.loan.decide` | | | | ya | | |  |  |
-| `room.request.read` | ya | ya | ya | ya | | |  |  |
-| `room.request.create` | ya | ya | ya | ya | | |  |  |
-| `room.request.decide` | | | ya | ya | | |  |  |
-| `advisor.read` | | | ya | ya | ya | |  |  |
-| `advisor.manage` | | | ya | ya | | |  |  |
-| `period.write` | | | ya | | | |  |  |
-| `course.write` | | | ya | ya | | |  |  |
-| `class.write` | | | ya | ya | | |  |  |
-| `curriculum.write` | | | ya | ya | | |  |  |
-| `krs.own` | ya | | | | | |  |  |
-| `krs.read` | | ya | ya | ya | ya | |  |  |
-| `krs.decide` | | ya | | ya | | |  |  |
-| `krs.override` | | | ya | | | |  |  |
-| `schedule.academic.read` | | | ya | | | |  |  |
-| `schedule.mine` | ya | ya | | | | |  |  |
-| `calendar.read` | ya | ya | ya | ya | ya | ya | ya | ya |
-| `calendar.manage` |  |  | ya |  |  |  |  |  |
-| `grade.manage` | | ya | | | | |  |  |
-| `grade.class.read` | | ya | ya | ya | ya | |  |  |
-| `grade.own` | ya | | | | | |  |  |
-| `grade.student.read` | | ya | ya | ya | ya | |  |  |
-| `grade.correct` | | | ya | | | |  |  |
-| `grade.correction.read` | | | ya | ya | ya | |  |  |
-| `grade.correction.decide` | | | | ya | | |  |  |
-| `grade.unlock` | | | ya | | | |  |  |
-| `attendance.manage` | | ya | | | | |  |  |
-| `attendance.reschedule` | | ya | ya | ya | | |  |  |
-| `attendance.class.read` | | ya | ya | ya | ya | |  |  |
-| `attendance.own` | ya | | | | | |  |  |
-| `attendance.scan` | ya | | | | | |  |  |
-| `attendance.correct` | | | ya | | | |  |  |
-| `class_material.manage` | | ya | | | | |  |  |
-| `class_material.mine` | ya | | | | | |  |  |
-| `class_material.file` | ya | ya | | | | |  |  |
-| `assignment.submit` | ya | | | | | |  |  |
-| `class_material.comment` | ya | ya | | | | |  |  |
-| `class_forum.manage` | | ya | | | | |  |  |
-| `class_forum.read` | ya | ya | | | | |  |  |
-| `class_forum.comment` | ya | ya | | | | |  |  |
-| `lecturer.read` | | | ya | ya | ya | |  |  |
-| `user.manage` | | | | | ya | |  |  |
-| `audit.read` | | | | | ya | |  |  |
-| `report.view` | | | ya | ya | ya | ya | | ya |
-| `report.grades.export` | | | ya | ya | ya | | | |
-| `billing.manage` |  |  |  |  |  |  | ya |  |
-| `billing.own` | ya |  |  |  |  |  |  |  |
-| `billing.status` |  |  | ya | ya |  |  |  |  |
-| `billing.summary` |  |  |  |  |  | ya | ya |  |
-| `registration.read` |  |  | ya |  |  |  |  |  |
-| `notification.own` | ya | ya | ya | ya | ya | ya | ya | ya |
-| `dashboard.read` | ya | ya | ya | ya | ya | ya | ya | ya |
-| `announcement.read` | ya | ya | ya | ya | ya | ya | ya | ya |
-| `announcement.manage` | | | ya | | ya | ya | | |
-| `letter.own` | ya | | | | | | | |
-| `letter.read` | | | ya | ya | ya | | | |
-| `letter.manage` | | | ya | ya | | | | |
-| `letter.types` | | | ya | | | | | |
-| `letter.revoke` | | | ya | | | | | |
-| `exam_card.own` | ya | | | | | | | |
-| `exam.schedule.read` | | ya | ya | ya | ya | | | |
-| `exam.schedule.full` | ya | ya | ya | ya | ya | | | |
-| `exam.schedule.align` | | ya | ya | ya | | | | |
-| `exam.schedule.manage` | | | ya | ya | | | | |
-| `exam.exemption.manage` | | ya | ya | ya | | | | |
-| `advisory.own` | ya | | | | | | | |
-| `advisory.advisor` | | ya | | | | | | |
-| `status_request.own` | ya | | | | | | | |
-| `status_request.read` | | ya | ya | ya | ya | | | ya |
-| `status_request.decide_pa` | | ya | | | | | | |
-| `status_request.decide_dean` | | | | | | | | ya |
-| `evaluation.own` | ya | | | | | | | |
-| `evaluation.read` | | ya | ya | ya | ya | ya | | ya |
-| `biodata.own` | ya | | | | | | | |
-| `biodata.read` | | | ya | ya | | | | |
-| `biodata.validate` | | | ya | | | | | |
-| `activity.own` | ya | | | | | | | |
-| `activity.read` / `activity.validate` | | | ya | ya | | | | |
-| `evidence.upload` | ya | | | | | | | |
-| `evidence.download` | ya | ya | ya | ya | | | | |
-| `support.own` | ya | | | | | | | |
-| `support.read` | | ya | ya | ya | | | | |
-| `support.manage` | | | ya | ya | | | | |
-| `final.own` | ya | | | | | | | |
-| `final.read` | | ya | ya | ya | ya | | | ya |
-| `final.view` | | ya | ya | ya | ya | | | ya |
-| `final.file` | ya | ya | ya | ya | ya | | | ya |
-| `final.note` | ya | ya | | | | | | |
-| `final.manage` | | | | ya | | | | |
-| `graduation.own` | ya | | | | | | | |
-| `graduation.read` | | | ya | ya | ya | | | ya |
-| `graduation.decide` | | | ya | | | | | |
+| Izin | Mahasiswa | Dosen | Staf Akademik | Staf Prodi | Admin | Pimpinan | Staf Keuangan | Dekan | Staf PKA |
+|---|---|---|---|---|---|---|---|---|---|
+| `master.read` | ya | ya | ya | ya | ya | ya | ya | ya | ya |
+| `study_program.write` | | | ya | | ya | |  |  |  |
+| `study_program.head` | | | ya | | ya | |  |  |  |
+| `room.write` | | | ya | ya | ya | |  |  |  |
+| `room.schedule` | | | ya | ya | ya | |  |  |  |
+| `room.loan.read` | | | ya | ya | ya | |  |  |  |
+| `room.loan.request` | | | ya | ya | | |  |  |  |
+| `room.loan.decide` | | | | ya | | |  |  |  |
+| `room.request.read` | ya | ya | ya | ya | | |  |  |  |
+| `room.request.create` | ya | ya | ya | ya | | |  |  |  |
+| `room.request.decide` | | | ya | ya | | |  |  |  |
+| `advisor.read` | | | ya | ya | ya | |  |  |  |
+| `advisor.manage` | | | ya | ya | | |  |  |  |
+| `period.write` | | | ya | | | |  |  |  |
+| `course.write` | | | ya | ya | | |  |  |  |
+| `class.write` | | | ya | ya | | |  |  |  |
+| `curriculum.write` | | | ya | ya | | |  |  |  |
+| `krs.own` | ya | | | | | |  |  |  |
+| `krs.read` | | ya | ya | ya | ya | |  |  |  |
+| `krs.decide` | | ya | | ya | | |  |  |  |
+| `krs.override` | | | ya | | | |  |  |  |
+| `schedule.academic.read` | | | ya | | | |  |  |  |
+| `schedule.mine` | ya | ya | | | | |  |  |  |
+| `calendar.read` | ya | ya | ya | ya | ya | ya | ya | ya | ya |
+| `calendar.manage` |  |  | ya |  |  |  |  |  |  |
+| `grade.manage` | | ya | | | | |  |  |  |
+| `grade.class.read` | | ya | ya | ya | ya | |  |  |  |
+| `grade.own` | ya | | | | | |  |  |  |
+| `grade.student.read` | | ya | ya | ya | ya | |  |  |  |
+| `grade.correct` | | | ya | | | |  |  |  |
+| `grade.correction.read` | | | ya | ya | ya | |  |  |  |
+| `grade.correction.decide` | | | | ya | | |  |  |  |
+| `grade.unlock` | | | ya | | | |  |  |  |
+| `attendance.manage` | | ya | | | | |  |  |  |
+| `attendance.reschedule` | | ya | ya | ya | | |  |  |  |
+| `attendance.class.read` | | ya | ya | ya | ya | |  |  |  |
+| `attendance.own` | ya | | | | | |  |  |  |
+| `attendance.scan` | ya | | | | | |  |  |  |
+| `attendance.correct` | | | ya | | | |  |  |  |
+| `class_material.manage` | | ya | | | | |  |  |  |
+| `class_material.mine` | ya | | | | | |  |  |  |
+| `class_material.file` | ya | ya | | | | |  |  |  |
+| `assignment.submit` | ya | | | | | |  |  |  |
+| `class_material.comment` | ya | ya | | | | |  |  |  |
+| `class_forum.manage` | | ya | | | | |  |  |  |
+| `class_forum.read` | ya | ya | | | | |  |  |  |
+| `class_forum.comment` | ya | ya | | | | |  |  |  |
+| `lecturer.read` | | | ya | ya | ya | |  |  |  |
+| `user.manage` | | | | | ya | |  |  |  |
+| `audit.read` | | | | | ya | |  |  |  |
+| `report.view` | | | ya | ya | ya | ya | | ya |  |
+| `report.grades.export` | | | ya | ya | ya | | | |  |
+| `billing.manage` |  |  |  |  |  |  | ya |  |  |
+| `billing.own` | ya |  |  |  |  |  |  |  |  |
+| `billing.status` |  |  | ya | ya |  |  |  |  |  |
+| `billing.summary` |  |  |  |  |  | ya | ya |  |  |
+| `registration.read` |  |  | ya |  |  |  |  |  |  |
+| `notification.own` | ya | ya | ya | ya | ya | ya | ya | ya | ya |
+| `dashboard.read` | ya | ya | ya | ya | ya | ya | ya | ya | ya |
+| `announcement.read` | ya | ya | ya | ya | ya | ya | ya | ya | ya |
+| `announcement.manage` | | | ya | | ya | ya | | |  |
+| `letter.own` | ya | | | | | | | |  |
+| `letter.read` | | | ya | ya | ya | | | |  |
+| `letter.manage` | | | ya | ya | | | | |  |
+| `letter.types` | | | ya | | | | | |  |
+| `letter.revoke` | | | ya | | | | | |  |
+| `exam_card.own` | ya | | | | | | | |  |
+| `exam.schedule.read` | | ya | ya | ya | ya | | | |  |
+| `exam.schedule.full` | ya | ya | ya | ya | ya | | | |  |
+| `exam.schedule.align` | | ya | ya | ya | | | | |  |
+| `exam.schedule.manage` | | | ya | ya | | | | |  |
+| `exam.exemption.manage` | | ya | ya | ya | | | | |  |
+| `advisory.own` | ya | | | | | | | |  |
+| `advisory.advisor` | | ya | | | | | | |  |
+| `status_request.own` | ya | | | | | | | |  |
+| `status_request.read` | | ya | ya | ya | ya | | | ya |  |
+| `status_request.decide_pa` | | ya | | | | | | |  |
+| `status_request.decide_dean` | | | | | | | | ya |  |
+| `evaluation.own` | ya | | | | | | | |  |
+| `evaluation.read` | | ya | ya | ya | ya | ya | | ya |  |
+| `biodata.own` | ya | | | | | | | |  |
+| `biodata.read` | | | ya | ya | | | | |  |
+| `biodata.validate` | | | ya | | | | | |  |
+| `activity.own` | ya | | | | | | | |  |
+| `activity.read` / `activity.validate` | | | ya | ya | | | | |  |
+| `skkm.rule.read` | | | ya | ya | ya | |  |  | ya |
+| `skkm.rule.manage` | | | | | | |  |  | ya |
+| `evidence.upload` | ya | | | | | | | |  |
+| `evidence.download` | ya | ya | ya | ya | | | | |  |
+| `support.own` | ya | | | | | | | |  |
+| `support.read` | | ya | ya | ya | | | | |  |
+| `support.manage` | | | ya | ya | | | | |  |
+| `final.own` | ya | | | | | | | |  |
+| `final.read` | | ya | ya | ya | ya | | | ya |  |
+| `final.view` | | ya | ya | ya | ya | | | ya |  |
+| `final.file` | ya | ya | ya | ya | ya | | | ya |  |
+| `final.note` | ya | ya | | | | | | |  |
+| `final.manage` | | | | ya | | | | |  |
+| `graduation.own` | ya | | | | | | | |  |
+| `graduation.read` | | | ya | ya | ya | | | ya |  |
+| `graduation.decide` | | | ya | | | | | |  |
 
 Catatan v1.25.0: `notification.own` untuk semua role (hanya notifikasi sendiri; milik orang lain dijawab 404). Foto profil (`/me/photo`) dan `/me` hanya butuh login (daftar `LOGIN_ONLY` di `AuthorizationTest`). Detail pertemuan dan komentar memakai `schedule.mine` (Mahasiswa dan Dosen), lalu dibatasi lagi per kelas: Dosen pengampu atau Mahasiswa dengan KRS diajukan, disetujui_pa, atau disetujui di kelas itu.
 
@@ -210,3 +212,5 @@ Catatan v1.47.0: `evidence.upload` dan `evidence.download` mengatur berkas bukti
 Catatan v1.48.0: pembatalan persetujuan (`POST /activities/{id}/revoke`, `POST /support-activities/{id}/revoke`) memakai izin yang sama dengan memutuskan, yaitu `activity.validate` dan `support.manage` (Staf Akademik dan Staf Prodi; Staf Prodi hanya prodinya, di luar itu 404). Alasan wajib dan masuk audit.
 
 Catatan v1.49.0: berkas proposal atau naskah tugas akhir diunggah, diganti, dan dihapus Mahasiswa pemilik lewat `final.own` selama TA belum lulus atau tidak lulus sidang. Unduh memakai `final.file` dan dicek lagi di controller: pemilik, Dosen yang ditugaskan pada TA itu, Staf Prodi (prodi mahasiswa), Staf Akademik, Admin, dan Dekan; selain itu 404.
+
+- SKKM (v1.74.0, role baru `staf_pka` = Pusat Kemahasiswaan dan Alumni): `skkm.rule.manage` (hanya Staf PKA) menambah, mengubah, dan menghapus aturan minimal poin per angkatan dan prodi (`/skkm/rules`), alasan wajib dan masuk audit log; `skkm.rule.read` (Staf PKA, Staf Akademik, Staf Prodi, Admin) membaca aturan. Mahasiswa melihat minimal miliknya lewat `GET /activities/mine` dan `GET /final-project/mine`. Validasi aktivitas masih di Staf Akademik dan Staf Prodi (`activity.validate`) sampai v1.75.0.

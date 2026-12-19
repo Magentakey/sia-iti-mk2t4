@@ -20,6 +20,7 @@ use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\Krs;
 use App\Models\Payment;
+use App\Models\SkkmRule;
 use App\Models\StudentActivity;
 use App\Models\StudyProgram;
 use App\Models\User;
@@ -47,6 +48,7 @@ class DemoGraduationSeeder extends Seeder
     public function run(): void
     {
         $ti = StudyProgram::where('code', 'TI')->firstOrFail();
+        $this->skkmRules();
         $periods = $this->periods();
         $dosen = fn (string $u) => User::where('username', $u)->firstOrFail();
         $staff = User::where('username', 'stafprodi')->firstOrFail();
@@ -277,6 +279,13 @@ class DemoGraduationSeeder extends Seeder
         foreach ($notes as [$author, $body, $daysAgo]) {
             FinalProjectNote::create(['project_id' => $project->id, 'author_id' => $author, 'body' => $body, 'created_at' => now()->subDays($daysAgo)]);
         }
+    }
+
+    /** Aturan SKKM demo: default 10 supaya skenario yudisium (poin 11) tetap berlaku; angkatan 2026 lebih tinggi sebagai contoh. */
+    private function skkmRules(): void
+    {
+        SkkmRule::firstOrCreate(['entry_year' => null, 'study_program_id' => null], ['min_points' => 10, 'note' => 'Aturan demo']);
+        SkkmRule::firstOrCreate(['entry_year' => 2026, 'study_program_id' => null], ['min_points' => 20, 'note' => 'Contoh angkatan dengan minimal berbeda']);
     }
 
     private function activity(User $student, string $category, string $title, string $level, string $role, string $date, User $validator): void

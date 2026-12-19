@@ -56,7 +56,7 @@ export function FinalProjectMinePage() {
   const p = data?.project;
   return (
     <>
-      <PageHeader title="Tugas akhir" subtitle={data ? `SKS lulus ${data.passedCredits}; syarat mengajukan ${data.minCredits}.` : ''} />
+      <PageHeader title="Tugas akhir" subtitle={data ? `SKS lulus ${data.passedCredits}; syarat mengajukan ${data.minCredits}. Poin SKKM ${data.points} dari minimal ${data.minPoints}.` : ''} />
       {error && <Alert>{error}</Alert>}
       {p && <ProjectView p={p} />}
       {p && (

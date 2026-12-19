@@ -29,6 +29,7 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="LOGIN_EMAIL_VERIFICATION" value="false"/>
         <env name="DEMO_ACCOUNT_SWITCH" value="false"/>
+        <env name="SKKM_DEFAULT_MIN_POINTS" value="0"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

@@ -6,6 +6,16 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 19/12/2026 · v1.74.0 · Role Staf PKA dan aturan minimal poin SKKM per angkatan
+- Role baru `staf_pka` (Pusat Kemahasiswaan dan Alumni), akun demo `stafpka`. Halaman **Aturan SKKM** (`/skkm/aturan`): Staf PKA menambah, mengubah, dan menghapus aturan minimal poin per angkatan dan atau prodi (kosong = semua); alasan wajib dan masuk audit log (`skkm.rule_create`, `skkm.rule_update`, `skkm.rule_delete`). Staf Akademik, Staf Prodi, dan Admin hanya membaca.
+- Aturan yang dipakai untuk satu mahasiswa: angkatan dan prodi, lalu angkatan, lalu prodi, lalu default. Tanpa aturan yang cocok, cadangan `SKKM_DEFAULT_MIN_POINTS` (bawaan 80). Migrasi `skkm_rules` (satu aturan per cakupan, dijaga indeks unik).
+- Syarat mengajukan proposal tugas akhir kini juga meminta poin SKKM (409 `skkm_not_enough`, "kurang N poin"; SKS dicek lebih dulu). Syarat yudisium memakai aturan yang sama (label "Poin SKKM minimal N"), menggantikan `min_points = 10`. `GET /final-project/mine` menambah `minPoints` dan `points`; `GET /activities/mine` dan SKPI memuat `minPoints` sesuai aturan mahasiswa.
+- Kategori Organisasi dan Publikasi ilmiah bertanda `required` di `config/activities.php`: mahasiswa melihat pemberitahuan "* wajib diikuti minimal sekali" beserta status sudah atau belum (`requiredCategories`). Hanya pemberitahuan, tidak memblokir apa pun.
+- Validasi aktivitas masih di Staf Akademik dan Staf Prodi (pindah ke Staf PKA direncanakan v1.75.0). Data aktivitas dan poin lama tidak berubah.
+- Data demo: `DemoGraduationSeeder` membuat aturan default 10 poin dan angkatan 2026 minimal 20. `phpunit.xml` memakai `SKKM_DEFAULT_MIN_POINTS=0` agar tes lama tidak terpengaruh.
+- Tes: `SkkmRuleTest` (8 tes: kelola dan audit, hak akses, aturan paling spesifik, syarat TA per angkatan, yudisium dan aktivitas, kategori wajib, cadangan konfigurasi); `DemoSwitchTest` 25 menjadi 26 akun. Tes PHP belum dijalankan di sandbox; lint dan build frontend lulus.
+- Asumsi (perlu disetujui tim): satu angka minimal untuk syarat tugas akhir dan yudisium; default 80 poin; kategori wajib hanya Organisasi dan Publikasi ilmiah; perubahan aturan berlaku langsung bagi semua mahasiswa pada cakupannya.
+
 ### 19/12/2026 · v1.73.11 · Pertemuan tidak lagi bentrok dengan pengajuan ruangnya sendiri
 - Pengecekan bentrok (`ScheduleConflict`) kini mengabaikan pengajuan ruang disetujui yang tertaut ke pertemuan yang sedang dipindah. Sebelumnya, pertemuan yang sudah dipindah lewat pengajuan Staf Akademik atau Staf Prodi ditolak saat diedit lagi ("Ruang ... bentrok dengan kegiatan ... pertemuan 1"), dan pemindahan otomatis saat persetujuan gagal karena menabrak pengajuannya sendiri.
 - Pengajuan dosen pengampu sendiri sudah dikecualikan sejak v1.73.x; kini berlaku untuk pengaju mana pun selama tertaut ke pertemuan itu. Bentrok dengan kegiatan lain tetap ditolak.

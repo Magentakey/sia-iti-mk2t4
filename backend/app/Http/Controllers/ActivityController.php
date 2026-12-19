@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\FinalProject;
+use App\Models\SkkmRule;
 use App\Models\StudentActivity;
 use App\Models\StudyProgram;
 use App\Models\User;
@@ -34,7 +35,10 @@ class ActivityController extends Controller
         return ApiResponse::success([
             'categories' => array_map(fn ($c) => $c['label'], config('activities.categories')),
             'levels' => array_keys(config('activities.levels')),
-            'minPoints' => (int) config('activities.min_points'),
+            'minPoints' => SkkmRule::minFor($request->user(), (int) config('activities.min_points')),
+            'requiredCategories' => collect(config('activities.categories'))->filter(fn ($c) => $c['required'] ?? false)
+                ->map(fn ($c, $key) => ['category' => $key, 'label' => $c['label'], 'done' => $rows->where('status', 'disetujui')->where('category', $key)->isNotEmpty()])
+                ->values()->all(),
             'totalPoints' => (int) $rows->where('status', 'disetujui')->sum('points'),
             'items' => $rows->map(fn ($a) => self::item($a))->all(),
         ]);
@@ -164,7 +168,7 @@ class ActivityController extends Controller
 
         return [
             'student' => ['name' => $student->name, 'identity' => $student->identity_number, 'program' => StudyProgram::whereKey($student->study_program_id)->value('name'), 'entryYear' => $student->entry_year],
-            'totalPoints' => (int) $rows->sum('points'), 'minPoints' => (int) config('activities.min_points'),
+            'totalPoints' => (int) $rows->sum('points'), 'minPoints' => SkkmRule::minFor($student, (int) config('activities.min_points')),
             'finalProjectTitle' => $final?->title, 'groups' => $groups,
         ];
     }

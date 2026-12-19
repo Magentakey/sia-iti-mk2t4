@@ -4404,6 +4404,62 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /skkm/rules:
+    get:
+      tags: ['Aktivitas']
+      operationId: listSkkmRules
+      summary: "Aturan minimal poin SKKM per angkatan dan prodi (Staf PKA, Staf Akademik, Staf Prodi, Admin)"
+      responses:
+        '200': { description: "Berhasil; data memuat fallbackMinPoints dan items", content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: ['Aktivitas']
+      operationId: createSkkmRule
+      summary: "Tambah aturan (Staf PKA); entryYear dan studyProgramId kosong berarti semua; alasan wajib"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [minPoints, reason], properties: { entryYear: { type: integer, nullable: true }, studyProgramId: { type: string, nullable: true }, minPoints: { type: integer, minimum: 0, maximum: 1000 }, note: { type: string, nullable: true }, reason: { type: string } } }
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: "Aturan untuk cakupan itu sudah ada", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /skkm/rules/{id}:
+    patch:
+      tags: ['Aktivitas']
+      operationId: updateSkkmRule
+      summary: "Ubah minimal poin dan catatan (Staf PKA); cakupan tidak bisa diubah; alasan wajib"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [minPoints, reason], properties: { minPoints: { type: integer, minimum: 0, maximum: 1000 }, note: { type: string, nullable: true }, reason: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: ['Aktivitas']
+      operationId: deleteSkkmRule
+      summary: "Hapus aturan (Staf PKA); alasan wajib di body"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /activities:
     post:
       tags: ['Aktivitas']

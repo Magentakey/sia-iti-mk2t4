@@ -8,6 +8,7 @@ use App\Models\BillingWaiver;
 use App\Models\FinalProject;
 use App\Models\GraduationRequest;
 use App\Models\Invoice;
+use App\Models\SkkmRule;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Audit;
@@ -118,7 +119,7 @@ class GraduationController extends Controller
         $minCredits = (int) config('graduation.min_credits');
         $minGpa = (float) config('graduation.min_gpa');
         $final = FinalProject::where('student_id', $student->id)->value('status');
-        $minPoints = (int) config('activities.min_points');
+        $minPoints = SkkmRule::minFor($student, (int) config('activities.min_points'));
         $points = ActivityController::totalPoints($student->id);
 
         $unpaid = Invoice::where('student_id', $student->id)->where('status', Invoice::TERBIT)->get()->filter(
@@ -130,7 +131,7 @@ class GraduationController extends Controller
             ['key' => 'credits', 'label' => "SKS lulus minimal $minCredits", 'value' => $credits, 'ok' => $credits >= $minCredits],
             ['key' => 'gpa', 'label' => 'IPK minimal '.number_format($minGpa, 2), 'value' => $gpa, 'ok' => $gpa !== null && $gpa >= $minGpa],
             ['key' => 'final', 'label' => 'Tugas akhir dinyatakan lulus', 'value' => $final, 'ok' => $final === 'lulus'],
-            ['key' => 'points', 'label' => "Poin aktivitas minimal $minPoints", 'value' => $points, 'ok' => $points >= $minPoints],
+            ['key' => 'points', 'label' => "Poin SKKM minimal $minPoints", 'value' => $points, 'ok' => $points >= $minPoints],
             ['key' => 'billing', 'label' => 'Tidak ada tagihan belum lunas', 'value' => $unpaid, 'ok' => $unpaid === 0],
         ];
 

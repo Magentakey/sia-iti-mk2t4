@@ -48,6 +48,7 @@ use App\Http\Controllers\RoomLoanController;
 use App\Http\Controllers\RoomRequestController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SessionController;
+use App\Http\Controllers\SkkmRuleController;
 use App\Http\Controllers\StatusRequestController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudyProgramController;
@@ -387,6 +388,10 @@ Route::prefix('v1')->group(function () {
             Route::delete("/$path/{id}/file", [EvidenceFileController::class, 'delete'])->defaults('kind', $kind)->middleware("permission:$up");
             Route::get("/$path/{id}/file", [EvidenceFileController::class, 'download'])->defaults('kind', $kind)->middleware("permission:$down");
         }
+        Route::get('/skkm/rules', [SkkmRuleController::class, 'index'])->middleware('permission:skkm.rule.read');
+        Route::post('/skkm/rules', [SkkmRuleController::class, 'store'])->middleware('permission:skkm.rule.manage');
+        Route::patch('/skkm/rules/{id}', [SkkmRuleController::class, 'update'])->middleware('permission:skkm.rule.manage');
+        Route::delete('/skkm/rules/{id}', [SkkmRuleController::class, 'destroy'])->middleware('permission:skkm.rule.manage');
         Route::post('/activities/{id}/decision', [ActivityController::class, 'decision'])->middleware('permission:activity.validate');
         Route::post('/activities/{id}/revoke', [ActivityController::class, 'revoke'])->middleware('permission:activity.validate');
 

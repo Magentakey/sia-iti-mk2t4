@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\FinalProject;
 use App\Models\FinalProjectNote;
 use App\Models\FinalProjectStaff;
+use App\Models\SkkmRule;
 use App\Models\User;
 use App\Support\AcademicRelations;
 use App\Support\ApiResponse;
@@ -41,6 +42,8 @@ class FinalProjectController extends Controller
 
         return ApiResponse::success([
             'minCredits' => (int) config('graduation.final_project_min_credits'),
+            'minPoints' => SkkmRule::minFor($request->user(), (int) config('skkm.default_min_points')),
+            'points' => ActivityController::totalPoints($request->user()->id),
             'passedCredits' => Transcript::for($request->user())['passedCredits'],
             'project' => $p ? self::detail($p, true) : null,
         ]);
@@ -60,6 +63,11 @@ class FinalProjectController extends Controller
             $min = (int) config('graduation.final_project_min_credits');
             if (Transcript::for($user)['passedCredits'] < $min) {
                 throw new HttpResponseException(ApiResponse::error("SKS lulus minimal $min untuk mengajukan tugas akhir.", 409, 'not_eligible'));
+            }
+            $minPoints = SkkmRule::minFor($user, (int) config('skkm.default_min_points'));
+            $points = ActivityController::totalPoints($user->id);
+            if ($points < $minPoints) {
+                throw new HttpResponseException(ApiResponse::error("Poin SKKM minimal $minPoints untuk mengajukan tugas akhir (poin Anda $points, kurang ".($minPoints - $points).').', 409, 'skkm_not_enough'));
             }
             $values = $input + ['status' => 'diajukan', 'note' => null, 'decided_by' => null, 'decided_at' => null];
             $p = $existing ? tap($existing)->update($values) : FinalProject::create($values + ['student_id' => $user->id]);

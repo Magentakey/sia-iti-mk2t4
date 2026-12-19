@@ -13,6 +13,7 @@ export const ROLE_LABEL = {
   pimpinan: 'Pimpinan',
   staf_keuangan: 'Staf Keuangan',
   dekan: 'Dekan',
+  staf_pka: 'Staf PKA',
 };
 
 const home = { label: 'Beranda', to: '/', icon: House };
@@ -23,6 +24,7 @@ const letters = { label: 'Pengajuan surat', to: '/akademik/surat', icon: Envelop
 const biodataM = { label: 'Biodata mahasiswa', to: '/akademik/biodata', icon: IdentificationCard };
 const activitiesM = { label: 'Validasi aktivitas', to: '/akademik/aktivitas', icon: Trophy };
 const supportM = { label: 'Kegiatan pendukung', to: '/akademik/kegiatan', icon: Briefcase };
+const skkmRules = { label: 'Aturan SKKM', to: '/skkm/aturan', icon: Trophy };
 const finalM = { label: 'Tugas akhir', to: '/akademik/tugas-akhir', icon: Student };
 const graduationM = { label: 'Yudisium', to: '/akademik/yudisium', icon: Certificate };
 const calendar = { label: 'Kalender akademik', to: '/kalender', icon: CalendarBlank };
@@ -93,19 +95,19 @@ export const NAV = {
     { items: common },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, roomPlanner, roomLoans, submissionsM, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, examSchedule, { label: 'Jadwal akademik', to: '/akademik/jadwal-akademik', icon: CalendarBlank }, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, payStatus, { label: 'Registrasi ulang', to: '/akademik/registrasi-ulang', icon: ClipboardText }, report] },
-    { title: 'Layanan mahasiswa', items: [letters, statusSem, biodataM, activitiesM, supportM, finalM, graduationM] },
+    { title: 'Layanan mahasiswa', items: [letters, statusSem, biodataM, activitiesM, skkmRules, supportM, finalM, graduationM] },
   ],
   staf_prodi: [
     { items: common },
     { title: 'Master data', items: [master.courses, master.rooms, roomPlanner, roomLoans, submissionsM, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, examSchedule, advisors, krsReview('Persetujuan KRS'), gradeCorrection, attendanceMonitor, payStatus, report] },
-    { title: 'Layanan mahasiswa', items: [letters, statusSem, biodataM, activitiesM, supportM, finalM, graduationM] },
+    { title: 'Layanan mahasiswa', items: [letters, statusSem, biodataM, activitiesM, skkmRules, supportM, finalM, graduationM] },
   ],
   admin: [
     { items: common },
     { title: 'Master data', items: [master.studyPrograms, master.periods, master.courses, master.rooms, roomPlanner, roomLoans, master.classes] },
     { title: 'Akademik', items: [curricula, classSchedule, examSchedule, advisors, krsReview('KRS mahasiswa'), gradeCorrection, attendanceMonitor, report] },
-    { title: 'Layanan mahasiswa', items: [letters, statusSem, finalM, graduationM] },
+    { title: 'Layanan mahasiswa', items: [letters, statusSem, skkmRules, finalM, graduationM] },
     { title: 'Administrasi', items: [{ label: 'Akun pengguna', to: '/master/akun', icon: UsersThree }, { label: 'Audit log', to: '/admin/audit-log', icon: ListChecks }] },
   ],
   pimpinan: [
@@ -115,6 +117,10 @@ export const NAV = {
   dekan: [
     { items: common },
     { title: 'Akademik', items: [statusSem, finalM, graduationM, report] },
+  ],
+  staf_pka: [
+    { items: common },
+    { title: 'Kemahasiswaan', items: [skkmRules] },
   ],
   staf_keuangan: [
     { items: common },

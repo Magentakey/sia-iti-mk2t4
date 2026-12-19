@@ -23,6 +23,7 @@ php artisan migrate:fresh --seed
 | `stafprodi.si` | Staf Prodi SI | prodi lain, untuk uji cakupan |
 | `pimpinan` | Pimpinan | laporan dan ringkasan tagihan |
 | `stafkeuangan` | Staf Keuangan | tarif, tagihan, pembayaran, dispensasi |
+| `stafpka` | Staf PKA | aturan minimal poin SKKM per angkatan dan prodi |
 | `dekan` | Dekan | tahap 2 cuti dan berhenti studi, TA, yudisium, laporan (password `password`) |
 | `dosen01` sampai `dosen05` | Dosen | `dosen02` Kaprodi TI, `dosen04` Kaprodi SI; PA: dosen01 (m01 sampai m04), dosen03 (m05, m06), dosen05 (m07, m08) |
 | `mahasiswa01` sampai `mahasiswa13` | Mahasiswa | lihat skenario di bawah; `mahasiswa09` sampai `mahasiswa13` khusus tugas akhir dan yudisium (PA: dosen03) |
@@ -96,3 +97,4 @@ php artisan db:seed --class=DemoKelasSeeder
 - **Tugas:** 10 tugas per kelas, ditempel di pertemuan 1, 2, 3, 4, 6, 7, 9, 11, 13, 15 (judul `Tugas P{nomor}: ...`). Bobot 3, 3, 4, 4, 5, 5, 6, 6, 0, 0 (dua terakhir berbobot 0 untuk menguji komponen tugas). Tenggat dari 40 hari lalu sampai 24 hari ke depan; tugas bernomor genap dalam urutan (ke-2, 4, ...) boleh terlambat. Kelas tanpa jadwal (kurang dari 16 pertemuan) dilewati.
 - **Kiriman:** enam kondisi peserta berdasarkan urutan di kelas (modulo 6): rajin dan dinilai tinggi; sering telat (kiriman setelah tenggat); setengah-setengah; tidak pernah kirim; kirim tetapi belum dinilai; nilai campuran dengan beberapa tugas kosong. Tidak semua sel terisi. Nilai hanya ada pada tugas yang tenggatnya sudah lewat. Riwayat kiriman (log) ikut dibuat.
 
+**Aturan SKKM demo (v1.74.0).** `DemoGraduationSeeder` membuat aturan default 10 poin (supaya skenario yudisium `mahasiswa09` dengan 11 poin tetap berlaku) dan angkatan 2026 minimal 20 poin sebagai contoh angkatan berbeda. Tanpa aturan, cadangan sistem 80 poin (`SKKM_DEFAULT_MIN_POINTS`). Kategori Organisasi dan Publikasi ilmiah bertanda * (wajib diikuti sekali) di halaman Aktivitas dan prestasi mahasiswa, hanya pemberitahuan.

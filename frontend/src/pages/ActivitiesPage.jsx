@@ -24,7 +24,8 @@ export function ActivitiesMinePage() {
   }
   async function remove(a) { if (window.confirm(`Hapus "${a.title}"?`)) { try { await api(`/activities/${a.id}`, { method: 'DELETE' }); load(); } catch (e) { setError(e.message); } } }
 
-  const cats = Object.entries(data?.categories || {}).map(([value, label]) => ({ value, label }));
+  const required = (data?.requiredCategories || []);
+  const cats = Object.entries(data?.categories || {}).map(([value, label]) => ({ value, label: required.some((r) => r.category === value) ? `${label} *` : label }));
   const levels = (data?.levels || []).map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) }));
   const cols = [
     { key: 'title', header: 'Kegiatan' }, { key: 'categoryLabel', header: 'Kategori' }, { key: 'level', header: 'Tingkat' }, { key: 'roleName', header: 'Peran' },
@@ -40,10 +41,16 @@ export function ActivitiesMinePage() {
   ];
   return (
     <>
-      <PageHeader title="Aktivitas dan prestasi" subtitle={data ? `Total poin disetujui ${data.totalPoints} (syarat yudisium ${data.minPoints}).` : ''}
+      <PageHeader title="Aktivitas dan prestasi" subtitle={data ? `Total poin disetujui ${data.totalPoints} (syarat tugas akhir dan yudisium ${data.minPoints}).` : ''}
         actions={<Button icon={Plus} onClick={() => setForm({ ...EMPTY, errors: {}, error: '' })}>Tambah</Button>} />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
+      {required.length > 0 && (
+        <p className="t-caption muted">
+          * Wajib diikuti minimal sekali: {required.map((r) => `${r.label} (${r.done ? 'sudah' : 'belum'})`).join(', ')}.
+          Ini hanya pemberitahuan dan tidak menahan pengajuan Anda.
+        </p>
+      )}
       <DataTable columns={cols} rows={data?.items || []} loading={!data && !error} />
       {form && (
         <Modal title={form.id ? 'Ubah aktivitas' : 'Aktivitas baru'} onClose={() => setForm(null)}
