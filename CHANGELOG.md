@@ -6,6 +6,10 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 19/12/2026 · v1.75.2 · Perbaikan nama tabel berkas bukti SKKM
+- Perbaikan galat 500 `relation "activity_evidence" does not exist` saat membuka atau mengajukan SKKM. Penyebab: pluralizer Laravel menganggap "evidence" tak terhitung, sehingga model `ActivityEvidence` mencari tabel `activity_evidence`, sedangkan migrasi membuat `activity_evidences`. Model kini menetapkan `$table = 'activity_evidences'`. Tanpa migrasi baru dan tanpa perubahan data.
+- Tes: `ActivityEvidenceTest` + 1 tes (nama tabel model sama dengan tabel hasil migrasi). 23 tes yang merah di log v1.75.1 disebabkan galat yang sama. Tes PHP belum dijalankan di sandbox.
+
 ### 19/12/2026 · v1.75.1 · Banyak berkas bukti per pengajuan SKKM
 - Tiap pengajuan SKKM bisa memuat sampai **3 berkas bukti** (sertifikat, foto kegiatan, surat tugas; pdf, jpg, png, 5 MB, jenis dicek dari isi). Tabel baru `activity_evidences`; endpoint `POST /activities/{id}/evidences` (berkas ke-4 ditolak 422), `DELETE /activities/{id}/evidences/{evidenceId}`, `GET /activities/{id}/evidences/{evidenceId}/file`. Respons aktivitas kini memuat `files` (id, name, size, mime) menggantikan `file`. Endpoint lama `/activities/{id}/file` dihapus; kegiatan pendukung dan tugas akhir tidak berubah.
 - Migrasi memindahkan berkas tunggal lama menjadi bukti pertama dan menghapus kolom `file_*` dari `student_activities`.

@@ -11,6 +11,9 @@ class ActivityEvidence extends Model
 {
     use HasUlids;
 
+    /** Eksplisit: "evidence" tak terhitung di pluralizer Laravel, nama bawaan jadi activity_evidence. */
+    protected $table = 'activity_evidences';
+
     protected $guarded = [];
 
     public function activity(): BelongsTo

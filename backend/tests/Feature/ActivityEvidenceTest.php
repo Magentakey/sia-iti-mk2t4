@@ -8,6 +8,7 @@ use App\Models\StudentActivity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
@@ -180,5 +181,11 @@ class ActivityEvidenceTest extends TestCase
         $this->get("/api/v1/activities/{$a->id}/evidences/tidak-ada/file")->assertNotFound();
         Storage::disk('local')->delete($e->file_path);
         $this->get($url)->assertNotFound();
+    }
+
+    public function test_nama_tabel_model_sama_dengan_hasil_migrasi(): void
+    {
+        $this->assertSame('activity_evidences', (new ActivityEvidence)->getTable());
+        $this->assertTrue(Schema::hasTable((new ActivityEvidence)->getTable()));
     }
 }
