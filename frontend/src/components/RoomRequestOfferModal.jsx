@@ -18,7 +18,7 @@ export default function RoomRequestOfferModal({ room, reason, defaults, onClose,
     setSaving(true); setErrors({});
     try {
       await api('/room-requests', { method: 'POST', body: { ...form, roomId: room.id, participants: defaults.participants || null, meetingId: defaults.meetingId || null } });
-      onDone(`Pengajuan ruang ${room.code} dikirim. Setelah disetujui staf pemilik ruang, tekan Terapkan ke pertemuan di halaman Pengajuan.`);
+      onDone(`Pengajuan ruang ${room.code} dikirim. Setelah disetujui staf pemilik ruang, pertemuan otomatis pindah ke ruang itu. Bila gagal, tekan Terapkan ke pertemuan di halaman Pengajuan.`);
     } catch (err) { setErrors(firstErrors(err)); setErrors((x) => (Object.keys(x).length ? x : { _: err.message })); }
     setSaving(false);
   }

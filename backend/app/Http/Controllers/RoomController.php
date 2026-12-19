@@ -69,8 +69,8 @@ class RoomController extends Controller
     }
 
     /**
-     * Batasi daftar ke ruang yang bisa dipakai kelas untuk memindah pertemuan: aktif, muat kuota, dan
-     * ruang umum, ruang prodi kelas, atau ruang prodi lain yang sudah disetujui dipinjam kelas itu. Aturan tanggal
+     * Batasi daftar ke ruang yang aktif dan muat kuota kelas; ruang prodi lain ikut tampil dan ditandai
+     * needsRequest bila belum ada pinjaman disetujui untuk kelas itu. Aturan tanggal
      * dan bentrok tetap diputuskan saat memindah. Dosen hanya untuk kelas yang ia ampu.
      */
     private function usableFor($user, string $classId, $query): ClassOffering
@@ -82,11 +82,8 @@ class RoomController extends Controller
             Role::StafAkademik => null,
             default => abort(403),
         };
-        $programId = $class->is_joint ? null : ($class->study_program_id ?? $class->course?->study_program_id);
-        $loaned = RoomLoan::where('class_id', $class->id)->where('status', RoomLoan::DISETUJUI)->pluck('room_id');
-        $query->where('status', 'aktif')->where('capacity', '>=', $class->quota)
-            ->where(fn ($q) => $q->whereNull('study_program_id')->orWhereIn('id', $loaned)
-                ->when($programId, fn ($w) => $w->orWhere('study_program_id', $programId)));
+        // Ruang prodi lain ikut tampil, bertanda needsRequest: dipakai lewat pengajuan atau pinjaman yang disetujui staf pemilik.
+        $query->where('status', 'aktif')->where('capacity', '>=', $class->quota);
 
         return $class;
     }

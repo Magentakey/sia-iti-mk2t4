@@ -199,12 +199,41 @@ class RoomRequestController extends Controller
             $status = ['setuju' => 'disetujui', 'tolak' => 'ditolak', 'cabut' => 'dicabut'][$input['decision']];
             $old = $row->status;
             $row->update(['status' => $status, 'decided_by' => $user->id, 'decided_at' => now(), 'decision_note' => $input['note'] ?? null]);
-            $hint = $status === 'disetujui' && $row->meeting_id ? ' Buka Pengajuan lalu tekan Terapkan ke pertemuan.' : '';
+            // Disetujui dan tertaut ke pertemuan: pertemuan langsung dipindah ke ruang, tanggal, dan jam pengajuan atas nama pengaju.
+            $auto = $status === 'disetujui' && $row->meeting_id ? $this->autoApply($row->refresh()->load('meeting'), User::find($row->requested_by)) : null;
+            $hint = match (true) {
+                $auto === true => ' Pertemuan sudah dipindah otomatis ke ruang ini.',
+                is_string($auto) => " Belum bisa dipindah otomatis: {$auto} Buka Pengajuan lalu tekan Terapkan ke pertemuan.",
+                default => '',
+            };
             Notifier::send($row->requested_by, 'ruang', 'Pengajuan ruang '.$status, Str::limit("Pengajuan ruang {$row->room->code} untuk \"{$row->title}\" {$status}.".($row->decision_note ? " Catatan: {$row->decision_note}" : '').$hint, 450), '/pengajuan');
             Audit::record('room_request.'.$status, actor: $user, request: $request, objectType: 'room_request', objectId: $row->id, old: ['status' => $old], new: ['status' => $status]);
 
-            return ApiResponse::success($this->item($row->refresh()->load(self::WITH), $user), 'Pengajuan ruang '.$status.'.');
+            $msg = 'Pengajuan ruang '.$status.'.'.($auto === true ? ' Pertemuan langsung dipindah ke ruang dan jadwal pengajuan.' : (is_string($auto) ? ' Pertemuan belum bisa dipindah otomatis; pengaju bisa menekan Terapkan ke pertemuan.' : ''));
+
+            return ApiResponse::success($this->item($row->refresh()->load(self::WITH), $user), $msg);
         });
+    }
+
+    /** Pindahkan pertemuan tertaut ke ruang, tanggal, dan jam pengajuan. true bila berhasil, teks alasan bila gagal, null bila tidak perlu. */
+    private function autoApply(RoomRequest $row, ?User $actor): bool|string|null
+    {
+        $meeting = $row->meeting;
+        if ($actor === null || $meeting === null || $this->applied($row) || $this->ended($row)) {
+            return null;
+        }
+        $inner = Request::create('/', 'PATCH', [
+            'date' => $row->date->format('Y-m-d'), 'startTime' => ClassSchedule::clock($row->start_minute),
+            'endTime' => ClassSchedule::clock($row->end_minute), 'roomId' => $row->room_id,
+        ]);
+        $inner->setUserResolver(fn () => $actor);
+        try {
+            $res = app(AttendanceController::class)->reschedule($inner, $meeting->id);
+        } catch (ValidationException $e) {
+            return (string) collect($e->errors())->flatten()->first();
+        }
+
+        return $res->getStatusCode() === 200 ? true : (string) ($res->getData(true)['message'] ?? 'Pertemuan tidak bisa dipindah.');
     }
 
     /** Pemutus: Staf Prodi prodi pemilik ruang; Staf Akademik untuk ruang umum. */

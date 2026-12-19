@@ -54,8 +54,8 @@ export default function RoomRequestsPanel({ mode }) {
   async function act(row, path, body) {
     setError(''); setNotice('');
     try {
-      await api(`/room-requests/${row.id}/${path}`, { method: 'POST', body });
-      setNotice({ cancel: 'Pengajuan dibatalkan.', apply: 'Ruang pertemuan sudah diganti. Mahasiswa mendapat pemberitahuan.' }[path] || 'Keputusan disimpan.'); load();
+      const res = await api(`/room-requests/${row.id}/${path}`, { method: 'POST', body });
+      setNotice({ cancel: 'Pengajuan dibatalkan.', apply: 'Ruang pertemuan sudah diganti. Mahasiswa mendapat pemberitahuan.' }[path] || res?.message || 'Keputusan disimpan.'); load();
       return true;
     } catch (err) { setError(Object.values(firstErrors(err)).join(' ') || err.message); return false; }
   }
