@@ -3266,16 +3266,16 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
-  /activities/{id}/file:
+  /activities/{id}/evidences:
     parameters:
       - { $ref: '#/components/parameters/Id' }
     post:
       tags: [Aktivitas]
       operationId: uploadActivityEvidence
-      summary: Unggah atau ganti berkas bukti (Mahasiswa pemilik)
+      summary: Tambah satu berkas bukti SKKM, maksimal 3 per pengajuan (Mahasiswa pemilik)
       description: >
         Multipart, field `file`, maksimal 5 MB, jenis pdf, jpg, atau png (diperiksa dari isi berkas). Nama di penyimpanan
-        dibuat server. Aktivitas selain yang disetujui. Audit tanpa path.
+        dibuat server. Hanya pengajuan yang belum disetujui. Audit tanpa path.
       requestBody:
         required: true
         content:
@@ -3286,23 +3286,31 @@ paths:
               properties:
                 file: { type: string, format: binary }
       responses:
-        '200': { description: 'Tersimpan; data.file memuat name, size, mime' }
+        '201': { description: 'Tersimpan; data.file berkas baru dan data.files seluruh berkas (id, name, size, mime)' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: Data sudah diputuskan, berkas terkunci }
+        '409': { description: Sudah disetujui, berkas terkunci }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /activities/{id}/evidences/{evidenceId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: evidenceId, in: path, required: true, schema: { type: string } }
     delete:
       tags: [Aktivitas]
       operationId: deleteActivityEvidence
-      summary: Hapus berkas bukti (Mahasiswa pemilik)
+      summary: Hapus satu berkas bukti (Mahasiswa pemilik)
       responses:
-        '200': { description: Dihapus }
+        '200': { description: 'Dihapus; data.files sisa berkas' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: Data sudah diputuskan }
+        '409': { description: Sudah disetujui }
+  /activities/{id}/evidences/{evidenceId}/file:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: evidenceId, in: path, required: true, schema: { type: string } }
     get:
       tags: [Aktivitas]
       operationId: downloadActivityEvidence
-      summary: Unduh berkas bukti
-      description: Pemilik, Staf Akademik, Staf Prodi (prodi mahasiswa); selain itu 404. Selalu sebagai unduhan dengan `nosniff`.
+      summary: Unduh satu berkas bukti
+      description: Pemilik, Staf PKA, Staf Akademik, Staf Prodi (prodi mahasiswa), dan Dosen terkait; selain itu 404. Selalu sebagai unduhan dengan `nosniff`.
       responses:
         '200': { description: Berkas }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -4398,11 +4406,87 @@ paths:
     get:
       tags: ['Aktivitas']
       operationId: getMyActivities
-      summary: "Aktivitas sendiri, total poin, kategori dan tingkat"
+      summary: "Pengajuan SKKM sendiri: total poin, jenis aktif (kinds) dengan poin per jenis, tingkat dan pengali, dosen terkait"
       responses:
         '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /skkm/kinds:
+    get:
+      tags: ['Aktivitas']
+      operationId: listSkkmKinds
+      summary: "Katalog jenis kegiatan SKKM dan pengali tingkat (Staf PKA, Staf Akademik, Staf Prodi, Admin)"
+      responses:
+        '200': { description: "Berhasil; data memuat levelMultipliers dan items", content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: ['Aktivitas']
+      operationId: createSkkmKind
+      summary: "Tambah jenis kegiatan (Staf PKA); alasan wajib dan masuk audit log"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [key, label, basePoints, lecturerRequired, required, active, reason], properties: { key: { type: string }, label: { type: string }, basePoints: { type: integer, minimum: 0, maximum: 1000 }, lecturerRequired: { type: boolean }, maxPoints: { type: integer, nullable: true }, required: { type: boolean }, active: { type: boolean }, reason: { type: string } } }
+      responses:
+        '201': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /skkm/kinds/{id}:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: ['Aktivitas']
+      operationId: updateSkkmKind
+      summary: "Ubah jenis kegiatan (Staf PKA); tidak menghitung ulang poin yang sudah disetujui"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [label, basePoints, lecturerRequired, required, active, reason], properties: { label: { type: string }, basePoints: { type: integer }, lecturerRequired: { type: boolean }, maxPoints: { type: integer, nullable: true }, required: { type: boolean }, active: { type: boolean }, reason: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /activities/lecturers:
+    get:
+      tags: ['Aktivitas']
+      operationId: listActivityLecturers
+      summary: "Dosen aktif yang bisa ditunjuk sebagai dosen terkait (Mahasiswa)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /activities/assigned:
+    get:
+      tags: ['Aktivitas']
+      operationId: listAssignedActivities
+      summary: "Kegiatan SKKM yang menunjuk dosen ini sebagai dosen terkait; yang menunggu konfirmasi di atas (Dosen)"
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /activities/{id}/confirm:
+    parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: ['Aktivitas']
+      operationId: confirmActivity
+      summary: "Dosen terkait mengonfirmasi atau menolak (catatan wajib bila menolak); tidak memberi poin"
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [decision], properties: { decision: { type: string, enum: [setuju, tolak] }, note: { type: string } } }
+      responses:
+        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "Tidak menunggu konfirmasi", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /skkm/rules:
     get:
@@ -4519,7 +4603,7 @@ paths:
     post:
       tags: ['Aktivitas']
       operationId: decideActivity
-      summary: "Setujui (poin = dasar kategori x pengali tingkat, dihitung server) atau tolak dengan alasan"
+      summary: "Staf PKA: setujui (butuh minimal satu berkas bukti, 409 evidence_required; poin = dasar jenis x pengali tingkat, dibulatkan dan dibatasi total jenis; 409 lecturer_pending bila dosen terkait belum mengonfirmasi) atau tolak dengan alasan"
       requestBody:
         content:
           application/json:

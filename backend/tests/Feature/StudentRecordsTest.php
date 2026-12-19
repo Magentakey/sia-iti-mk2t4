@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicPeriod;
+use App\Models\ActivityEvidence;
 use App\Models\AdvisorAssignment;
 use App\Models\AuditLog;
 use App\Models\ClassGrade;
@@ -108,30 +109,36 @@ class StudentRecordsTest extends TestCase
 
     // ---------- aktivitas ----------
 
+    private function bukti(string $activityId): void
+    {
+        ActivityEvidence::create(['activity_id' => $activityId, 'file_path' => "evidence/activity/x/$activityId.pdf", 'file_name' => 'bukti.pdf', 'file_mime' => 'application/pdf', 'file_size' => 10]);
+    }
+
     private function aktivitas(array $o = []): array
     {
-        return $o + ['category' => 'lomba', 'title' => 'Juara Hackathon', 'level' => 'nasional', 'role_name' => 'Peserta', 'activity_date' => '2026-01-10'];
+        return $o + ['category' => 'organisasi', 'title' => 'Pengurus Himpunan', 'level' => 'nasional', 'role_name' => 'Sekretaris', 'activity_date' => '2026-01-10'];
     }
 
     public function test_poin_dihitung_server_dan_tidak_bisa_diisi_sendiri(): void
     {
         $this->masuk($this->mhs);
         $id = $this->postJson('/api/v1/activities', $this->aktivitas(['points' => 99]))->assertCreated()->assertJsonPath('data.points', 0)->json('data.id');
-        $this->masuk('stafakademik');
-        $this->postJson("/api/v1/activities/$id/decision", ['decision' => 'setuju'])->assertOk()->assertJsonPath('data.points', 9)->assertJsonPath('data.status', 'disetujui');
+        $this->bukti($id);
+        $this->masuk('stafpka');
+        $this->postJson("/api/v1/activities/$id/decision", ['decision' => 'setuju'])->assertOk()->assertJsonPath('data.points', 20)->assertJsonPath('data.status', 'disetujui');
         $this->postJson("/api/v1/activities/$id/decision", ['decision' => 'tolak', 'note' => 'x'])->assertStatus(409);
         $this->masuk($this->mhs);
-        $this->getJson('/api/v1/activities/mine')->assertOk()->assertJsonPath('data.totalPoints', 9);
+        $this->getJson('/api/v1/activities/mine')->assertOk()->assertJsonPath('data.totalPoints', 20);
         $this->putJson("/api/v1/activities/$id", $this->aktivitas())->assertStatus(409);
         $this->deleteJson("/api/v1/activities/$id")->assertStatus(409);
-        $this->getJson('/api/v1/skpi/mine')->assertOk()->assertJsonPath('data.totalPoints', 9)->assertJsonPath('data.groups.0.category', 'lomba');
+        $this->getJson('/api/v1/skpi/mine')->assertOk()->assertJsonPath('data.totalPoints', 20)->assertJsonPath('data.groups.0.category', 'organisasi');
     }
 
     public function test_tolak_wajib_alasan_dan_ubah_ajukan_ulang_dan_milik_orang_lain_404(): void
     {
         $this->masuk($this->mhs);
         $id = $this->postJson('/api/v1/activities', $this->aktivitas())->assertCreated()->json('data.id');
-        $this->masuk('stafakademik');
+        $this->masuk('stafpka');
         $this->postJson("/api/v1/activities/$id/decision", ['decision' => 'tolak'])->assertStatus(422);
         $this->postJson("/api/v1/activities/$id/decision", ['decision' => 'tolak', 'note' => 'Bukti kurang'])->assertOk()->assertJsonPath('data.points', 0);
         $lain = User::factory()->create(['role' => 'mahasiswa', 'username' => 'mhs_b', 'study_program_id' => $this->mhs->study_program_id]);
@@ -144,19 +151,24 @@ class StudentRecordsTest extends TestCase
         $this->postJson('/api/v1/activities', $this->aktivitas(['activity_date' => '2999-01-01']))->assertStatus(422);
     }
 
-    public function test_staf_prodi_tidak_bisa_memutuskan_aktivitas_prodi_lain(): void
+    public function test_hanya_staf_pka_memutuskan_dan_staf_prodi_hanya_melihat_prodinya(): void
     {
         $lainProdi = StudyProgram::create(['code' => 'ZZ', 'name' => 'Prodi Lain']);
         $lain = User::factory()->create(['role' => 'mahasiswa', 'username' => 'mhs_c', 'study_program_id' => $lainProdi->id]);
         $this->masuk($lain);
         $id = $this->postJson('/api/v1/activities', $this->aktivitas())->assertCreated()->json('data.id');
+        $this->bukti($id);
         $this->masuk('stafprodi');
-        $this->postJson("/api/v1/activities/$id/decision", ['decision' => 'setuju'])->assertStatus(404);
-        $this->assertNotContains($id, collect($this->getJson('/api/v1/activities')->json('data'))->pluck('id'));
-        foreach (['dosen01', 'admin', 'mahasiswa01'] as $u) {
+        $this->assertNotContains($id, collect($this->getJson('/api/v1/activities')->assertOk()->json('data'))->pluck('id'));
+        foreach (['stafprodi', 'stafakademik', 'dosen01', 'admin', 'mahasiswa01'] as $u) {
             $this->masuk($u);
             $this->postJson("/api/v1/activities/$id/decision", ['decision' => 'setuju'])->assertStatus(403);
         }
+        $this->masuk('stafakademik');
+        $this->assertContains($id, collect($this->getJson('/api/v1/activities')->assertOk()->json('data'))->pluck('id'));
+        $this->masuk('stafpka');
+        $this->assertContains($id, collect($this->getJson('/api/v1/activities')->assertOk()->json('data'))->pluck('id'));
+        $this->postJson("/api/v1/activities/$id/decision", ['decision' => 'setuju'])->assertOk()->assertJsonPath('data.status', 'disetujui');
     }
 
     // ---------- kegiatan pendukung ----------
@@ -279,7 +291,8 @@ class StudentRecordsTest extends TestCase
         $this->masuk($this->mhs);
         $this->getJson('/api/v1/graduation/mine')->assertJsonPath('data.requirements.eligible', false);   // poin kurang
         $a = $this->postJson('/api/v1/activities', $this->aktivitas())->assertCreated()->json('data.id');
-        $this->masuk('stafakademik');
+        $this->bukti($a);
+        $this->masuk('stafpka');
         $this->postJson("/api/v1/activities/$a/decision", ['decision' => 'setuju'])->assertOk();
 
         $this->masuk($this->mhs);

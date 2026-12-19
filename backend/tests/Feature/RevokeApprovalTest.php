@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivityEvidence;
 use App\Models\AuditLog;
 use App\Models\StudentActivity;
 use App\Models\SupportActivity;
@@ -35,8 +36,9 @@ class RevokeApprovalTest extends TestCase
 
     private function aktivitasDisetujui(): StudentActivity
     {
-        $a = StudentActivity::create(['student_id' => $this->mhs->id, 'category' => 'lomba', 'title' => 'Juara Hackathon', 'level' => 'nasional', 'role_name' => 'Peserta', 'activity_date' => '2026-01-10', 'status' => 'diajukan', 'points' => 0]);
-        $this->masuk('stafprodi');
+        $a = StudentActivity::create(['student_id' => $this->mhs->id, 'category' => 'organisasi', 'title' => 'Pengurus Himpunan', 'level' => 'nasional', 'role_name' => 'Sekretaris', 'activity_date' => '2026-01-10', 'status' => 'diajukan', 'points' => 0]);
+        ActivityEvidence::create(['activity_id' => $a->id, 'file_path' => "evidence/activity/x/{$a->id}.pdf", 'file_name' => 'bukti.pdf', 'file_mime' => 'application/pdf', 'file_size' => 10]);
+        $this->masuk('stafpka');
         $this->postJson("/api/v1/activities/{$a->id}/decision", ['decision' => 'setuju'])->assertOk()->assertJsonPath('data.status', 'disetujui');
 
         return $a->refresh();
@@ -53,7 +55,7 @@ class RevokeApprovalTest extends TestCase
         $this->assertGreaterThan(0, $a->points);
         $poinLama = $a->points;
 
-        $this->masuk('stafakademik');
+        $this->masuk('stafpka');
         $this->postJson("/api/v1/activities/{$a->id}/revoke", ['action' => 'kembalikan', 'note' => 'Salah tingkat, seharusnya provinsi'])->assertOk()
             ->assertJsonPath('data.status', 'diajukan')->assertJsonPath('data.points', 0)->assertJsonPath('data.note', null);
 
@@ -65,7 +67,7 @@ class RevokeApprovalTest extends TestCase
 
         $this->masuk($this->mhs);
         $this->getJson('/api/v1/activities/mine')->assertOk()->assertJsonPath('data.totalPoints', 0);
-        $this->putJson("/api/v1/activities/{$a->id}", ['category' => 'lomba', 'title' => 'Juara Hackathon', 'level' => 'regional', 'role_name' => 'Peserta', 'activity_date' => '2026-01-10'])->assertOk();
+        $this->putJson("/api/v1/activities/{$a->id}", ['category' => 'organisasi', 'title' => 'Pengurus Himpunan', 'level' => 'regional', 'role_name' => 'Sekretaris', 'activity_date' => '2026-01-10'])->assertOk();
     }
 
     public function test_aktivitas_bisa_ditolak_dengan_alasan_tersimpan(): void
@@ -95,6 +97,10 @@ class RevokeApprovalTest extends TestCase
     {
         $a = $this->aktivitasDisetujui();
         $k = $this->kegiatan('disetujui');
+        foreach (['stafakademik', 'stafprodi'] as $staf) {
+            $this->masuk($staf);
+            $this->postJson("/api/v1/activities/{$a->id}/revoke", ['action' => 'tolak', 'note' => 'Coba'])->assertForbidden();   // sejak v1.75.0 hanya Staf PKA
+        }
         foreach ([$this->mhs, $this->dosen, User::where('username', 'stafkeuangan')->firstOrFail()] as $user) {
             $this->masuk($user);
             $this->postJson("/api/v1/activities/{$a->id}/revoke", ['action' => 'tolak', 'note' => 'Coba'])->assertForbidden();

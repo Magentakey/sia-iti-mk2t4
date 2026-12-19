@@ -97,11 +97,13 @@ Sumber kebenaran: `backend/config/permissions.php`. Setiap sel matriks diuji oto
 | `biodata.read` | | | ya | ya | | | | |  |
 | `biodata.validate` | | | ya | | | | | |  |
 | `activity.own` | ya | | | | | | | |  |
-| `activity.read` / `activity.validate` | | | ya | ya | | | | |  |
+| `activity.read` | | | ya | ya | | | | | ya |
+| `activity.validate` | | | | | | | | | ya |
+| `activity.confirm` | | ya | | | | | | |  |
 | `skkm.rule.read` | | | ya | ya | ya | |  |  | ya |
 | `skkm.rule.manage` | | | | | | |  |  | ya |
 | `evidence.upload` | ya | | | | | | | |  |
-| `evidence.download` | ya | ya | ya | ya | | | | |  |
+| `evidence.download` | ya | ya | ya | ya | | | | | ya |
 | `support.own` | ya | | | | | | | |  |
 | `support.read` | | ya | ya | ya | | | | |  |
 | `support.manage` | | | ya | ya | | | | |  |
@@ -207,10 +209,10 @@ Catatan v1.56.0: `class_forum.*` hanya membuka pintu; controller membatasi ke Do
 
 Catatan v1.40.0: `class_material.comment` hanya membuka pintu; controller membatasi ke Dosen pengampu dan Mahasiswa peserta (selain itu 404).
 
-Catatan v1.47.0: `evidence.upload` dan `evidence.download` mengatur berkas bukti aktivitas dan kegiatan pendukung. Unggah, ganti, dan hapus hanya oleh Mahasiswa pemilik selagi data belum diputuskan (aktivitas: selain disetujui; kegiatan: hanya diajukan). Unduh dicek lagi di controller: pemilik, Staf Akademik, Staf Prodi (prodi mahasiswa), dan Dosen pembimbing (hanya kegiatan pendukung); selain itu 404.
+Catatan v1.47.0: `evidence.upload` dan `evidence.download` mengatur berkas bukti aktivitas dan kegiatan pendukung. Unggah, ganti, dan hapus hanya oleh Mahasiswa pemilik selagi data belum diputuskan (kegiatan: hanya diajukan). Unduh dicek lagi di controller: pemilik, Staf Akademik, Staf Prodi (prodi mahasiswa), dan Dosen pembimbing (kegiatan pendukung); selain itu 404. Sejak v1.75.1 berkas bukti aktivitas SKKM (maksimal 3 per pengajuan, `/activities/{id}/evidences`) memakai izin yang sama; yang selain disetujui boleh diubah, dan unduh juga untuk Staf PKA serta Dosen terkait yang ditunjuk (selain itu 404).
 
 Catatan v1.48.0: pembatalan persetujuan (`POST /activities/{id}/revoke`, `POST /support-activities/{id}/revoke`) memakai izin yang sama dengan memutuskan, yaitu `activity.validate` dan `support.manage` (Staf Akademik dan Staf Prodi; Staf Prodi hanya prodinya, di luar itu 404). Alasan wajib dan masuk audit.
 
 Catatan v1.49.0: berkas proposal atau naskah tugas akhir diunggah, diganti, dan dihapus Mahasiswa pemilik lewat `final.own` selama TA belum lulus atau tidak lulus sidang. Unduh memakai `final.file` dan dicek lagi di controller: pemilik, Dosen yang ditugaskan pada TA itu, Staf Prodi (prodi mahasiswa), Staf Akademik, Admin, dan Dekan; selain itu 404.
 
-- SKKM (v1.74.0, role baru `staf_pka` = Pusat Kemahasiswaan dan Alumni): `skkm.rule.manage` (hanya Staf PKA) menambah, mengubah, dan menghapus aturan minimal poin per angkatan dan prodi (`/skkm/rules`), alasan wajib dan masuk audit log; `skkm.rule.read` (Staf PKA, Staf Akademik, Staf Prodi, Admin) membaca aturan. Mahasiswa melihat minimal miliknya lewat `GET /activities/mine` dan `GET /final-project/mine`. Validasi aktivitas masih di Staf Akademik dan Staf Prodi (`activity.validate`) sampai v1.75.0.
+- SKKM (v1.74.0, role baru `staf_pka` = Pusat Kemahasiswaan dan Alumni): `skkm.rule.manage` (hanya Staf PKA) menambah, mengubah, dan menghapus aturan minimal poin per angkatan dan prodi (`/skkm/rules`), alasan wajib dan masuk audit log; `skkm.rule.read` (Staf PKA, Staf Akademik, Staf Prodi, Admin) membaca aturan. Mahasiswa melihat minimal miliknya lewat `GET /activities/mine` dan `GET /final-project/mine`. Sejak v1.75.0 validasi aktivitas (`activity.validate`, termasuk pembatalan persetujuan) hanya Staf PKA; Staf Akademik dan Staf Prodi (prodinya) hanya membaca (`activity.read`). `activity.confirm` (Dosen) mengonfirmasi atau menolak kegiatan yang menunjuknya sebagai dosen terkait (`GET /activities/assigned`, `POST /activities/{id}/confirm`; selain dosen yang ditunjuk 404); dosen tidak memberi poin. Katalog jenis kegiatan (`/skkm/kinds`) memakai izin `skkm.rule.read` dan `skkm.rule.manage`.

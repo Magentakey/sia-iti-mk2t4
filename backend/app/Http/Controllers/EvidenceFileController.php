@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Enums\Role;
 use App\Models\FinalProject;
 use App\Models\FinalProjectStaff;
-use App\Models\StudentActivity;
 use App\Models\SupportActivity;
 use App\Models\User;
 use App\Support\ApiResponse;
@@ -24,7 +23,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Berkas untuk aktivitas dan prestasi (kind=activity), kegiatan pendukung (kind=support), dan proposal atau naskah
+ * Berkas untuk kegiatan pendukung (kind=support) dan proposal atau naskah
  * tugas akhir (kind=final). Mahasiswa pemilik mengunggah, mengganti, atau menghapus selagi data belum selesai diputuskan;
  * pembaca: pemilik, Staf Akademik, Staf Prodi (prodi mahasiswa), Dosen pembimbing (kegiatan pendukung) atau Dosen yang
  * ditugaskan (tugas akhir), dan Admin serta Dekan (tugas akhir). Selain itu 404. Berkas selalu diunduh, tidak dibuka.
@@ -103,12 +102,11 @@ class EvidenceFileController extends Controller
         return Storage::disk('local')->download($row->file_path, $row->file_name, ['Content-Type' => $row->file_mime, 'X-Content-Type-Options' => 'nosniff']);
     }
 
-    /** Milik sendiri dan masih bisa diubah: aktivitas selain yang disetujui, kegiatan hanya yang diajukan, tugas akhir selama belum lulus atau tidak lulus sidang. */
+    /** Milik sendiri dan masih bisa diubah: kegiatan hanya yang diajukan, tugas akhir selama belum lulus atau tidak lulus sidang. */
     private function ownEditable(User $user, string $id, string $kind): array
     {
         $row = $this->model($kind)::where('student_id', $user->id)->findOrFail($id);
         $open = match ($kind) {
-            'activity' => $row->status !== 'disetujui',
             'final' => ! in_array($row->status, ['lulus', 'tidak_lulus'], true),
             default => $row->status === 'diajukan',
         };
@@ -123,9 +121,8 @@ class EvidenceFileController extends Controller
     private function model(string $kind): string
     {
         return match ($kind) {
-            'support' => SupportActivity::class,
             'final' => FinalProject::class,
-            default => StudentActivity::class,
+            default => SupportActivity::class,
         };
     }
 }

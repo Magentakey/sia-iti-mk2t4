@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademicEventController;
 use App\Http\Controllers\AcademicPeriodController;
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\ActivityEvidenceController;
 use App\Http\Controllers\AdvisorAssignmentController;
 use App\Http\Controllers\AdvisoryController;
 use App\Http\Controllers\AnnouncementController;
@@ -48,6 +49,7 @@ use App\Http\Controllers\RoomLoanController;
 use App\Http\Controllers\RoomRequestController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SessionController;
+use App\Http\Controllers\SkkmKindController;
 use App\Http\Controllers\SkkmRuleController;
 use App\Http\Controllers\StatusRequestController;
 use App\Http\Controllers\StudentController;
@@ -374,6 +376,7 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('permission:activity.own')->group(function () {
             Route::get('/activities/mine', [ActivityController::class, 'mine']);
+            Route::get('/activities/lecturers', [ActivityController::class, 'lecturers']);
             Route::post('/activities', [ActivityController::class, 'store']);
             Route::put('/activities/{id}', [ActivityController::class, 'update']);
             Route::delete('/activities/{id}', [ActivityController::class, 'destroy']);
@@ -383,11 +386,19 @@ Route::prefix('v1')->group(function () {
             Route::get('/activities', [ActivityController::class, 'index']);
             Route::get('/skpi/{id}', [ActivityController::class, 'skpiOf']);
         });
-        foreach (['activities' => ['activity', 'evidence.upload', 'evidence.download'], 'support-activities' => ['support', 'evidence.upload', 'evidence.download'], 'final-projects' => ['final', 'final.own', 'final.file']] as $path => [$kind, $up, $down]) {
+        Route::post('/activities/{id}/evidences', [ActivityEvidenceController::class, 'upload'])->middleware('permission:evidence.upload');
+        Route::delete('/activities/{id}/evidences/{evidenceId}', [ActivityEvidenceController::class, 'delete'])->middleware('permission:evidence.upload');
+        Route::get('/activities/{id}/evidences/{evidenceId}/file', [ActivityEvidenceController::class, 'download'])->middleware('permission:evidence.download');
+        foreach (['support-activities' => ['support', 'evidence.upload', 'evidence.download'], 'final-projects' => ['final', 'final.own', 'final.file']] as $path => [$kind, $up, $down]) {
             Route::post("/$path/{id}/file", [EvidenceFileController::class, 'upload'])->defaults('kind', $kind)->middleware("permission:$up");
             Route::delete("/$path/{id}/file", [EvidenceFileController::class, 'delete'])->defaults('kind', $kind)->middleware("permission:$up");
             Route::get("/$path/{id}/file", [EvidenceFileController::class, 'download'])->defaults('kind', $kind)->middleware("permission:$down");
         }
+        Route::get('/activities/assigned', [ActivityController::class, 'assigned'])->middleware('permission:activity.confirm');
+        Route::post('/activities/{id}/confirm', [ActivityController::class, 'confirm'])->middleware('permission:activity.confirm');
+        Route::get('/skkm/kinds', [SkkmKindController::class, 'index'])->middleware('permission:skkm.rule.read');
+        Route::post('/skkm/kinds', [SkkmKindController::class, 'store'])->middleware('permission:skkm.rule.manage');
+        Route::patch('/skkm/kinds/{id}', [SkkmKindController::class, 'update'])->middleware('permission:skkm.rule.manage');
         Route::get('/skkm/rules', [SkkmRuleController::class, 'index'])->middleware('permission:skkm.rule.read');
         Route::post('/skkm/rules', [SkkmRuleController::class, 'store'])->middleware('permission:skkm.rule.manage');
         Route::patch('/skkm/rules/{id}', [SkkmRuleController::class, 'update'])->middleware('permission:skkm.rule.manage');
