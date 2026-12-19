@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AdvisorAssignment;
 use App\Models\AuditLog;
 use App\Models\SkkmKind;
 use App\Models\SkkmRule;
@@ -34,14 +35,26 @@ class SkkmReportTest extends TestCase
         $this->seed();
         StudentActivity::query()->delete();
         $this->m1 = User::where('username', 'mahasiswa01')->firstOrFail();
-        $this->m2 = User::where('username', 'mahasiswa02')->firstOrFail();
-        $this->m3 = User::where('username', 'mahasiswa03')->firstOrFail();
-        User::whereIn('id', [$this->m1->id, $this->m2->id, $this->m3->id])->update(['entry_year' => self::YEAR]);
+        $this->m2 = $this->mahasiswa('mhs_b', '2005002');
+        $this->m3 = $this->mahasiswa('mhs_c', '2005003');
+        $this->m1->update(['entry_year' => self::YEAR]);
+        $dosen = User::where('username', 'dosen01')->firstOrFail();
+        foreach ([$this->m1, $this->m2, $this->m3] as $m) {
+            AdvisorAssignment::create(['student_id' => $m->id, 'lecturer_id' => $dosen->id]);
+        }
         SkkmRule::create(['entry_year' => self::YEAR, 'min_points' => 20]);
         // m1 memenuhi (25), m2 kurang 12 dengan satu pengajuan menunggu, m3 belum punya poin (kurang 20).
         $this->kegiatan($this->m1, 25, 'disetujui');
         $this->kegiatan($this->m2, 8, 'disetujui');
         $this->kegiatan($this->m2, 0, 'diajukan');
+    }
+
+    private function mahasiswa(string $username, string $nim, ?int $angkatan = self::YEAR): User
+    {
+        return User::factory()->create([
+            'role' => 'mahasiswa', 'username' => $username, 'identity_number' => $nim, 'status' => 'aktif',
+            'entry_year' => $angkatan, 'study_program_id' => $this->m1->study_program_id,
+        ]);
     }
 
     private function masuk(string $username): void
@@ -125,7 +138,7 @@ class SkkmReportTest extends TestCase
         $this->kegiatan($this->m2, 5, 'disetujui', 'kepanitiaan');
         $this->kegiatan($this->m2, 0, 'diajukan', 'kepanitiaan');
         $this->kegiatan($this->m2, 0, 'diajukan', 'kepanitiaan');
-        $this->masuk('mahasiswa02');
+        $this->masuk('mhs_b');
         $d = $this->getJson('/api/v1/activities/mine')->assertOk()->json('data');
         $this->assertSame(13, $d['totalPoints']);
         $this->assertSame(7, $d['remainingPoints']);
@@ -134,7 +147,7 @@ class SkkmReportTest extends TestCase
         // pengajuan organisasi (dasar 10, kampus x1) + dua kepanitiaan 10 dibatasi sisa 3.
         $this->assertSame(13, $d['pendingPoints']);
 
-        $this->masuk('mahasiswa03');
+        $this->masuk('mhs_c');
         $d = $this->getJson('/api/v1/activities/mine')->json('data');
         $this->assertSame([0, 20, 0, 0], [$d['percent'], $d['remainingPoints'], $d['pendingCount'], $d['pendingPoints']]);
     }
@@ -147,15 +160,15 @@ class SkkmReportTest extends TestCase
         $this->assertSame(25, $this->getJson("/api/v1/advisory/students/{$this->m1->id}")->assertOk()->json('data.skkm.points'));
 
         // Dosen yang bukan PA mahasiswa itu tidak bisa membuka dan tidak mendapat poinnya.
-        $this->masuk('dosen05');
+        User::factory()->create(['role' => 'dosen', 'username' => 'dosen_x', 'status' => 'aktif']);
+        $this->masuk('dosen_x');
         $this->assertNotContains($this->m1->id, array_column($this->getJson('/api/v1/advisory/students')->json('data'), 'studentId'));
         $this->getJson("/api/v1/advisory/students/{$this->m1->id}")->assertNotFound();
     }
 
     public function test_pengingat_mahasiswa_sekali_sebulan_dan_hanya_angkatan_lama_yang_kurang(): void
     {
-        $baru = User::where('username', 'mahasiswa04')->firstOrFail();
-        $baru->update(['entry_year' => now()->year]);
+        $baru = $this->mahasiswa('mhs_d', '2026004', now()->year);
         SkkmRule::create(['entry_year' => now()->year, 'min_points' => 20]);
 
         $this->artisan('skkm:remind')->assertSuccessful();

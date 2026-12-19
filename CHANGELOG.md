@@ -6,6 +6,9 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 20/12/2026 · v1.76.1 · Perbaikan tes rekap SKKM
+- Tes `SkkmReportTest` mencari akun demo `mahasiswa02` dan seterusnya yang tidak ada di seeder tes (hanya `mahasiswa01` dan `dosen01`), sehingga 8 tes gagal saat setUp. Kini tes membuat sendiri mahasiswa, dosen, dan penugasan Dosen PA yang dibutuhkan. Kode aplikasi tidak berubah.
+
 ### 20/12/2026 · v1.76.0 · Progres poin, rekap dan CSV Staf PKA, pengingat, poin bimbingan Dosen PA
 - **Progres mahasiswa**: halaman SKKM menampilkan bilah progres (poin dari minimal, kurang berapa) dan jumlah pengajuan menunggu beserta perkiraan tambahan poin. `GET /activities/mine` menambah `remainingPoints`, `percent`, `pendingCount`, `pendingPoints` (perkiraan: dasar x tingkat, dibatasi sisa batas total jenis; bukan janji poin).
 - **Rekap Staf PKA**: halaman **Rekap poin SKKM** (`/skkm/rekap`) dan `GET /skkm/summary`: mahasiswa aktif dengan poin disetujui, minimal menurut aturan angkatan dan prodi, kurang, pengajuan menunggu, dan status; filter angkatan, prodi, status, cari nama atau NIM; yang paling kurang di atas; ringkasan hasil filter (total, memenuhi, belum, menunggu). Unduh CSV `GET /skkm/summary/export` (UTF-8 BOM, titik koma, aman CSV injection), tercatat di audit log (`skkm.export`). Izin baru `skkm.report`: Staf PKA, Staf Akademik, Staf Prodi (hanya prodinya; tanpa prodi kosong). Isinya angka saja, tanpa isi kegiatan.
