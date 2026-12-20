@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 20/12/2026 · v1.79.0 · Data demo lengkap untuk tiap akun
+- `DatabaseSeeder` (lokal) kini menjalankan `DemoRamaiSeeder` dan `DemoKelasSeeder` otomatis sesudah `DemoSeeder`, sehingga `migrate:fresh --seed` langsung menghasilkan kelas berisi peserta (sebelumnya banyak kelas 0/30 karena dua seeder opsional itu belum dijalankan).
+- `DemoAntreanSeeder` baru, aman diulang: aktivitas SKKM dengan berbagai status dan berkas bukti (antrean Staf PKA dan konfirmasi dosen), surat, cuti dan berhenti studi (antrean Dosen PA dan Dekan), konsultasi Dosen PA, forum kelas, jadwal UTS dan UAS yang selaras dengan pertemuan 8 dan 16, biodata (sebagian menunggu validasi), kegiatan pendukung, bukti transfer menunggu dan ditolak, dan notifikasi untuk akun staf dan dosen. Tabel per akun di `docs/demo-data.md`.
+- Sengaja tidak dibuat: presensi (pertemuan baru mulai Januari 2027), nilai terkunci periode aktif, koreksi nilai, EDOM. Tes `DemoAntreanSeederTest` (7 tes). Tes PHP belum dijalankan di sandbox.
+
 ### 20/12/2026 · v1.78.1 · Nama kolom diabaikan pada impor CSV
 - Pratinjau impor nilai menampilkan kolom yang diabaikan dengan huruf kecil (`catatan`); kini memakai tulisan asli di berkas (`Catatan`). Pencocokan nama komponen tetap tidak peka huruf besar-kecil. Tes `GradeCsvImportTest` (Unit) yang merah di v1.78.0 kini sesuai. Tes PHP belum dijalankan di sandbox.
 

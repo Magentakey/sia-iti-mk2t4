@@ -98,3 +98,30 @@ php artisan db:seed --class=DemoKelasSeeder
 - **Kiriman:** enam kondisi peserta berdasarkan urutan di kelas (modulo 6): rajin dan dinilai tinggi; sering telat (kiriman setelah tenggat); setengah-setengah; tidak pernah kirim; kirim tetapi belum dinilai; nilai campuran dengan beberapa tugas kosong. Tidak semua sel terisi. Nilai hanya ada pada tugas yang tenggatnya sudah lewat. Riwayat kiriman (log) ikut dibuat.
 
 **Aturan SKKM demo (v1.74.0).** `DemoGraduationSeeder` membuat aturan default 10 poin (skenario yudisium `mahasiswa09` punya 40 poin: juara lomba nasional 30 dan organisasi 10, sejak v1.75.0) dan angkatan 2026 minimal 20 poin sebagai contoh angkatan berbeda. Tanpa aturan, cadangan sistem 80 poin (`SKKM_DEFAULT_MIN_POINTS`). Kategori Organisasi dan Publikasi ilmiah bertanda * (wajib diikuti sekali) di halaman Aktivitas dan prestasi mahasiswa, hanya pemberitahuan.
+
+## Data demo otomatis dan antrean tiap akun (v1.79.0)
+`php artisan migrate:fresh --seed` (lingkungan lokal) sekarang menjalankan semuanya berurutan: `MasterDataSeeder`, `DemoSeeder`, `DemoRamaiSeeder`, `DemoKelasSeeder`, lalu `DemoAntreanSeeder`. Pada database yang sudah berisi, jalankan tiga yang terakhir (semuanya aman diulang):
+
+```bat
+php artisan db:seed --class=DemoRamaiSeeder
+php artisan db:seed --class=DemoKelasSeeder
+php artisan db:seed --class=DemoAntreanSeeder
+```
+
+`DemoAntreanSeeder` mengisi halaman dan antrean tiap akun demo (sandi `password`):
+
+| Akun | Yang terlihat |
+|---|---|
+| `mahasiswa01` sampai `mahasiswa08` | aktivitas SKKM berstatus diajukan, disetujui, dan ditolak (dengan berkas bukti), surat, biodata, kegiatan pendukung, pesan konsultasi |
+| `stafpka` | pengajuan SKKM menunggu validasi (sebagian sudah dikonfirmasi dosen), notifikasi |
+| `dosen01`, `dosen03`, `dosen04` | konfirmasi kegiatan SKKM menunggu, pesan konsultasi belum dibaca, forum kelas berisi diskusi, pengawas ujian, kegiatan pendukung yang dibimbing |
+| `stafakademik` | surat diproses, ditolak, dibatalkan; biodata menunggu validasi |
+| `stafprodi` | kegiatan pendukung menunggu keputusan |
+| `stafkeuangan` | bukti transfer menunggu dan satu yang ditolak |
+| `dekan` | dua pengajuan cuti atau berhenti studi (`mhsti21`, `mhsti22`) menunggu tahap 2 |
+| semua akun | notifikasi contoh; `mhsti20` mengajukan cuti ke Dosen PA-nya |
+
+- Jadwal UTS dan UAS dibuat untuk semua kelas periode aktif, mengikuti pertemuan 8 dan 16 (tanggal, jam, dan ruang sama), pengawas dipilih dosen prodi yang sama tanpa bentrok.
+- Forum tiap kelas berisi dua diskusi dari dosen dan komentar beberapa peserta.
+- Berkas bukti SKKM dan bukti transfer adalah gambar PNG 1x1 di penyimpanan lokal.
+- **Tidak dibuat:** presensi (pertemuan periode aktif baru mulai Januari 2027), nilai terkunci periode aktif, koreksi nilai, dan pengisian EDOM. Data itu sengaja kosong supaya skenario tersebut bisa diuji dari awal di browser.

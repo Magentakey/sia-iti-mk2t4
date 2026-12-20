@@ -38,9 +38,9 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        // Data contoh (master data dan demo) hanya untuk lingkungan lokal; tes membuat datanya sendiri.
+        // Data contoh (master data dan demo, termasuk data ramai) hanya untuk lingkungan lokal; tes membuat datanya sendiri.
         if (app()->environment('local')) {
-            $this->call([MasterDataSeeder::class, DemoSeeder::class]);
+            $this->call([MasterDataSeeder::class, DemoSeeder::class, DemoRamaiSeeder::class, DemoKelasSeeder::class, DemoAntreanSeeder::class]);
         }
     }
 }
