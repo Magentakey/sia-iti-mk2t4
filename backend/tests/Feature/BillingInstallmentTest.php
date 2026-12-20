@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
@@ -45,7 +46,7 @@ class BillingInstallmentTest extends TestCase
     }
 
     /** Tanggal kampus (WIB): validasi server memakai zona akademik, bukan UTC, jadi tes tidak boleh bergantung pada jam. */
-    private function hari(): \Illuminate\Support\Carbon
+    private function hari(): Carbon
     {
         return now(config('academic.timezone'));
     }

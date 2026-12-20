@@ -6,6 +6,9 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 20/12/2026 · v1.76.3 · Gaya kode tes tagihan
+- Pint CI gagal pada `BillingInstallmentTest` dan `PaymentProofTest` (`fully_qualified_strict_types`, `ordered_imports`): tipe kembalian `hari()` ditulis `\Illuminate\Support\Carbon`. Kini diimpor lewat `use` dengan urutan yang benar. Tidak ada perubahan perilaku. Pint belum dijalankan di sandbox (PHP tidak ada).
+
 ### 20/12/2026 · v1.76.2 · Tes tagihan tidak bergantung jam
 - `BillingInstallmentTest` dan `PaymentProofTest` memakai `now()` (UTC) untuk tanggal yang divalidasi server dengan zona akademik (WIB), sehingga 6 tes gagal antara pukul 00.00 dan 07.00 WIB (tanggal UTC masih kemarin). Tes kini memakai tanggal WIB (`config('academic.timezone')`). Kode aplikasi tidak berubah dan tidak terkait v1.76.0.
 
