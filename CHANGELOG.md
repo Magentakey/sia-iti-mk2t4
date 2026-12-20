@@ -6,6 +6,9 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 20/12/2026 · v1.78.1 · Nama kolom diabaikan pada impor CSV
+- Pratinjau impor nilai menampilkan kolom yang diabaikan dengan huruf kecil (`catatan`); kini memakai tulisan asli di berkas (`Catatan`). Pencocokan nama komponen tetap tidak peka huruf besar-kecil. Tes `GradeCsvImportTest` (Unit) yang merah di v1.78.0 kini sesuai. Tes PHP belum dijalankan di sandbox.
+
 ### 20/12/2026 · v1.78.0 · Impor nilai mentah dari CSV
 - Dosen pengampu mengisi nilai komponen dari CSV lewat tombol **Impor CSV** di halaman nilai (kelas belum dikunci). Format sama dengan unduhan rekap kelas (`NIM` lalu satu kolom per komponen); pemisah `;`, `,`, atau tab, desimal titik atau koma, UTF-8 atau Windows-1252 (CSV Excel biasa). `POST /class-offerings/{id}/grades/import` (multipart, `file` maks 1 MB dan 250 baris, `apply`), izin `grade.manage` yang sudah ada, 20 permintaan per menit.
 - Dua langkah: **pratinjau** (`apply=false`) menghitung nilai baru, berubah, tidak berubah, kolom yang diabaikan, dan semua kesalahan per baris dan kolom tanpa menulis; **terapkan** atomik, satu kesalahan menggagalkan semua (422 `import_invalid`). Sel kosong dilewati (tidak menghapus nilai lama). NIM ganda atau bukan peserta (KRS belum disetujui) menjadi kesalahan. Audit `grade.import` (jumlah saja). Kelas terkunci 409, bukan pengampu 404. Nilai akhir tetap dihitung server saat kunci.

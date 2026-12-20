@@ -44,7 +44,8 @@ class GradeCsvImport
         }
         fclose($fh);
 
-        $header = array_map(fn ($h) => mb_strtolower(trim((string) $h)), array_shift($table) ?? []);
+        $titles = array_map(fn ($h) => trim((string) $h), array_shift($table) ?? []);
+        $header = array_map(fn ($h) => mb_strtolower($h), $titles);
         $nimCol = array_search('nim', $header, true);
         if ($nimCol === false) {
             return self::fail($out, 'Kolom NIM tidak ditemukan di baris judul.');
@@ -60,7 +61,7 @@ class GradeCsvImport
                 continue;
             }
             if (! isset($byName[$h])) {
-                $out['ignoredColumns'][] = trim((string) $header[$i]);
+                $out['ignoredColumns'][] = $titles[$i];
 
                 continue;
             }
