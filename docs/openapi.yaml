@@ -1701,6 +1701,68 @@ paths:
         '409': { $ref: '#/components/responses/GradesLocked' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /class-offerings/{id}/grades/import:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [Nilai]
+      operationId: importClassGrades
+      summary: Impor nilai mentah dari CSV (Dosen pengampu)
+      description: >
+        `multipart/form-data`: `file` (csv atau txt, maksimal 1 MB, maksimal 250 baris peserta) dan `apply` (boolean,
+        bawaan false). Format sama dengan unduhan rekap kelas: kolom `NIM`, lalu satu kolom per komponen bernama persis
+        komponen kelas (tidak peka huruf besar-kecil). Pemisah titik koma, koma, atau tab; desimal titik atau koma;
+        UTF-8 atau Windows-1252. Kolom lain (Nama, Nilai akhir, Huruf, Bobot, Status) diabaikan; kolom tak dikenal
+        dilaporkan di `ignoredColumns`. Sel kosong dilewati (nilai lama tidak dihapus). Nilai 0 sampai 100, maksimal
+        2 desimal. Hanya peserta dengan KRS disetujui; NIM ganda atau bukan peserta menjadi kesalahan.
+        `apply=false` (pratinjau) tidak menulis apa pun dan melaporkan `created`, `changed`, `unchanged`, `errorCount`,
+        dan `errors` (maksimal 50: `row`, `column`, `message`). `apply=true` atomik: bila ada kesalahan 422
+        `import_invalid` dan tidak ada yang disimpan; bila bersih menulis nilai baru dan yang berubah, lalu audit
+        `grade.import`. Nilai akhir tetap dihitung server saat kunci. Kelas terkunci 409 `grades_locked`, kelas tanpa
+        komponen 422, bukan dosen pengampu 404. Dibatasi 20 permintaan per menit.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                apply: { type: boolean }
+      responses:
+        '200':
+          description: Pratinjau atau hasil impor.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      applied: { type: boolean }
+                      rows: { type: integer }
+                      created: { type: integer }
+                      changed: { type: integer }
+                      unchanged: { type: integer }
+                      errorCount: { type: integer }
+                      ignoredColumns: { type: array, items: { type: string } }
+                      errors:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            row: { type: integer, nullable: true }
+                            column: { type: string, nullable: true }
+                            message: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/GradesLocked' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /class-offerings/{id}/grades/lock:
     parameters:
       - { $ref: '#/components/parameters/Id' }

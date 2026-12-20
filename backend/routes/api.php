@@ -30,6 +30,7 @@ use App\Http\Controllers\ExamSessionController;
 use App\Http\Controllers\FinalProjectController;
 use App\Http\Controllers\GradeController;
 use App\Http\Controllers\GradeCorrectionController;
+use App\Http\Controllers\GradeImportController;
 use App\Http\Controllers\GraduationController;
 use App\Http\Controllers\KrsController;
 use App\Http\Controllers\LearningMeetingController;
@@ -243,6 +244,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/class-offerings/{id}/assignment-scores', [AssignmentSubmissionController::class, 'scores']);
             Route::put('/class-offerings/{id}/grade-components', [GradeController::class, 'saveComponents']);
             Route::put('/class-offerings/{id}/grades', [GradeController::class, 'saveScores']);
+            Route::post('/class-offerings/{id}/grades/import', [GradeImportController::class, 'store'])->middleware('throttle:20,1');
             Route::post('/class-offerings/{id}/grades/lock', [GradeController::class, 'lock']);
             Route::put('/class-offerings/{id}/grades/deferred', [GradeController::class, 'saveDeferred']);
             Route::post('/class-offerings/{id}/remedials', [GradeController::class, 'storeRemedial']);

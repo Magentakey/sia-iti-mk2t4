@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { DownloadSimple, Lock, Plus, Trash } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+import { DownloadSimple, Lock, Plus, Trash, UploadSimple } from '@phosphor-icons/react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { Alert, Badge, Button, Input, Modal, PageHeader } from '../components/ui';
@@ -11,7 +11,7 @@ const MAX_COMPONENTS = 8;
 
 /**
  * Komponen penilaian, input nilai mentah, dan penguncian nilai akhir satu kelas.
- * Kontrak: GET /class-offerings/{id}/grades, PUT .../grade-components, PUT .../grades, POST .../grades/lock.
+ * Kontrak: GET /class-offerings/{id}/grades, PUT .../grade-components, PUT .../grades, POST .../grades/import, POST .../grades/lock.
  * Hitungan nilai akhir dan huruf diputuskan server; tampilan hanya pratinjau.
  */
 export default function GradeEntryPage() {
@@ -26,6 +26,8 @@ export default function GradeEntryPage() {
   const [confirmLock, setConfirmLock] = useState(false);
   const [skipDefer, setSkipDefer] = useState({}); // id mahasiswa yang tidak ditandai T
   const [target, setTarget] = useState('');        // komponen yang diisi dari nilai tugas
+  const [imp, setImp] = useState(null);            // { file, preview } impor CSV
+  const fileRef = useRef(null);
 
   function apply(d) {
     setData(d);
@@ -83,6 +85,32 @@ export default function GradeEntryPage() {
       const pending = res.data.filter((r) => r.provisional).length;
       setNotice(`${filled.length} nilai diisikan, belum disimpan. ${pending ? `${pending} mahasiswa masih sementara (ada tugas yang belum dinilai atau masih terbuka). ` : ''}Periksa, ubah bila perlu, lalu Simpan nilai.`);
     } catch (err) { setError(err.message); }
+  }
+
+  async function importCsv(file, applyNow) {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('apply', applyNow ? '1' : '0');
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const res = await api(`${base}/grades/import`, { method: 'POST', body: form });
+      if (!applyNow) { setImp({ file, preview: res.data }); return; }
+      setImp(null);
+      const fresh = await api(base + '/grades');
+      apply(fresh.data);
+      setNotice(`Impor selesai: ${res.data.created} nilai baru, ${res.data.changed} diubah.`);
+    } catch (err) {
+      setImp(null);
+      setError(err.message);
+    } finally { setBusy(false); }
+  }
+
+  function pickFile(e) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.size > 1024 * 1024) { setError('Ukuran berkas maksimal 1 MB.'); return; }
+    importCsv(f, false);
   }
 
   async function lock() {
@@ -201,6 +229,8 @@ export default function GradeEntryPage() {
         {editable && data.students.length > 0 && data.components.length > 0 && (
           <div className="toolbar toolbar-wide" style={{ marginTop: 'var(--space-16)' }}>
             <Button type="button" disabled={busy || !dirty} onClick={saveScores}>Simpan nilai</Button>
+            <Button variant="secondary" icon={UploadSimple} type="button" disabled={busy || dirty} onClick={() => fileRef.current?.click()}>Impor CSV</Button>
+            <input ref={fileRef} type="file" accept=".csv,.txt,text/csv" hidden onChange={pickFile} />
             <Button variant="secondary" icon={Lock} type="button" disabled={busy || dirty} onClick={() => setConfirmLock(true)}>Kunci nilai akhir</Button>
           </div>
         )}
@@ -208,6 +238,31 @@ export default function GradeEntryPage() {
       </section>
 
       {data.locked && <GradeLaterSections data={data} base={base} onData={apply} setError={setError} setNotice={setNotice} />}
+
+      {imp && (
+        <Modal
+          title="Pratinjau impor nilai"
+          onClose={() => setImp(null)}
+          footer={(
+            <>
+              <Button variant="secondary" type="button" onClick={() => setImp(null)}>Batal</Button>
+              <Button type="button" disabled={busy || imp.preview.errorCount > 0 || imp.preview.created + imp.preview.changed === 0} onClick={() => importCsv(imp.file, true)}>{busy ? 'Memproses...' : 'Terapkan'}</Button>
+            </>
+          )}
+        >
+          <p className="t-body">{imp.preview.rows} baris peserta: {imp.preview.created} nilai baru, {imp.preview.changed} diubah, {imp.preview.unchanged} tidak berubah. Sel kosong dilewati. Nilai belum dikunci, bisa dicek dan diubah lagi.</p>
+          {imp.preview.ignoredColumns.length > 0 && <p className="t-caption muted">Kolom diabaikan: {imp.preview.ignoredColumns.join(', ')}.</p>}
+          {imp.preview.errorCount > 0 && (
+            <Alert>
+              <strong>{imp.preview.errorCount} kesalahan, tidak ada nilai yang disimpan.</strong> Perbaiki berkas lalu impor lagi.
+              <ul>
+                {imp.preview.errors.map((er, i) => <li key={i}>{er.row ? `Baris ${er.row}${er.column ? `, ${er.column}` : ''}: ` : ''}{er.message}</li>)}
+              </ul>
+              {imp.preview.errorCount > imp.preview.errors.length && <p className="t-caption">Hanya {imp.preview.errors.length} kesalahan pertama yang ditampilkan.</p>}
+            </Alert>
+          )}
+        </Modal>
+      )}
 
       {confirmLock && (
         <Modal
