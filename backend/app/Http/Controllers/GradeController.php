@@ -281,12 +281,22 @@ class GradeController extends Controller
                 return ApiResponse::error('Kelas ini sudah ada remedial, kunci tidak dapat dibuka.', 409, 'remedial_exists');
             }
 
+            $studentIds = ClassGrade::where('class_id', $class->id)->pluck('student_id');
             ClassGrade::where('class_id', $class->id)->delete();
             GradeDeferral::where('class_id', $class->id)->delete();
             $class->forceFill(['grades_locked_at' => null, 'grades_locked_by' => null])->save();
 
             Audit::record('grade.unlock', actor: $request->user(), request: $request, objectType: 'class_offering', objectId: $class->id,
                 old: ['locked' => true], new: ['locked' => false, 'students' => $gradeIds->count()], reason: $reason);
+
+            $studentIds = $studentIds->values()->all();
+            if ($studentIds !== []) {
+                $class->loadMissing('course');
+                Notifier::safely(fn () => Notifier::send(
+                    $studentIds, 'nilai', "Nilai {$class->course->name} ditinjau ulang",
+                    "Nilai akhir {$class->course->name} kelas {$class->name} sedang ditinjau ulang dan sementara tidak tampil di KHS dan transkrip. Kamu akan diberi tahu lagi saat nilai terbit.", '/nilai',
+                ));
+            }
 
             return ApiResponse::success($this->payload($class->refresh()->load(['course', 'lockedBy']), $request->user()), 'Kunci nilai dibuka.');
         });

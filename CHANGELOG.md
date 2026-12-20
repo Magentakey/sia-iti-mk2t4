@@ -6,6 +6,9 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 20/12/2026 · v1.77.0 · Notifikasi saat kunci nilai dibuka
+- Saat Staf Akademik membuka kunci nilai, setiap mahasiswa yang nilai akhirnya dihapus kini menerima notifikasi "ditinjau ulang" (lonceng, jenis nilai, tautan `/nilai`); sebelumnya nilai hilang dari KHS tanpa kabar. Saat dosen mengunci ulang, notifikasi "terbit" yang sudah ada terkirim lagi. Notifikasi nilai terbit, ditunda, dilengkapi, dan remedial sudah ada sebelumnya. Tes `GradeUnlockNotifyTest` (2 tes). Tes PHP belum dijalankan di sandbox.
+
 ### 20/12/2026 · v1.76.3 · Gaya kode tes tagihan
 - Pint CI gagal pada `BillingInstallmentTest` dan `PaymentProofTest` (`fully_qualified_strict_types`, `ordered_imports`): tipe kembalian `hari()` ditulis `\Illuminate\Support\Carbon`. Kini diimpor lewat `use` dengan urutan yang benar. Tidak ada perubahan perilaku. Pint belum dijalankan di sandbox (PHP tidak ada).
 
