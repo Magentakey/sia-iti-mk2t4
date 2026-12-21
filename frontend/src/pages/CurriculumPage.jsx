@@ -3,12 +3,13 @@ import { ListBullets, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import RefSelect from '../components/RefSelect';
-import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, Tabs } from '../components/ui';
 
 const PER_PAGE = 10;
 const WRITE_ROLES = ['staf_akademik', 'staf_prodi']; // Admin hanya membaca
 const STATUS = { draf: ['Draf', 'neutral'], aktif: ['Aktif', 'success'], arsip: ['Arsip', 'info'] };
 const SEMESTERS = Array.from({ length: 14 }, (_, i) => ({ value: String(i + 1), label: `Semester ${i + 1}` }));
+const STATUS_TABS = [{ key: '', label: 'Semua' }, ...Object.entries(STATUS).map(([key, [label]]) => ({ key, label }))];
 const TYPES = [{ value: 'wajib', label: 'Wajib' }, { value: 'pilihan', label: 'Pilihan' }];
 
 const statusOptions = (current) => (current === 'aktif' ? ['aktif', 'arsip'] : ['draf', 'aktif', 'arsip'])
@@ -227,24 +228,21 @@ export default function CurriculumPage() {
         subtitle={isProdiStaff ? 'Susunan mata kuliah per semester untuk program studi Anda.' : 'Susunan mata kuliah per semester untuk tiap program studi.'}
         actions={isWriter && <Button icon={Plus} onClick={openCreate}>Tambah</Button>}
       />
-      <div className="toolbar toolbar-wide">
-        {!isProdiStaff && (
+      {!isProdiStaff && (
+        <div className="toolbar toolbar-wide">
           <Select
             label="Program studi"
             value={programId}
             onChange={(e) => { setPage(1); setProgramId(e.target.value); }}
             options={[{ value: '', label: 'Semua program studi' }, ...programs.map((p) => ({ value: p.id, label: `${p.code} - ${p.name}` }))]}
           />
-        )}
-        <Select
-          label="Status"
-          value={status}
-          onChange={(e) => { setPage(1); setStatus(e.target.value); }}
-          options={[{ value: '', label: 'Semua status' }, ...Object.entries(STATUS).map(([value, [label]]) => ({ value, label }))]}
-        />
-      </div>
+        </div>
+      )}
+      <Tabs tabs={STATUS_TABS} active={status} onChange={(key) => { setPage(1); setStatus(key); }} />
       {error && <Alert>{error}</Alert>}
-      <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Belum ada kurikulum." />
+      <Card>
+        <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} empty={status ? `Belum ada kurikulum berstatus ${STATUS[status][0].toLowerCase()}.` : 'Belum ada kurikulum.'} />
+      </Card>
 
       {editing && (
         <Modal

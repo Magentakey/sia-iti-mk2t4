@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 21/12/2026 · v1.86.0 · UI P5b: kurikulum sesuai Figma
+- Tampilan saja; endpoint, izin (Staf Akademik dan Staf Prodi mengelola, Admin membaca), dan status draf, aktif, arsip tidak berubah.
+- `CurriculumPage`: filter status diganti `Tabs` (Semua, Draf, Aktif, Arsip; parameter server `status` sama), tabel dalam `Card`, keadaan kosong per status. Filter program studi tetap untuk role non-prodi.
+- Tidak dibuat karena sistem berbeda: alur pengesahan oleh Kaprodi, riwayat versi, dan perubahan antar kurikulum di Figma, serta Monitoring Prodi (belum ada data dan endpoint). `AdvisorPage` dan `AdvisoryPage` belum punya desain Figma yang cocok, jadi tidak diubah.
+
 ### 21/12/2026 · v1.85.0 · UI P5a: persetujuan KRS sesuai Figma
 - Tampilan saja; endpoint, izin, tahap persetujuan (Dosen PA lalu Staf Prodi), override, dan pembatalan tidak berubah. Kurikulum dan bimbingan menyusul di P5b.
 - `KrsReviewPage`: filter status dan kotak centang "menunggu keputusan saya" diganti `Tabs` (parameter server sama: `status`, `needsAction`). Dosen dan Staf Prodi: Menunggu keputusan saya, Disetujui, Ditolak, Semua. Staf dan Admin: Semua dan per status. Tabel dalam `Card`, keadaan kosong per tab.
