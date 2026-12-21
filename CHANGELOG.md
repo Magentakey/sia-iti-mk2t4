@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 21/12/2026 · v1.80.0 · UI P0: kerangka dan komponen sesuai Figma
+- Tampilan saja, perilaku dan menu tidak berubah. Acuan: sistem berjalan; Figma hanya untuk visual (`docs/styleguide.md`).
+- `AppShell`: brand dua baris (SIA ITI dan Institut Teknologi Indonesia), `aria-expanded` pada tombol menu, gaya inline di tautan profil dipindah ke kelas `.who` dan `.who-text`; nama dan role disembunyikan di layar sempit.
+- `ui.jsx`: komponen baru `Breadcrumb` (dan prop `breadcrumb` di `PageHeader`), `Skeleton`, `StatTile`, `Card`, `Tabs`, `EmptyState`.
+- `ui.css`: kelas `.card`, `.stat-grid`, `.stat-tile`, `.breadcrumb`, `.empty-state`; angka `.stat` memakai Inter tabular; tab aktif memakai biru tua. Hex dan fallback warna mentah (`#1d4ed8`, `#e0ecff`, `#fff`) diganti token.
+- Sengaja tidak dibuat: pemilih periode, Bantuan, dan footer versi di sidebar (tidak ada di sistem). Lint 0 error, build lulus.
+
 ### 20/12/2026 · v1.79.0 · Data demo lengkap untuk tiap akun
 - `DatabaseSeeder` (lokal) kini menjalankan `DemoRamaiSeeder` dan `DemoKelasSeeder` otomatis sesudah `DemoSeeder`, sehingga `migrate:fresh --seed` langsung menghasilkan kelas berisi peserta (sebelumnya banyak kelas 0/30 karena dua seeder opsional itu belum dijalankan).
 - `DemoAntreanSeeder` baru, aman diulang: aktivitas SKKM dengan berbagai status dan berkas bukti (antrean Staf PKA dan konfirmasi dosen), surat, cuti dan berhenti studi (antrean Dosen PA dan Dekan), konsultasi Dosen PA, forum kelas, jadwal UTS dan UAS yang selaras dengan pertemuan 8 dan 16, biodata (sebagian menunggu validasi), kegiatan pendukung, bukti transfer menunggu dan ditolak, dan notifikasi untuk akun staf dan dosen. Tabel per akun di `docs/demo-data.md`.

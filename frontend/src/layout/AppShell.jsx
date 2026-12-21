@@ -21,16 +21,19 @@ export default function AppShell() {
   return (
     <div className="shell">
       <header className="topbar">
-        <button className="icon-btn on-dark" onClick={() => setMini(!mini)} aria-label="Ciutkan atau lebarkan menu">
+        <button className="icon-btn on-dark" onClick={() => setMini(!mini)} aria-label="Ciutkan atau lebarkan menu" aria-expanded={!mini}>
           <List size={22} />
         </button>
-        <span className="brand t-h16">SIA ITI</span>
+        <span className="brand">
+          <span className="t-h16">SIA ITI</span>
+          <span className="t-caption on-dark-muted">Institut Teknologi Indonesia</span>
+        </span>
         <div className="topbar-right">
           <DemoSwitcher />
           <NotificationBell />
-          <NavLink to="/profil" className="who" title="Profil saya" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-8)', color: 'inherit', textDecoration: 'none' }}>
+          <NavLink to="/profil" className="who" title="Profil saya">
             <Avatar size={32} />
-            <span style={{ display: 'flex', flexDirection: 'column' }}>
+            <span className="who-text">
               <span className="t-body-m">{user.name}</span>
               <span className="t-caption on-dark-muted">{ROLE_LABEL[user.role] || user.role}</span>
             </span>

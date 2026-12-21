@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { CaretLeft, CaretRight, Eye, EyeSlash, WarningCircle, X } from '@phosphor-icons/react';
+import { Link } from 'react-router-dom';
+import { CaretLeft, CaretRight, Eye, EyeSlash, Tray, WarningCircle, X } from '@phosphor-icons/react';
 
 export function Button({ variant = 'primary', icon: Icon, children, ...props }) {
   return (
@@ -85,10 +86,11 @@ export function Alert({ tone = 'danger', children }) {
   );
 }
 
-export function PageHeader({ title, subtitle, actions }) {
+export function PageHeader({ title, subtitle, actions, breadcrumb }) {
   return (
     <div className="page-header">
       <div>
+        {breadcrumb && <Breadcrumb items={breadcrumb} />}
         <h1 className="t-h24">{title}</h1>
         {subtitle && <p className="t-body muted">{subtitle}</p>}
       </div>
@@ -151,6 +153,76 @@ export function DataTable({ columns, rows, loading, meta, onPage, empty = 'Belum
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// items: [{ label, to? }]; item terakhir = halaman sekarang
+export function Breadcrumb({ items }) {
+  return (
+    <nav className="breadcrumb t-caption" aria-label="Jejak halaman">
+      {items.map((it, i) => (
+        <span key={it.label}>
+          {i > 0 && ' / '}
+          {it.to && i < items.length - 1 ? <Link to={it.to}>{it.label}</Link> : <span aria-current={i === items.length - 1 ? 'page' : undefined}>{it.label}</span>}
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+export function Skeleton({ width = '60%', height }) {
+  return <span className="skeleton" style={{ width, height }} aria-hidden="true" />;
+}
+
+// Tile angka: label, angka besar (Inter tabular), keterangan.
+export function StatTile({ label, value, hint, loading }) {
+  return (
+    <div className="stat-tile">
+      <div className="t-body muted">{label}</div>
+      <div className="t-num32">{loading ? <Skeleton width="48%" height={32} /> : value}</div>
+      {hint && <div className="t-caption muted">{loading ? <Skeleton width="70%" /> : hint}</div>}
+    </div>
+  );
+}
+
+export function Card({ title, subtitle, actions, children }) {
+  return (
+    <section className="card">
+      {(title || actions) && (
+        <div className="card-head">
+          <div>
+            {title && <h2 className="t-h16">{title}</h2>}
+            {subtitle && <p className="t-caption muted">{subtitle}</p>}
+          </div>
+          {actions && <div>{actions}</div>}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+// tabs: [{ key, label }]
+export function Tabs({ tabs, active, onChange }) {
+  return (
+    <div className="tabs" role="tablist">
+      {tabs.map((t) => (
+        <button key={t.key} type="button" role="tab" aria-selected={active === t.key}
+          className={`tab t-body-m ${active === t.key ? 'is-active' : ''}`} onClick={() => onChange(t.key)}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function EmptyState({ title, children, icon: Icon = Tray }) {
+  return (
+    <div className="empty-state">
+      <Icon size={40} aria-hidden="true" />
+      <div className="t-body-s">{title}</div>
+      {children && <div className="t-body">{children}</div>}
     </div>
   );
 }
