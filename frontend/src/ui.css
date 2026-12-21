@@ -48,6 +48,19 @@ h1, h2, p { margin: 0; }
   background: var(--neutral-surface); border: 1px solid var(--neutral-border); border-radius: var(--radius-8); padding: var(--space-32); }
 .login-card .btn { justify-content: center; }
 
+/* Halaman masuk (Figma A1): panel merek kiri, form kanan */
+.auth-page { min-height: 100vh; display: grid; grid-template-columns: minmax(280px, 2fr) 3fr; background: var(--neutral-bg); }
+.auth-brand { display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-40); padding: var(--space-40); background: var(--primary-900); color: var(--neutral-white); }
+.auth-tagline { max-width: 360px; display: flex; flex-direction: column; gap: var(--space-8); }
+.auth-tagline p { color: var(--neutral-on-dark); }
+.auth-main { display: grid; place-items: center; padding: var(--space-32) var(--space-16); }
+.auth-form { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: var(--space-16); }
+.auth-form .btn { justify-content: center; width: 100%; }
+.link-btn { background: none; border: 0; padding: var(--space-4); color: var(--primary-500); font: 600 14px/20px var(--font-sans); text-align: center; text-decoration: none; cursor: pointer; }
+.link-btn:hover:not(:disabled) { text-decoration: underline; }
+.link-btn:disabled { color: var(--neutral-text-muted); cursor: default; }
+@media (max-width: 720px) { .auth-page { grid-template-columns: 1fr; } .auth-brand { padding: var(--space-16) var(--space-24); } .auth-tagline { display: none; } }
+
 /* App shell */
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { height: 56px; display: flex; align-items: center; gap: var(--space-12); padding: 0 var(--space-16);

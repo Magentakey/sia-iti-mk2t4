@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 21/12/2026 · v1.81.0 · UI P1: halaman masuk dan halaman error sesuai Figma
+- Tampilan saja, alur login tidak berubah (username dan password, lalu kode 6 digit via email). Tanpa 2FA autentikator dan tanpa login Google (belum ada di sistem).
+- Komponen baru `AuthLayout` (panel merek navy di kiri, form di kanan; satu kolom di layar sempit) dipakai `Login`, `EmailCodeStep`, `ForgotPassword`, `ResetPassword`. Tautan dan tombol teks memakai kelas `.link-btn` (gaya inline dihapus). Tombol kembali di langkah kode menjadi "Masuk dengan akun lain".
+- `Login`: bila dialihkan dari halaman yang butuh sesi, tampil info "Silakan masuk untuk melanjutkan.".
+- `ErrorPage` baru: 403 (role tidak punya akses, menggantikan pengalihan diam-diam ke Beranda) dan 404 (alamat tidak ada, menggantikan pengalihan ke Beranda). Tombol kembali ke Beranda.
+- Lint 0 error (25 peringatan lama), build lulus.
+
 ### 21/12/2026 · v1.80.0 · UI P0: kerangka dan komponen sesuai Figma
 - Tampilan saja, perilaku dan menu tidak berubah. Acuan: sistem berjalan; Figma hanya untuk visual (`docs/styleguide.md`).
 - `AppShell`: brand dua baris (SIA ITI dan Institut Teknologi Indonesia), `aria-expanded` pada tombol menu, gaya inline di tautan profil dipindah ke kelas `.who` dan `.who-text`; nama dan role disembunyikan di layar sempit.

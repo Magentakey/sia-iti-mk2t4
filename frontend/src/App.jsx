@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import AppShell from './layout/AppShell';
+import ErrorPage from './pages/ErrorPage';
 import { NAV } from './layout/nav';
 import { ActivitiesLecturerPage, ActivitiesManagePage, ActivitiesMinePage, SkpiPage } from './pages/ActivitiesPage';
 import AdvisoryPage from './pages/AdvisoryPage';
@@ -82,7 +83,7 @@ export default function App() {
     ? [...new Set((NAV[user.role] || []).flatMap((g) => g.items).filter((i) => i.soon).map((i) => i.to))]
     : [];
 
-  const only = (roles, el) => (roles.includes(user?.role) ? el : <Navigate to="/" replace />);
+  const only = (roles, el) => (roles.includes(user?.role) ? el : <ErrorPage kind={403} />);
 
   return (
     <Routes>
@@ -96,58 +97,58 @@ export default function App() {
           <Route
             key={slug}
             path={`master/${slug}`}
-            element={config.readRoles && !config.readRoles.includes(user?.role) ? <Navigate to="/" replace /> : <MasterPage key={slug} config={config} />}
+            element={config.readRoles && !config.readRoles.includes(user?.role) ? <ErrorPage kind={403} /> : <MasterPage key={slug} config={config} />}
           />
         ))}
         <Route
           path="akademik/dosen-pa"
-          element={ADVISOR_ROLES.includes(user?.role) ? <AdvisorPage /> : <Navigate to="/" replace />}
+          element={ADVISOR_ROLES.includes(user?.role) ? <AdvisorPage /> : <ErrorPage kind={403} />}
         />
         <Route
           path="akademik/kurikulum"
-          element={CURRICULUM_ROLES.includes(user?.role) ? <CurriculumPage /> : <Navigate to="/" replace />}
+          element={CURRICULUM_ROLES.includes(user?.role) ? <CurriculumPage /> : <ErrorPage kind={403} />}
         />
-        <Route path="jadwal" element={['mahasiswa', 'dosen'].includes(user?.role) ? <JadwalPage /> : <Navigate to="/" replace />} />
-        <Route path="akademik/peminjaman-ruang" element={['staf_akademik', 'staf_prodi', 'admin'].includes(user?.role) ? <RoomLoansPage /> : <Navigate to="/" replace />} />
-        <Route path="akademik/pengatur-ruang" element={['staf_akademik', 'staf_prodi', 'admin'].includes(user?.role) ? <RoomPlannerPage /> : <Navigate to="/" replace />} />
-        <Route path="akademik/jadwal-akademik" element={user?.role === 'staf_akademik' ? <AcademicSchedulePage /> : <Navigate to="/" replace />} />
+        <Route path="jadwal" element={['mahasiswa', 'dosen'].includes(user?.role) ? <JadwalPage /> : <ErrorPage kind={403} />} />
+        <Route path="akademik/peminjaman-ruang" element={['staf_akademik', 'staf_prodi', 'admin'].includes(user?.role) ? <RoomLoansPage /> : <ErrorPage kind={403} />} />
+        <Route path="akademik/pengatur-ruang" element={['staf_akademik', 'staf_prodi', 'admin'].includes(user?.role) ? <RoomPlannerPage /> : <ErrorPage kind={403} />} />
+        <Route path="akademik/jadwal-akademik" element={user?.role === 'staf_akademik' ? <AcademicSchedulePage /> : <ErrorPage kind={403} />} />
         <Route
           path="akademik/jadwal-kelas"
-          element={SCHEDULE_ROLES.includes(user?.role) ? <ClassSchedulePage /> : <Navigate to="/" replace />}
+          element={SCHEDULE_ROLES.includes(user?.role) ? <ClassSchedulePage /> : <ErrorPage kind={403} />}
         />
-        <Route path="krs" element={user?.role === 'mahasiswa' ? <KrsPage /> : <Navigate to="/" replace />} />
-        <Route path="krs/pilih" element={user?.role === 'mahasiswa' ? <KrsPickPage /> : <Navigate to="/" replace />} />
+        <Route path="krs" element={user?.role === 'mahasiswa' ? <KrsPage /> : <ErrorPage kind={403} />} />
+        <Route path="krs/pilih" element={user?.role === 'mahasiswa' ? <KrsPickPage /> : <ErrorPage kind={403} />} />
         <Route path="kalender" element={<KalenderPage />} />
         <Route path="profil" element={<ProfilePage />} />
         <Route path="notifikasi" element={<NotificationsPage />} />
         <Route
           path="akademik/persetujuan-krs"
-          element={KRS_REVIEW_ROLES.includes(user?.role) ? <KrsReviewPage /> : <Navigate to="/" replace />}
+          element={KRS_REVIEW_ROLES.includes(user?.role) ? <KrsReviewPage /> : <ErrorPage kind={403} />}
         />
-        <Route path="nilai" element={user?.role === 'mahasiswa' ? <KhsPage /> : user?.role === 'dosen' ? <GradeClassesPage /> : <Navigate to="/" replace />} />
-        <Route path="nilai/kelas/:classId" element={user?.role === 'dosen' ? <GradeEntryPage /> : <Navigate to="/" replace />} />
+        <Route path="nilai" element={user?.role === 'mahasiswa' ? <KhsPage /> : user?.role === 'dosen' ? <GradeClassesPage /> : <ErrorPage kind={403} />} />
+        <Route path="nilai/kelas/:classId" element={user?.role === 'dosen' ? <GradeEntryPage /> : <ErrorPage kind={403} />} />
         <Route
           path="akademik/koreksi-nilai"
-          element={CORRECTION_ROLES.includes(user?.role) ? <GradeCorrectionPage /> : <Navigate to="/" replace />}
+          element={CORRECTION_ROLES.includes(user?.role) ? <GradeCorrectionPage /> : <ErrorPage kind={403} />}
         />
-        <Route path="presensi" element={user?.role === 'mahasiswa' ? <AttendanceMinePage /> : user?.role === 'dosen' ? <AttendanceClassesPage /> : <Navigate to="/" replace />} />
+        <Route path="presensi" element={user?.role === 'mahasiswa' ? <AttendanceMinePage /> : user?.role === 'dosen' ? <AttendanceClassesPage /> : <ErrorPage kind={403} />} />
         <Route
           path="akademik/presensi"
-          element={ATTENDANCE_STAFF_ROLES.includes(user?.role) ? <AttendanceClassesPage /> : <Navigate to="/" replace />}
+          element={ATTENDANCE_STAFF_ROLES.includes(user?.role) ? <AttendanceClassesPage /> : <ErrorPage kind={403} />}
         />
-        <Route path="presensi/kelas/:classId" element={ATTENDANCE_READ_ROLES.includes(user?.role) ? <AttendanceClassPage /> : <Navigate to="/" replace />} />
-        <Route path="presensi/pertemuan/:meetingId" element={ATTENDANCE_READ_ROLES.includes(user?.role) ? <AttendanceMeetingPage /> : <Navigate to="/" replace />} />
+        <Route path="presensi/kelas/:classId" element={ATTENDANCE_READ_ROLES.includes(user?.role) ? <AttendanceClassPage /> : <ErrorPage kind={403} />} />
+        <Route path="presensi/pertemuan/:meetingId" element={ATTENDANCE_READ_ROLES.includes(user?.role) ? <AttendanceMeetingPage /> : <ErrorPage kind={403} />} />
         <Route path="presensi/scan/:token" element={only(['mahasiswa'], <AttendanceScanPage />)} />
         <Route path="skkm/jenis" element={only(['staf_pka', 'staf_akademik', 'staf_prodi', 'admin'], <SkkmKindsPage />)} />
         <Route path="aktivitas-dosen" element={only(['dosen'], <ActivitiesLecturerPage />)} />
         <Route path="skkm/rekap" element={only(['staf_pka', 'staf_akademik', 'staf_prodi'], <SkkmReportPage />)} />
         <Route path="skkm/aturan" element={only(['staf_pka', 'staf_akademik', 'staf_prodi', 'admin'], <SkkmRulesPage />)} />
-        <Route path="tagihan" element={user?.role === 'mahasiswa' ? <BillingMinePage /> : <Navigate to="/" replace />} />
-        <Route path="keuangan/tagihan" element={user?.role === 'staf_keuangan' ? <BillingPage /> : <Navigate to="/" replace />} />
-        <Route path="akademik/status-pembayaran" element={['staf_akademik', 'staf_prodi'].includes(user?.role) ? <BillingStatusPage /> : <Navigate to="/" replace />} />
-        <Route path="akademik/registrasi-ulang" element={user?.role === 'staf_akademik' ? <RegistrationPage /> : <Navigate to="/" replace />} />
-        <Route path="laporan/tagihan" element={user?.role === 'pimpinan' ? <BillingSummaryPage /> : <Navigate to="/" replace />} />
-        <Route path="laporan" element={REPORT_ROLES.includes(user?.role) ? <ReportPage /> : <Navigate to="/" replace />} />
+        <Route path="tagihan" element={user?.role === 'mahasiswa' ? <BillingMinePage /> : <ErrorPage kind={403} />} />
+        <Route path="keuangan/tagihan" element={user?.role === 'staf_keuangan' ? <BillingPage /> : <ErrorPage kind={403} />} />
+        <Route path="akademik/status-pembayaran" element={['staf_akademik', 'staf_prodi'].includes(user?.role) ? <BillingStatusPage /> : <ErrorPage kind={403} />} />
+        <Route path="akademik/registrasi-ulang" element={user?.role === 'staf_akademik' ? <RegistrationPage /> : <ErrorPage kind={403} />} />
+        <Route path="laporan/tagihan" element={user?.role === 'pimpinan' ? <BillingSummaryPage /> : <ErrorPage kind={403} />} />
+        <Route path="laporan" element={REPORT_ROLES.includes(user?.role) ? <ReportPage /> : <ErrorPage kind={403} />} />
         <Route path="pengumuman" element={<AnnouncementsPage />} />
         <Route path="pengajuan" element={only(['mahasiswa', 'dosen', 'staf_akademik', 'staf_prodi'], <SubmissionsPage />)} />
         <Route path="surat" element={<Navigate to="/pengajuan" replace />} />
@@ -182,8 +183,8 @@ export default function App() {
         <Route path="forum-kelas" element={only(['dosen', 'mahasiswa'], <ClassForumPage />)} />
         <Route path="materi-kelas/:classId/pertemuan/:no/:jenis" element={only(['mahasiswa'], <ClassMaterialsMinePage />)} />
         {soonPaths.map((p) => <Route key={p} path={p} element={<Soon />} />)}
+        <Route path="*" element={<ErrorPage kind={404} />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

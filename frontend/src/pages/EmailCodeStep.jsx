@@ -52,18 +52,17 @@ export default function EmailCodeStep({ challenge, emailHint, resendIn = 60, onE
   }
 
   return (
-    <form className="login-card" onSubmit={submit} noValidate>
+    <form className="auth-form" onSubmit={submit} noValidate>
       <h1 className="t-h24">Verifikasi email</h1>
       <p className="t-body muted">Kami mengirim kode 6 digit ke <strong>{hint}</strong>. Masukkan kode itu untuk menyelesaikan login. Kode berlaku 10 menit.</p>
       {error && <Alert>{error}</Alert>}
       {info && <Alert tone="success">{info}</Alert>}
       <Input label="Kode 6 digit" value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={7} />
       <Button type="submit" disabled={busy || !code.trim()}>{busy ? 'Memeriksa...' : 'Verifikasi'}</Button>
-      <button type="button" className="t-body" disabled={wait > 0} onClick={resend}
-        style={{ background: 'none', border: 0, color: wait > 0 ? 'var(--neutral-text-muted)' : 'var(--primary-500)', cursor: wait > 0 ? 'default' : 'pointer' }}>
+      <button type="button" className="link-btn" disabled={wait > 0} onClick={resend}>
         {wait > 0 ? `Kirim ulang kode (${wait} detik)` : 'Kirim ulang kode'}
       </button>
-      <button type="button" className="t-body" style={{ background: 'none', border: 0, color: 'var(--primary-500)', cursor: 'pointer' }} onClick={onBack}>Kembali ke login</button>
+      <button type="button" className="link-btn" onClick={onBack}>Masuk dengan akun lain</button>
     </form>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
+import AuthLayout from '../components/AuthLayout';
 import { Alert, Button, Input } from '../components/ui';
 
 export default function ResetPassword() {
@@ -35,13 +36,13 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="login-page">
-      <form className="login-card" onSubmit={onSubmit} noValidate>
+    <AuthLayout>
+      <form className="auth-form" onSubmit={onSubmit} noValidate>
         <h1 className="t-h24">Atur password baru</h1>
         {!token ? (
           <>
             <Alert>Tautan tidak lengkap. Minta tautan baru.</Alert>
-            <Link to="/forgot-password" className="t-body">Minta tautan reset</Link>
+            <Link to="/forgot-password" className="link-btn">Minta tautan reset</Link>
           </>
         ) : (
           <>
@@ -51,10 +52,10 @@ export default function ResetPassword() {
             <Input label="Ulangi password baru" type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)}
               error={errors.passwordConfirmation} autoComplete="new-password" />
             <Button type="submit" disabled={busy}>{busy ? 'Memproses...' : 'Simpan password'}</Button>
-            {message && <Link to="/forgot-password" className="t-body">Minta tautan baru</Link>}
+            {message && <Link to="/forgot-password" className="link-btn">Minta tautan baru</Link>}
           </>
         )}
       </form>
-    </div>
+    </AuthLayout>
   );
 }

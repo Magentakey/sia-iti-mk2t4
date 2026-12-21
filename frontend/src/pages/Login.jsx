@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import AuthLayout from '../components/AuthLayout';
 import { Alert, Button, Input } from '../components/ui';
 import EmailCodeStep from './EmailCodeStep';
 
@@ -45,29 +46,30 @@ export default function Login() {
 
   if (challenge) {
     return (
-      <div className="login-page">
+      <AuthLayout>
         <EmailCodeStep challenge={challenge.challenge} emailHint={challenge.emailHint} resendIn={challenge.resendIn}
           onExpired={() => backToPassword('Sesi verifikasi berakhir. Masuk ulang dengan password.')}
           onBack={() => backToPassword('')}
           onFinished={() => navigate(dest, { replace: true })} />
-      </div>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="login-page">
-      <form className="login-card" onSubmit={onSubmit} noValidate>
+    <AuthLayout>
+      <form className="auth-form" onSubmit={onSubmit} noValidate>
         <h1 className="t-h24">Masuk SIA</h1>
         <p className="t-body muted">Gunakan akun yang diberikan kampus.</p>
         {location.state?.reset && !message && <Alert tone="success">Password diperbarui. Silakan masuk.</Alert>}
+        {location.state?.from && !location.state?.reset && !message && <Alert tone="info">Silakan masuk untuk melanjutkan.</Alert>}
         {message && <Alert>{message}</Alert>}
         <Input label="Username" value={username} onChange={(e) => setUsername(e.target.value)}
           error={errors.username} autoComplete="username" autoFocus />
         <Input label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)}
           error={errors.password} autoComplete="current-password" />
         <Button type="submit" disabled={busy}>{busy ? 'Memproses...' : 'Masuk'}</Button>
-        <Link to="/forgot-password" className="t-body">Lupa password?</Link>
+        <Link to="/forgot-password" className="link-btn">Lupa password?</Link>
       </form>
-    </div>
+    </AuthLayout>
   );
 }
