@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { Alert, Select } from '../components/ui';
+import { Alert, Card, Select } from '../components/ui';
 
 const MODES = [
   { value: 'semua', label: 'Lonceng dan email' },
@@ -28,9 +28,7 @@ export default function NotificationPrefs() {
   }
 
   return (
-    <section style={{ marginBottom: 'var(--space-24)', maxWidth: 640 }}>
-      <h2 className="t-h20">Notifikasi</h2>
-      <p className="t-body muted">Notifikasi penting (KRS, nilai, tagihan, surat, presensi, dan sejenisnya) selalu aktif.</p>
+    <Card title="Notifikasi" subtitle="Notifikasi penting (KRS, nilai, tagihan, surat, presensi, dan sejenisnya) selalu aktif.">
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       <div className="form-grid">
@@ -38,6 +36,6 @@ export default function NotificationPrefs() {
           <Select key={r.kind} label={r.label} value={r.mode} options={MODES} onChange={(e) => change(r.kind, e.target.value)} />
         ))}
       </div>
-    </section>
+    </Card>
   );
 }

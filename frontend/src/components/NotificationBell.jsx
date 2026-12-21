@@ -68,36 +68,32 @@ export default function NotificationBell() {
   }
 
   return (
-    <div ref={box} style={{ position: 'relative' }}>
+    <div ref={box} className="bell">
       <button className="icon-btn on-dark" onClick={() => { setOpen(!open); if (!open) load(); }}
         aria-label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'} aria-expanded={open} title="Notifikasi">
         <Bell size={22} />
-        {unread > 0 && (
-          <span aria-hidden="true" className="t-caption" style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, padding: '0 4px', borderRadius: 9, background: 'var(--danger)', color: '#fff', fontSize: 11, lineHeight: '18px', textAlign: 'center' }}>
-            {unread > 99 ? '99+' : unread}
-          </span>
-        )}
+        {unread > 0 && <span aria-hidden="true" className="bell-badge">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div role="dialog" aria-label="Notifikasi" style={{ position: 'absolute', right: 0, top: 40, width: 360, maxWidth: '90vw', background: '#fff', color: 'var(--neutral-text, #1c1b1f)', borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,.2)', zIndex: 50 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid var(--neutral-border, #e0e0e0)' }}>
+        <div role="dialog" aria-label="Notifikasi" className="bell-panel">
+          <div className="bell-head">
             <strong className="t-h16">Notifikasi</strong>
-            <button className="t-caption" onClick={readAll} disabled={!unread} style={{ background: 'none', border: 0, color: 'var(--primary-500)', cursor: unread ? 'pointer' : 'default', opacity: unread ? 1 : 0.5 }}>Tandai semua dibaca</button>
+            <button className="link-btn t-caption" onClick={readAll} disabled={!unread}>Tandai semua dibaca</button>
           </div>
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: 380, overflowY: 'auto' }}>
-            {items.length === 0 && <li className="t-body muted" style={{ padding: 16 }}>Belum ada notifikasi.</li>}
+          <ul className="bell-list">
+            {items.length === 0 && <li className="t-body muted bell-foot">Belum ada notifikasi.</li>}
             {items.map((n) => (
               <li key={n.id}>
-                <button onClick={() => openItem(n)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px', border: 0, borderBottom: '1px solid var(--neutral-border, #eee)', background: n.read ? '#fff' : 'var(--primary-50)', cursor: 'pointer' }}>
-                  <span className="t-body-m" style={{ display: 'block', fontWeight: n.read ? 400 : 600 }}>{n.title}</span>
-                  <span className="t-caption muted" style={{ display: 'block' }}>{n.body}</span>
+                <button onClick={() => openItem(n)} className={`notif-item ${n.read ? '' : 'is-unread'}`}>
+                  <span className="t-body notif-title">{n.title}</span>
+                  <span className="t-caption muted">{n.body}</span>
                   <span className="t-caption muted">{timeAgo(n.createdAt)}</span>
                 </button>
               </li>
             ))}
           </ul>
-          <div style={{ padding: 10, textAlign: 'center' }}>
-            <Link to="/notifikasi" onClick={() => setOpen(false)} className="t-body-m">Lihat semua</Link>
+          <div className="bell-foot">
+            <Link to="/notifikasi" onClick={() => setOpen(false)} className="link-btn">Lihat semua</Link>
           </div>
         </div>
       )}

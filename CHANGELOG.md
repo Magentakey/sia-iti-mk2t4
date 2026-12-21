@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 21/12/2026 · v1.83.0 · UI P3: profil dan notifikasi sesuai Figma
+- Tampilan saja; endpoint, izin, dan aturan tidak berubah. Tanpa kartu akun Google dan tanpa label 2FA (belum ada di sistem).
+- `ProfilePage`: dua kolom. Kartu **Identitas** (kolom baca-saja: nama, NIM/NIP, username, email, program studi, angkatan, Dosen PA, peran akademik), kartu **Kontak** (nomor telepon, bisa diubah sendiri), kartu **Akun** (foto profil dengan Unggah/Ganti/Hapus, dan Ganti kata sandi yang kini membuka dialog). Satu kolom di layar sempit.
+- `NotificationPrefs` memakai `Card`. `NotificationsPage`: daftar dengan penanda belum dibaca, skeleton saat memuat, keadaan kosong. `NotificationBell`: panel dan lencana memakai kelas CSS.
+- Semua gaya inline dan hex mentah di keempat berkas itu dihapus (kelas baru di `ui.css`: `.profile-grid`, `.account-row`, `.bell-*`, `.notif-*`, `input[readonly]`). Lint 0 error (25 peringatan lama), build lulus.
+
 ### 21/12/2026 · v1.82.0 · UI P2: beranda sesuai Figma
 - Tampilan saja. Data tetap dari `GET /dashboard` (tidak ada endpoint atau angka baru); angka agregat staf di Figma (mahasiswa aktif, kehadiran rata-rata, dan lainnya) belum ada di backend dan sengaja tidak ditampilkan.
 - `Home.jsx` dibangun ulang dari komponen `StatTile`, `Card`, `EmptyState`, `Skeleton`: ubin angka mahasiswa (KRS, IPK, tagihan, pesan Dosen PA), kartu "Perlu tindakan" (daftar antrean dengan jumlah dan tautan Buka), "Hari ini" (mahasiswa dan dosen), dan "Pengumuman", tata letak dua kolom yang menjadi satu kolom di layar sempit.

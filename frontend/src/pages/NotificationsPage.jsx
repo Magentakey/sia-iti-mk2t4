@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { timeAgo } from '../components/NotificationBell';
-import { Alert, Badge, Button, PageHeader } from '../components/ui';
+import { Alert, Badge, Button, EmptyState, PageHeader, Skeleton } from '../components/ui';
 
 const KIND = { krs: 'KRS', nilai: 'Nilai', tagihan: 'Tagihan', kalender: 'Kalender', pembelajaran: 'Kuliah', komentar: 'Komentar', umum: 'Info', pengumuman: 'Pengumuman', surat: 'Surat', konsultasi: 'Konsultasi', status: 'Status semester', biodata: 'Biodata', aktivitas: 'Aktivitas', kegiatan: 'Kegiatan', tugas_akhir: 'Tugas akhir', yudisium: 'Yudisium' };
 
@@ -48,17 +48,18 @@ export default function NotificationsPage() {
           <Button onClick={readAll} disabled={!unread}>Tandai semua dibaca</Button>
         </>} />
       {error && <Alert>{error}</Alert>}
-      {!loading && items.length === 0 && <p className="t-body muted">Belum ada notifikasi.</p>}
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--space-8)' }}>
+      {loading && items.length === 0 && <div className="notif-list">{[0, 1, 2].map((i) => <div key={i} className="notif-item"><Skeleton width="40%" /></div>)}</div>}
+      {!loading && items.length === 0 && <EmptyState title={onlyUnread ? 'Tidak ada notifikasi yang belum dibaca' : 'Belum ada notifikasi'} />}
+      <ul className="notif-list">
         {items.map((n) => (
           <li key={n.id}>
-            <button onClick={() => open(n)} style={{ width: '100%', textAlign: 'left', padding: 'var(--space-12) var(--space-16)', border: '1px solid var(--neutral-border, #e0e0e0)', borderRadius: 8, background: n.read ? '#fff' : 'var(--primary-50)', cursor: 'pointer' }}>
-              <span style={{ display: 'flex', gap: 'var(--space-8)', alignItems: 'center' }}>
+            <button onClick={() => open(n)} className={`notif-item ${n.read ? '' : 'is-unread'}`}>
+              <span className="notif-row">
                 <Badge tone={n.read ? 'neutral' : 'info'}>{KIND[n.kind] || 'Info'}</Badge>
-                <strong className="t-body-m" style={{ fontWeight: n.read ? 400 : 600 }}>{n.title}</strong>
-                <span className="t-caption muted" style={{ marginLeft: 'auto' }}>{timeAgo(n.createdAt)}</span>
+                <strong className="t-body notif-title">{n.title}</strong>
+                <span className="t-caption muted notif-time">{timeAgo(n.createdAt)}</span>
               </span>
-              <span className="t-body muted" style={{ display: 'block', marginTop: 4 }}>{n.body}</span>
+              <span className="t-body muted notif-body">{n.body}</span>
             </button>
           </li>
         ))}
