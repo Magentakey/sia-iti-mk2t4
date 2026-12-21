@@ -94,6 +94,19 @@ h1, h2, p { margin: 0; }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: var(--space-8); text-align: center; padding: var(--space-40) var(--space-16); color: var(--neutral-text-muted); }
 .empty-state svg { color: var(--neutral-border-strong); }
 
+/* Beranda */
+.home-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-24); align-items: start; }
+.home-grid.is-single { grid-template-columns: minmax(0, 1fr); }
+.home-grid .card { margin-bottom: var(--space-24); }
+@media (max-width: 960px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
+.queue { list-style: none; margin: 0; padding: 0; }
+.queue-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); padding: var(--space-12) 0; border-bottom: 1px solid var(--neutral-border); }
+.queue-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.queue-row:first-child { padding-top: 0; }
+.queue-end { display: flex; align-items: center; gap: var(--space-16); flex: none; }
+.announce + .announce { margin-top: var(--space-16); padding-top: var(--space-16); border-top: 1px solid var(--neutral-border); }
+.announce-body { white-space: pre-wrap; }
+
 /* Tabel */
 .table-card { background: var(--neutral-surface); border: 1px solid var(--neutral-border); border-radius: var(--radius-8); overflow: hidden; }
 .table { width: 100%; border-collapse: collapse; }

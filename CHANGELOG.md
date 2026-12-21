@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 21/12/2026 · v1.82.0 · UI P2: beranda sesuai Figma
+- Tampilan saja. Data tetap dari `GET /dashboard` (tidak ada endpoint atau angka baru); angka agregat staf di Figma (mahasiswa aktif, kehadiran rata-rata, dan lainnya) belum ada di backend dan sengaja tidak ditampilkan.
+- `Home.jsx` dibangun ulang dari komponen `StatTile`, `Card`, `EmptyState`, `Skeleton`: ubin angka mahasiswa (KRS, IPK, tagihan, pesan Dosen PA), kartu "Perlu tindakan" (daftar antrean dengan jumlah dan tautan Buka), "Hari ini" (mahasiswa dan dosen), dan "Pengumuman", tata letak dua kolom yang menjadi satu kolom di layar sempit.
+- Keadaan baru: skeleton saat data dimuat, keadaan kosong untuk antrean, jadwal hari ini, dan pengumuman. Role selain mahasiswa selalu melihat kartu antrean (kosong bila tidak ada tugas). Gaya inline di beranda dihapus.
+- `StatTile` mendapat prop `text` untuk nilai berupa teks atau badge. Lint 0 error (25 peringatan lama), build lulus.
+
 ### 21/12/2026 · v1.81.0 · UI P1: halaman masuk dan halaman error sesuai Figma
 - Tampilan saja, alur login tidak berubah (username dan password, lalu kode 6 digit via email). Tanpa 2FA autentikator dan tanpa login Google (belum ada di sistem).
 - Komponen baru `AuthLayout` (panel merek navy di kiri, form di kanan; satu kolom di layar sempit) dipakai `Login`, `EmailCodeStep`, `ForgotPassword`, `ResetPassword`. Tautan dan tombol teks memakai kelas `.link-btn` (gaya inline dihapus). Tombol kembali di langkah kode menjadi "Masuk dengan akun lain".

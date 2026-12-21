@@ -176,11 +176,11 @@ export function Skeleton({ width = '60%', height }) {
 }
 
 // Tile angka: label, angka besar (Inter tabular), keterangan.
-export function StatTile({ label, value, hint, loading }) {
+export function StatTile({ label, value, hint, loading, text }) {
   return (
     <div className="stat-tile">
       <div className="t-body muted">{label}</div>
-      <div className="t-num32">{loading ? <Skeleton width="48%" height={32} /> : value}</div>
+      <div className={text ? 't-h20' : 't-num32'}>{loading ? <Skeleton width="48%" height={text ? 28 : 40} /> : value}</div>
       {hint && <div className="t-caption muted">{loading ? <Skeleton width="70%" /> : hint}</div>}
     </div>
   );
