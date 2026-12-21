@@ -6,13 +6,13 @@ export function rangeFor(year, month) {
 }
 
 export const EVENT_KIND = {
-  kegiatan: ['Kegiatan kampus', '#dbeafe', '#1e3a8a'],
-  seminar: ['Seminar', '#ede9fe', '#4c1d95'],
-  libur: ['Libur', '#fee2e2', '#991b1b'],
-  cuti_bersama: ['Cuti bersama', '#ffedd5', '#9a3412'],
-  cuti_akademik: ['Cuti akademik', '#ccfbf1', '#115e59'],
-  ujian: ['Ujian', '#fef9c3', '#854d0e'],
-  lainnya: ['Lainnya', '#e5e7eb', '#1f2937'],
+  kegiatan: ['Kegiatan kampus', 'var(--info-bg)', 'var(--info)'],
+  seminar: ['Seminar', 'color-mix(in srgb, var(--kelas-ungu) 14%, var(--neutral-white))', 'var(--kelas-ungu)'],
+  libur: ['Libur', 'var(--danger-bg)', 'var(--danger)'],
+  cuti_bersama: ['Cuti bersama', 'color-mix(in srgb, var(--kelas-oranye) 14%, var(--neutral-white))', 'var(--kelas-oranye)'],
+  cuti_akademik: ['Cuti akademik', 'color-mix(in srgb, var(--kelas-toska) 14%, var(--neutral-white))', 'var(--kelas-toska)'],
+  ujian: ['Ujian', 'var(--warning-bg)', 'var(--warning)'],
+  lainnya: ['Lainnya', 'color-mix(in srgb, var(--kelas-abu) 14%, var(--neutral-white))', 'var(--kelas-abu)'],
 };
 
 export const KIND_OPTIONS = Object.entries(EVENT_KIND).map(([value, [label]]) => ({ value, label }));

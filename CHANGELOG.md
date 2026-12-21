@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 21/12/2026 · v1.87.0 · UI P6: jadwal dan kalender sesuai Figma
+- Tampilan saja; data, endpoint, dan perilaku jadwal dan kalender tidak berubah.
+- `JadwalPage`: warna kelas kini dari token `--kelas-*` (8 warna, latar penuh, teks putih), menggantikan palet hex mentah. Kelas yang sama tetap satu warna.
+- `calendarShared`: warna jenis kegiatan (kegiatan, seminar, libur, cuti, ujian) dari token status dan `--kelas-*`, tanpa hex.
+- `CalendarView` dan `KalenderPage`: gaya inline statis dipindah ke kelas (`.cal-count`, `.cal-chip.is-button`, `.section-title`). Yang tersisa hanya warna latar per chip yang memang dinamis.
+- Tidak dibuat: pemilih periode dan daftar kelas di sidebar versi Figma (tidak ada di sistem).
+
 ### 21/12/2026 · v1.86.0 · UI P5b: kurikulum sesuai Figma
 - Tampilan saja; endpoint, izin (Staf Akademik dan Staf Prodi mengelola, Admin membaca), dan status draf, aktif, arsip tidak berubah.
 - `CurriculumPage`: filter status diganti `Tabs` (Semua, Draf, Aktif, Arsip; parameter server `status` sama), tabel dalam `Card`, keadaan kosong per status. Filter program studi tetap untuk role non-prodi.

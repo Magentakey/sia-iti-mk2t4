@@ -38,10 +38,10 @@ export default function CalendarView({ year, month, onChange, itemsByDate, today
             {(itemsByDate[c.iso] || []).map((it) => (
               it.onClick
                 ? (
-                  <button key={it.key} type="button" className="cal-chip" title={it.title || it.label} onClick={it.onClick} style={{ background: it.bg, color: it.fg, cursor: 'pointer' }}>
+                  <button key={it.key} type="button" className="cal-chip is-button" title={it.title || it.label} onClick={it.onClick} style={{ background: it.bg, color: it.fg }}>
                     {it.label}
                     {it.count > 0 && (
-                      <span style={{ float: 'right', display: 'inline-flex', alignItems: 'center', gap: 2 }} aria-label={`${it.count} komentar`}>
+                      <span className="cal-count" aria-label={`${it.count} komentar`}>
                         <ChatCircle size={12} weight="fill" aria-hidden="true" />{it.count}
                       </span>
                     )}

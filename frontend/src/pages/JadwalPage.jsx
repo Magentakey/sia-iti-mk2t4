@@ -9,7 +9,8 @@ import { fmtDay } from './attendanceShared';
 import { eventsByDate, rangeFor, todayLocal } from './calendarShared';
 import { KRS_STATUS } from './krsShared';
 
-const PALETTE = [['#dbeafe', '#1e3a8a'], ['#dcfce7', '#166534'], ['#ede9fe', '#4c1d95'], ['#fef9c3', '#854d0e'], ['#cffafe', '#155e75'], ['#fae8ff', '#86198f']];
+// Warna kelas dari token --kelas-* (theme.css): latar penuh, teks putih.
+const PALETTE = ['biru', 'hijau', 'toska', 'ungu', 'merah-muda', 'oranye', 'abu', 'indigo'].map((n) => [`var(--kelas-${n})`, 'var(--neutral-white)']);
 
 /**
  * Jadwal saya. Dua tampilan: jadwal mingguan (slot kelas, GET /schedule/mine) dan kalender pembelajaran

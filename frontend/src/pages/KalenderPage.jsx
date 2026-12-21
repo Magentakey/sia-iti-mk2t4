@@ -86,10 +86,10 @@ export default function KalenderPage() {
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       <div className="cal-legend">
-        {Object.entries(EVENT_KIND).map(([k, [label, bg, fg]]) => <span key={k} className="cal-chip" style={{ background: bg, color: fg, width: 'auto' }}>{label}</span>)}
+        {Object.entries(EVENT_KIND).map(([k, [label, bg, fg]]) => <span key={k} className="cal-chip" style={{ background: bg, color: fg }}>{label}</span>)}
       </div>
       <CalendarView year={ym.year} month={ym.month} onChange={(year, month) => setYm({ year, month })} itemsByDate={eventsByDate(events, from, to)} todayIso={today} />
-      <h2 className="t-h20" style={{ margin: 'var(--space-24) 0 var(--space-12)' }}>Kegiatan bulan ini</h2>
+      <h2 className="t-h20 section-title">Kegiatan bulan ini</h2>
       <DataTable columns={columns} rows={inMonth} empty="Tidak ada kegiatan pada bulan ini." />
 
       {form && (
