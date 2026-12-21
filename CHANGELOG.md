@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 21/12/2026 · v1.85.0 · UI P5a: persetujuan KRS sesuai Figma
+- Tampilan saja; endpoint, izin, tahap persetujuan (Dosen PA lalu Staf Prodi), override, dan pembatalan tidak berubah. Kurikulum dan bimbingan menyusul di P5b.
+- `KrsReviewPage`: filter status dan kotak centang "menunggu keputusan saya" diganti `Tabs` (parameter server sama: `status`, `needsAction`). Dosen dan Staf Prodi: Menunggu keputusan saya, Disetujui, Ditolak, Semua. Staf dan Admin: Semua dan per status. Tabel dalam `Card`, keadaan kosong per tab.
+- Dialog tinjau: identitas dalam `kv-grid` (NIM, periode, Dosen PA, IPK, status) dan riwayat keputusan berurutan. Gaya inline dihapus.
+- Tidak dibuat karena datanya belum ada di backend: hitung mundur masa KRS, aktivitas terbaru, progres per Dosen PA, tahap Kaprodi.
+
 ### 21/12/2026 · v1.84.0 · UI P4: KRS mahasiswa sesuai Figma
 - Tampilan saja; endpoint, izin, dan aturan KRS tidak berubah. Tetap tanpa tombol tarik atau batal KRS, dan tanpa angka IPK karena `/krs/mine` belum mengirimnya.
 - `KrsPage` (Kartu Rencana Studi): kartu Identitas (NIM, nama, prodi, angkatan, Dosen PA, masa KRS dibuka atau ditutup), kartu daftar kelas dengan keterangan jumlah mata kuliah dan SKS, catatan batas SKS dan total, tombol Lihat jadwal. Alert status, validasi, dan penolakan tetap.

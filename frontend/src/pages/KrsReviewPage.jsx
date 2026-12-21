@@ -2,14 +2,24 @@ import { useCallback, useEffect, useState } from 'react';
 import { MagnifyingGlass, Eye } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, Badge, Button, DataTable, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Modal, PageHeader, Select, Tabs } from '../components/ui';
 import { fmtDate, KRS_STATUS } from './krsShared';
 import { fmtScore } from './gradeShared';
 import { scheduleText } from './scheduleShared';
 
 const PER_PAGE = 10;
 const STAGE_LABEL = { pa: 'Tahap Dosen PA', prodi: 'Tahap Staf Prodi' };
-const STATUS_OPTIONS = [{ value: '', label: 'Semua status' }, ...['diajukan', 'disetujui_pa', 'disetujui', 'ditolak'].map((v) => ({ value: v, label: KRS_STATUS[v][0] }))];
+// Tab = filter server yang sama dengan sebelumnya: status dan needsAction.
+const TABS_APPROVER = [
+  { key: 'menunggu', label: 'Menunggu keputusan saya', params: { needsAction: '1' } },
+  { key: 'disetujui', label: 'Disetujui', params: { status: 'disetujui' } },
+  { key: 'ditolak', label: 'Ditolak', params: { status: 'ditolak' } },
+  { key: 'semua', label: 'Semua', params: {} },
+];
+const TABS_MONITOR = [
+  { key: 'semua', label: 'Semua', params: {} },
+  ...['diajukan', 'disetujui_pa', 'disetujui', 'ditolak'].map((v) => ({ key: v, label: KRS_STATUS[v][0], params: { status: v } })),
+];
 
 /**
  * Persetujuan KRS (Dosen PA, lalu Staf Prodi) dan pemantauan (Staf, Admin).
@@ -24,8 +34,8 @@ export default function KrsReviewPage() {
   const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('');
-  const [needsAction, setNeedsAction] = useState(isApprover);
+  const tabs = isApprover ? TABS_APPROVER : TABS_MONITOR;
+  const [tab, setTab] = useState(tabs[0].key);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -37,8 +47,7 @@ export default function KrsReviewPage() {
     try {
       const qs = new URLSearchParams({ page, perPage: PER_PAGE });
       if (query) qs.set('q', query);
-      if (status) qs.set('status', status);
-      if (needsAction) qs.set('needsAction', '1');
+      Object.entries(tabs.find((t) => t.key === tab).params).forEach(([k, v]) => qs.set(k, v));
       const res = await api(`/krs?${qs}`);
       setRows(res.data);
       setMeta(res.meta);
@@ -47,7 +56,7 @@ export default function KrsReviewPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, query, status, needsAction]);
+  }, [page, query, tab, tabs]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -164,16 +173,10 @@ export default function KrsReviewPage() {
         </div>
         <Button variant="secondary" type="submit">Cari</Button>
       </form>
-      <div className="toolbar toolbar-wide">
-        <Select label="Status" value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }} options={STATUS_OPTIONS} />
-        {isDosen && (
-          <label className="t-body" style={{ display: 'flex', gap: 'var(--space-8)', alignItems: 'center' }}>
-            <input type="checkbox" checked={needsAction} onChange={(e) => { setPage(1); setNeedsAction(e.target.checked); }} />
-            Hanya yang menunggu keputusan saya
-          </label>
-        )}
-      </div>
-      <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Tidak ada KRS." />
+      <Tabs tabs={tabs} active={tab} onChange={(key) => { setPage(1); setTab(key); }} />
+      <Card>
+        <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Tidak ada KRS pada tab ini." />
+      </Card>
 
       {detail && (
         <Modal
@@ -190,17 +193,21 @@ export default function KrsReviewPage() {
         >
           <div className="form-grid">
             {detail.error && <Alert>{detail.error}</Alert>}
-            <p className="t-body">
-              {k.studentIdentity || '-'} · Periode {k.periodLabel} · Dosen PA: {k.advisorName || '-'} · IPK {k.studentGpa === null || k.studentGpa === undefined ? '-' : fmtScore(k.studentGpa)} · <Badge tone={KRS_STATUS[k.status][1]}>{KRS_STATUS[k.status][0]}</Badge>
-            </p>
+            <dl className="kv-grid">
+              <div><dt className="t-caption muted">NIM</dt><dd className="t-mono13">{k.studentIdentity || '-'}</dd></div>
+              <div><dt className="t-caption muted">Periode</dt><dd className="t-body-m">{k.periodLabel}</dd></div>
+              <div><dt className="t-caption muted">Dosen PA</dt><dd className="t-body-m">{k.advisorName || '-'}</dd></div>
+              <div><dt className="t-caption muted">IPK</dt><dd className="t-num13">{k.studentGpa === null || k.studentGpa === undefined ? '-' : fmtScore(k.studentGpa)}</dd></div>
+              <div><dt className="t-caption muted">Status</dt><dd><Badge tone={KRS_STATUS[k.status][1]}>{KRS_STATUS[k.status][0]}</Badge></dd></div>
+            </dl>
             <DataTable columns={classColumns} rows={k.classes} empty="KRS kosong." />
             <p className="t-body-m">Total SKS: {k.totalCredits}</p>
-            {k.pa?.decidedByName && (
-              <p className="t-body muted">Dosen PA {k.pa.decidedByName} ({fmtDate(k.pa.decidedAt)}){k.pa.note ? `: ${k.pa.note}` : ''}</p>
-            )}
-            {k.head?.decidedByName && (
-              <p className="t-body muted">Staf Prodi {k.head.decidedByName} ({fmtDate(k.head.decidedAt)}){k.head.note ? `: ${k.head.note}` : ''}</p>
-            )}
+            <ol className="timeline" aria-label="Riwayat keputusan">
+              <li className="t-body">Diajukan mahasiswa{k.submittedAt ? ` · ${fmtDate(k.submittedAt)}` : ''}</li>
+              {k.pa?.decidedByName && <li className="t-body">Dosen PA {k.pa.decidedByName} · {fmtDate(k.pa.decidedAt)}{k.pa.note ? `: ${k.pa.note}` : ''}</li>}
+              {k.head?.decidedByName && <li className="t-body">Staf Prodi {k.head.decidedByName} · {fmtDate(k.head.decidedAt)}{k.head.note ? `: ${k.head.note}` : ''}</li>}
+              {k.myStage && <li className="t-body muted">Menunggu keputusan Anda ({STAGE_LABEL[k.myStage]})</li>}
+            </ol>
             {user.role === 'staf_akademik' && k.status === 'disetujui' && (
               <div className="form-grid">
                 <h3 className="t-h16">Override Staf Akademik</h3>
