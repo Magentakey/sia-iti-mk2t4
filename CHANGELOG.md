@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 21/12/2026 · v1.84.0 · UI P4: KRS mahasiswa sesuai Figma
+- Tampilan saja; endpoint, izin, dan aturan KRS tidak berubah. Tetap tanpa tombol tarik atau batal KRS, dan tanpa angka IPK karena `/krs/mine` belum mengirimnya.
+- `KrsPage` (Kartu Rencana Studi): kartu Identitas (NIM, nama, prodi, angkatan, Dosen PA, masa KRS dibuka atau ditutup), kartu daftar kelas dengan keterangan jumlah mata kuliah dan SKS, catatan batas SKS dan total, tombol Lihat jadwal. Alert status, validasi, dan penolakan tetap.
+- `KrsPickPage` (Pilih kelas): dua kolom. Kiri daftar kelas dengan pencarian kode atau nama dan filter semester, tombol Tambah, Hapus dari draft, atau Kuota penuh, alasan bentrok atau prasyarat tidak terpenuhi. Kanan kartu SKS terpakai dengan bilah progres dan Draft KRS. Simpan pilihan dan Batal pindah ke kepala halaman.
+- Semua gaya inline di kedua halaman dihapus (kelas baru di `ui.css`: `.kv-grid`, `.card-foot`, `.pick-*`, `.progress`, `.draft-row`, `.header-actions`).
+
 ### 21/12/2026 · v1.83.0 · UI P3: profil dan notifikasi sesuai Figma
 - Tampilan saja; endpoint, izin, dan aturan tidak berubah. Tanpa kartu akun Google dan tanpa label 2FA (belum ada di sistem).
 - `ProfilePage`: dua kolom. Kartu **Identitas** (kolom baca-saja: nama, NIM/NIP, username, email, program studi, angkatan, Dosen PA, peran akademik), kartu **Kontak** (nomor telepon, bisa diubah sendiri), kartu **Akun** (foto profil dengan Unggah/Ganti/Hapus, dan Ganti kata sandi yang kini membuka dialog). Satu kolom di layar sempit.

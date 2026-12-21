@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
-import { Alert, Badge, Button, DataTable, PageHeader } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, PageHeader } from '../components/ui';
+import { useAuth } from '../auth/AuthContext';
 import { fmtDate, KRS_STATUS } from './krsShared';
 import { scheduleText } from './scheduleShared';
 
@@ -11,6 +12,7 @@ import { scheduleText } from './scheduleShared';
  */
 export default function KrsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const location = useLocation();
   const [state, setState] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -68,10 +70,35 @@ export default function KrsPage() {
   return (
     <>
       <PageHeader
-        title="KRS saya"
+        title="Kartu Rencana Studi"
         subtitle={state?.period ? `Periode ${state.period.label}` : 'Belum ada periode aktif.'}
-        actions={status && <Badge tone={KRS_STATUS[status][1]}>{KRS_STATUS[status][0]}</Badge>}
+        actions={(
+          <div className="header-actions">
+            {status && <Badge tone={KRS_STATUS[status][1]}>{KRS_STATUS[status][0]}</Badge>}
+            <Link to="/jadwal" className="btn btn-secondary">Lihat jadwal</Link>
+          </div>
+        )}
       />
+      <Card title="Identitas">
+        <dl className="kv-grid">
+          <div><dt className="t-caption muted">NIM</dt><dd className="t-mono13">{user.identityNumber || '-'}</dd></div>
+          <div><dt className="t-caption muted">Nama</dt><dd className="t-body-m">{user.name}</dd></div>
+          <div><dt className="t-caption muted">Program studi</dt><dd className="t-body-m">{user.studyProgram?.name || '-'}</dd></div>
+          <div><dt className="t-caption muted">Angkatan</dt><dd className="t-body-m">{user.entryYear || '-'}</dd></div>
+          <div><dt className="t-caption muted">Dosen PA</dt><dd className="t-body-m">{krs?.advisorName || user.advisorName || '-'}</dd></div>
+          <div>
+            <dt className="t-caption muted">Masa KRS</dt>
+            <dd className="t-body-m">
+              {loading ? <span className="skeleton" /> : (
+                <>
+                  <Badge tone={state?.krsOpen ? 'success' : 'neutral'}>{state?.krsOpen ? 'Dibuka' : 'Ditutup'}</Badge>
+                  {state?.period?.krsOpenAt && <span className="t-body muted"> {fmtDate(state.period.krsOpenAt)} sampai {fmtDate(state.period.krsCloseAt)}</span>}
+                </>
+              )}
+            </dd>
+          </div>
+        </dl>
+      </Card>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
 
@@ -79,7 +106,6 @@ export default function KrsPage() {
       {!loading && state?.period && !state.krsOpen && (
         <Alert tone="warning">
           Pengisian KRS sedang ditutup.
-          {state.period.krsOpenAt && ` Jadwal: ${fmtDate(state.period.krsOpenAt)} sampai ${fmtDate(state.period.krsCloseAt)}.`}
         </Alert>
       )}
       {!loading && state && !state.hasAdvisor && (
@@ -110,14 +136,18 @@ export default function KrsPage() {
         <p className="t-body muted">Disetujui Staf Prodi {krs.head.decidedByName} pada {fmtDate(krs.head.decidedAt)}.</p>
       )}
 
-      <p className="t-body-m" style={{ margin: 'var(--space-16) 0' }}>Total SKS: {krs?.totalCredits ?? 0} dari batas {limit}</p>
+      <Card title={state?.period ? `KRS ${state.period.label}` : 'KRS'} subtitle={`${classes.length} mata kuliah · ${krs?.totalCredits ?? 0} SKS`}>
+        <DataTable
+          columns={columns} rows={classes} loading={loading}
+          empty={canEdit ? 'Belum ada kelas tersimpan. Pilih mata kuliah untuk mengisi KRS.' : 'KRS belum berisi kelas.'}
+        />
+        <div className="card-foot t-caption">
+          <span className="muted">Batas SKS periode ini {limit}.</span>
+          <span className="t-body-m">Total {krs?.totalCredits ?? 0} SKS</span>
+        </div>
+      </Card>
 
-      <DataTable
-        columns={columns} rows={classes} loading={loading}
-        empty={canEdit ? 'Belum ada kelas tersimpan. Pilih mata kuliah untuk mengisi KRS.' : 'KRS belum berisi kelas.'}
-      />
-
-      <div className="toolbar toolbar-wide" style={{ marginTop: 'var(--space-16)' }}>
+      <div className="toolbar toolbar-wide">
         {canEdit && (
           <>
             <Button variant="secondary" onClick={() => navigate('/krs/pilih')} disabled={busy}>{classes.length ? 'Perbarui' : 'Pilih mata kuliah'}</Button>
@@ -129,7 +159,7 @@ export default function KrsPage() {
           </>
         )}
       </div>
-      {classes.length > 0 && <p className="t-body muted" style={{ marginTop: 'var(--space-12)' }}>Jadwal pertemuan lengkap ada di menu <Link to="/jadwal">Jadwal</Link>.</p>}
+      {classes.length > 0 && <p className="t-body muted">Jadwal pertemuan lengkap ada di menu <Link to="/jadwal">Jadwal</Link>.</p>}
     </>
   );
 }
