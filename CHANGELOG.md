@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 21/12/2026 · v1.89.0 · UI P8: nilai dan KHS sesuai Figma
+- Tampilan saja; endpoint `/grades/mine`, aturan nilai terkunci, nilai T, EDOM, dan impor CSV tidak berubah.
+- `KhsPage` (Hasil Studi): `Tabs` KHS dan Transkrip menggantikan tombol bertab, ubin IPS, SKS semester, IPK, dan SKS lulus (KHS), ubin IPK, SKS lulus, mata kuliah, dan semester (transkrip), tabel dalam `Card`, skeleton saat memuat. Cetak dan Unduh CSV pindah ke kepala halaman.
+- `GradeEntryPage`: gaya inline dipindah ke kelas (`.section-block`, `.grade-input`, `.toolbar-top`, `.block-label`). Tata letak entri nilai dosen tidak diubah.
+- Tidak dibuat: ubin "IP semester" per periode berjalan, halaman nilai kelas untuk mahasiswa (komponen dan skala huruf), dan tata letak lembar nilai baru di Figma, karena datanya belum ada atau perilakunya berbeda.
+
 ### 21/12/2026 · v1.88.0 · UI P7: presensi sesuai Figma
 - Tampilan saja; endpoint, aturan layak ujian 75% (dihitung server), dan QR presensi (ganti tiap 5 detik) tidak berubah.
 - `AttendanceMinePage`: ubin total Hadir, Sakit, Izin, Alpa (jumlah semua kelas), peringatan bila ada mata kuliah di bawah batas layak ujian, tabel Rekap per mata kuliah dalam `Card`, kartu pertemuan per kelas, skeleton dan keadaan kosong.

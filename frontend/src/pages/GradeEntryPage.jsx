@@ -156,7 +156,7 @@ export default function GradeEntryPage() {
       {notice && <Alert tone="success">{notice}</Alert>}
       {data.locked && <Alert tone="info">Nilai dikunci oleh {data.lockedByName || '-'}. Perubahan lewat koreksi nilai atau pembukaan kunci oleh Staf Akademik.</Alert>}
 
-      <section style={{ marginBottom: 'var(--space-24)' }}>
+      <section className="section-block">
         <h2 className="t-h20">Komponen penilaian</h2>
         {comps.map((c, i) => (
           <div key={c.id || `n${i}`} className="toolbar toolbar-wide">
@@ -203,7 +203,7 @@ export default function GradeEntryPage() {
                     {data.components.map((c) => (
                       <td key={c.id} className="right">
                         {editable ? (
-                          <input className="input" style={{ width: 80, textAlign: 'right' }} inputMode="decimal" value={cellValue(s, c)}
+                          <input className="input grade-input" inputMode="decimal" value={cellValue(s, c)}
                             aria-label={`${c.name} ${s.studentName}`}
                             onChange={(e) => setEdits({ ...edits, [`${s.studentId}:${c.id}`]: e.target.value })} />
                         ) : fmtScore(s.scores[c.id])}
@@ -218,7 +218,7 @@ export default function GradeEntryPage() {
           </div>
         )}
         {editable && data.students.length > 0 && data.components.length > 0 && (
-          <div className="toolbar toolbar-wide" style={{ marginTop: 'var(--space-16)' }}>
+          <div className="toolbar toolbar-wide toolbar-top">
             <select className="input" aria-label="Komponen tujuan nilai tugas" value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="">Pilih komponen</option>
               {data.components.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -227,7 +227,7 @@ export default function GradeEntryPage() {
           </div>
         )}
         {editable && data.students.length > 0 && data.components.length > 0 && (
-          <div className="toolbar toolbar-wide" style={{ marginTop: 'var(--space-16)' }}>
+          <div className="toolbar toolbar-wide toolbar-top">
             <Button type="button" disabled={busy || !dirty} onClick={saveScores}>Simpan nilai</Button>
             <Button variant="secondary" icon={UploadSimple} type="button" disabled={busy || dirty} onClick={() => fileRef.current?.click()}>Impor CSV</Button>
             <input ref={fileRef} type="file" accept=".csv,.txt,text/csv" hidden onChange={pickFile} />
@@ -280,7 +280,7 @@ export default function GradeEntryPage() {
             <>
               <p className="t-body">Nilai belum lengkap. Mahasiswa yang dicentang ditandai <strong>T</strong>: tidak masuk IPK, dan Anda melengkapinya dalam 14 hari. Setelah itu komponen kosong dihitung 0.</p>
               {incomplete.map((s) => (
-                <label key={s.studentId} className="t-body" style={{ display: 'block' }}>
+                <label key={s.studentId} className="t-body block-label">
                   <input type="checkbox" checked={!skipDefer[s.studentId]} onChange={(e) => setSkipDefer({ ...skipDefer, [s.studentId]: !e.target.checked })} /> {s.studentName}
                 </label>
               ))}
