@@ -155,7 +155,7 @@ export default function AttendanceClassPage() {
       {notice && <Alert tone={notice.includes('bentrok') ? 'warning' : 'success'}>{notice}</Alert>}
 
       {info.canManage && (
-        <section style={{ marginBottom: 'var(--space-24)' }}>
+        <section className="section-block">
           <h2 className="t-h20">Buka pertemuan</h2>
           {info.slots.length === 0 && <p className="t-body muted">Kelas belum dijadwalkan. Minta Staf Akademik atau Staf Prodi menyusun jadwal.</p>}
           <div className="toolbar toolbar-wide">
@@ -183,7 +183,7 @@ export default function AttendanceClassPage() {
         </section>
       )}
 
-      <section style={{ marginBottom: 'var(--space-24)' }}>
+      <section className="section-block">
         <h2 className="t-h20">Pertemuan</h2>
         <DataTable columns={meetingColumns} rows={info.meetings} empty="Belum ada pertemuan." />
       </section>

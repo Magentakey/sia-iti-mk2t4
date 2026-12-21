@@ -266,3 +266,10 @@ a.btn { text-decoration: none; }
 .cal-count { float: right; display: inline-flex; align-items: center; gap: 2px; }
 .cal-legend .cal-chip { width: auto; }
 .section-title { margin: var(--space-24) 0 var(--space-12); }
+
+/* Presensi (v1.88.0) */
+.section-block { margin-bottom: var(--space-24); }
+.toolbar-top { margin-top: var(--space-16); }
+.qr-panel { margin-top: var(--space-16); padding: var(--space-16); text-align: center; }
+.break-all { word-break: break-all; }
+.meeting-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-4); }

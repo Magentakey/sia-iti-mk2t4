@@ -101,7 +101,7 @@ export default function AttendanceMeetingPage() {
       </div>
 
       {(data.canEdit || data.canReopen) && (
-        <div className="toolbar toolbar-wide" style={{ marginTop: 'var(--space-16)' }}>
+        <div className="toolbar toolbar-wide toolbar-top">
           {data.canEdit && (
             <>
               <Button variant="secondary" type="button" disabled={busy} onClick={() => markAll('hadir')}>Semua hadir</Button>

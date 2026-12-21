@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { Alert, Badge, DataTable, PageHeader } from '../components/ui';
+import { Alert, Badge, Card, DataTable, EmptyState, PageHeader, StatTile } from '../components/ui';
 import { fmtDay, fmtPercent } from './attendanceShared';
 
 /** Kehadiran saya per kelas pada periode aktif. Kontrak: GET /attendance/mine. Layak ujian bila kehadiran minimal 75%. */
@@ -31,6 +31,11 @@ export default function AttendanceMinePage() {
     },
   ];
 
+  const classes = data?.classes || [];
+  const sum = (k) => classes.reduce((n, c) => n + (c[k] || 0), 0);
+  const atRisk = classes.filter((c) => c.eligible === false);
+  const loadingData = !data && !error;
+
   return (
     <>
       <PageHeader
@@ -38,15 +43,32 @@ export default function AttendanceMinePage() {
         subtitle={data?.period ? `Periode ${data.period.label} · minimal ${data.minPercent}% hadir untuk layak ujian` : 'Belum ada periode aktif.'}
       />
       {error && <Alert>{error}</Alert>}
-      <DataTable columns={columns} rows={(data?.classes || []).map((c) => ({ ...c, id: c.classId }))} loading={!data && !error} empty="Belum ada kelas dengan KRS yang disetujui." />
-      {data?.classes.filter((c) => c.meetings.length > 0).map((c) => (
-        <section key={c.classId} style={{ marginTop: 'var(--space-24)' }}>
-          <h2 className="t-h20">{c.courseCode} {c.courseName}</h2>
-          <p className="t-body muted">
-            {c.meetings.map((m) => `${m.number}. ${fmtDay(m.date)}: ${m.status}${m.ongoing ? ' (berlangsung)' : ''}`).join(' · ')}
-          </p>
-        </section>
+      <div className="stat-grid">
+        <StatTile label="Hadir" value={sum('hadir')} hint="Total semua kelas" loading={loadingData} />
+        <StatTile label="Sakit" value={sum('sakit')} hint="Total semua kelas" loading={loadingData} />
+        <StatTile label="Izin" value={sum('izin')} hint="Total semua kelas" loading={loadingData} />
+        <StatTile label="Alpa" value={sum('alpa')} hint="Total semua kelas" loading={loadingData} />
+      </div>
+      {atRisk.length > 0 && (
+        <Alert tone="warning">
+          {atRisk.length} mata kuliah di bawah {data.minPercent}%: {atRisk.map((c) => `${c.courseName} (${fmtPercent(c.percent)})`).join(', ')}. Layak ujian bila kehadiran minimal {data.minPercent}%.
+        </Alert>
+      )}
+      <Card title="Rekap per mata kuliah">
+        <DataTable columns={columns} rows={classes.map((c) => ({ ...c, id: c.classId }))} loading={loadingData} empty="Belum ada kelas dengan KRS yang disetujui." />
+      </Card>
+      {classes.filter((c) => c.meetings.length > 0).map((c) => (
+        <Card key={c.classId} title={`${c.courseCode} ${c.courseName}`} subtitle="Pertemuan dan status kehadiran">
+          <ul className="meeting-list">
+            {c.meetings.map((m) => (
+              <li key={m.number} className="t-body">
+                <span className="t-num13">{m.number}.</span> {fmtDay(m.date)} <span className="muted">· {m.status}{m.ongoing ? ' (berlangsung)' : ''}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
       ))}
+      {data && classes.length === 0 && <EmptyState title="Belum ada presensi">Presensi muncul setelah KRS disetujui dan perkuliahan berjalan.</EmptyState>}
     </>
   );
 }

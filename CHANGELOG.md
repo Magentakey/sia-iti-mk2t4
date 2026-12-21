@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 21/12/2026 · v1.88.0 · UI P7: presensi sesuai Figma
+- Tampilan saja; endpoint, aturan layak ujian 75% (dihitung server), dan QR presensi (ganti tiap 5 detik) tidak berubah.
+- `AttendanceMinePage`: ubin total Hadir, Sakit, Izin, Alpa (jumlah semua kelas), peringatan bila ada mata kuliah di bawah batas layak ujian, tabel Rekap per mata kuliah dalam `Card`, kartu pertemuan per kelas, skeleton dan keadaan kosong.
+- Gaya inline di `AttendanceClassPage`, `AttendanceMeetingPage`, dan `AttendanceQrPanel` dipindah ke kelas (`.section-block`, `.toolbar-top`, `.qr-panel`, `.break-all`, `.meeting-list`).
+- Tidak dibuat: persentase kehadiran gabungan semester (rumus resmi hanya per kelas di server) dan tata letak halaman kelas bertab untuk dosen (rute presensi dosen tetap terpisah).
+
 ### 21/12/2026 · v1.87.0 · UI P6: jadwal dan kalender sesuai Figma
 - Tampilan saja; data, endpoint, dan perilaku jadwal dan kalender tidak berubah.
 - `JadwalPage`: warna kelas kini dari token `--kelas-*` (8 warna, latar penuh, teks putih), menggantikan palet hex mentah. Kelas yang sama tetap satu warna.

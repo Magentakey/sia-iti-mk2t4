@@ -32,13 +32,13 @@ export default function AttendanceQrPanel({ meetingId, onRecords }) {
   const link = qr ? `${window.location.origin}${qr.path}` : '';
 
   return (
-    <div className="table-card" style={{ marginTop: 'var(--space-16)', padding: 'var(--space-16)', textAlign: 'center' }}>
+    <div className="table-card qr-panel">
       {error && <Alert>{error}</Alert>}
       {qr && (
         <>
           <QrCode value={link} size={240} label="QR presensi" />
           <p className="t-caption muted">QR berganti tiap {qr.intervalSeconds} detik. Mahasiswa memindai dengan kamera HP lalu login bila diminta.</p>
-          <p className="t-caption muted" style={{ wordBreak: 'break-all' }}>Demo, buka tanpa HP: <a href={link} target="_blank" rel="noreferrer">{link}</a></p>
+          <p className="t-caption muted break-all">Demo, buka tanpa HP: <a href={link} target="_blank" rel="noreferrer">{link}</a></p>
         </>
       )}
     </div>
