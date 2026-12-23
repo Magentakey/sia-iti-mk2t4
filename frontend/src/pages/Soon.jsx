@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { PageHeader } from '../components/ui';
+import { EmptyState, PageHeader } from '../components/ui';
 import { allItems } from '../layout/nav';
 
 export default function Soon() {
@@ -10,7 +10,9 @@ export default function Soon() {
   return (
     <>
       <PageHeader title={item?.label || 'Halaman'} />
-      <p className="t-body muted">Halaman ini belum dibangun. Menunggu endpoint dan desain modulnya.</p>
+      <EmptyState title="Halaman ini belum tersedia">
+        <p className="muted">Menunggu endpoint dan modulnya selesai dibangun.</p>
+      </EmptyState>
     </>
   );
 }

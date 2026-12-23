@@ -50,25 +50,25 @@ export default function DemoSwitcher() {
   });
 
   return (
-    <div ref={box} style={{ position: 'relative' }}>
+    <div ref={box} className="bell">
       <button className="icon-btn on-dark" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Pindah akun demo" title="Pindah akun (demo)">
         <UserSwitch size={22} />
       </button>
       {open && (
-        <div role="dialog" aria-label="Pindah akun demo" style={{ position: 'absolute', right: 0, top: 40, width: 300, maxWidth: '90vw', background: '#fff', color: 'var(--neutral-text, #1c1b1f)', borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,.2)', zIndex: 50 }}>
-          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--neutral-border, #e0e0e0)' }}>
+        <div role="dialog" aria-label="Pindah akun demo" className="bell-panel demo-panel">
+          <div className="demo-head">
             <strong className="t-h16">Pindah akun (demo)</strong>
-            <span className="t-caption muted" style={{ display: 'block' }}>Tanpa login ulang. Hanya akun demo.</span>
+            <span className="t-caption muted">Tanpa login ulang. Hanya akun demo.</span>
           </div>
-          {error && <div className="t-caption" role="alert" style={{ padding: '8px 16px', color: 'var(--danger)' }}>{error}</div>}
-          <div style={{ maxHeight: 420, overflowY: 'auto' }}>
+          {error && <div className="t-caption demo-error" role="alert">{error}</div>}
+          <div className="demo-list">
             {groups.map((g) => (
               <div key={g.role}>
-                <div className="t-caption muted" style={{ padding: '8px 16px 4px' }}>{ROLE_LABEL[g.role] || g.role}</div>
+                <div className="t-caption muted demo-group">{ROLE_LABEL[g.role] || g.role}</div>
                 {g.items.map((a) => (
                   <button key={a.username} onClick={() => pick(a)} disabled={busy} aria-current={a.current ? 'true' : undefined}
-                    style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 16px', border: 0, background: a.current ? 'var(--primary-50)' : '#fff', cursor: a.current || busy ? 'default' : 'pointer' }}>
-                    <span className="t-body-m" style={{ display: 'block', fontWeight: a.current ? 600 : 400 }}>{a.name}{a.current ? ' (akun ini)' : ''}</span>
+                    className={`demo-item ${a.current ? 'is-current' : ''}`}>
+                    <span className="t-body demo-name">{a.name}{a.current ? ' (akun ini)' : ''}</span>
                     <span className="t-caption muted">{a.username}</span>
                   </button>
                 ))}

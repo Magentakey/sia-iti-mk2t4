@@ -28,12 +28,11 @@ export function RichEditor({ initial, onChange }) {
     <div>
       <div className="toolbar">
         {TOOLS.map(([tool, label, title]) => (
-          <button key={tool} type="button" className="icon-btn" style={{ width: 'auto', padding: '0 10px' }} title={title} aria-label={title}
+          <button key={tool} type="button" className="icon-btn rich-tool" title={title} aria-label={title}
             onMouseDown={(e) => e.preventDefault()} onClick={() => run(tool)}>{label}</button>
         ))}
       </div>
-      <div ref={ref} className="input" contentEditable role="textbox" aria-multiline="true" aria-label="Jawaban"
-        style={{ minHeight: 160, height: 'auto', whiteSpace: 'pre-wrap', overflowY: 'auto', maxHeight: 420 }}
+      <div ref={ref} className="input rich-area" contentEditable role="textbox" aria-multiline="true" aria-label="Jawaban"
         onInput={emit} onPaste={paste} />
     </div>
   );

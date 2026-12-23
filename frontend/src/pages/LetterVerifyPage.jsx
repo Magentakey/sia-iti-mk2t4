@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Alert, Badge } from '../components/ui';
+import AuthLayout from '../components/AuthLayout';
+import { Alert, Badge, Skeleton } from '../components/ui';
 import { fmtDay } from './recordsShared';
 
 /** Halaman publik hasil pindai QR surat (tanpa login): GET /public/letters/verify/{code}. Hanya data minimal dan tersamar. */
@@ -19,10 +20,10 @@ export default function LetterVerifyPage() {
   const d = state.data;
   const signer = d && [d.signerName, d.signerTitle].filter(Boolean).join(', ');
   return (
-    <div className="login-page">
-      <div className="login-card verify-card">
+    <AuthLayout>
+      <div className="auth-form verify-card">
         <h1 className="t-h24">Verifikasi surat</h1>
-        {state.loading && <p className="t-body muted">Memeriksa surat...</p>}
+        {state.loading && <div aria-busy="true" aria-label="Memeriksa surat"><Skeleton width="50%" /><br /><Skeleton width="80%" /></div>}
         {state.error === 'notfound' && <Alert tone="warning">Surat tidak ditemukan. Pastikan kode QR berasal dari surat asli, atau hubungi Biro Akademik.</Alert>}
         {state.error === 'busy' && <Alert tone="warning">Terlalu banyak pemeriksaan. Coba lagi sebentar lagi.</Alert>}
         {state.error === 'fail' && <Alert>Pemeriksaan gagal. Coba lagi nanti.</Alert>}
@@ -61,6 +62,6 @@ export default function LetterVerifyPage() {
           </>
         )}
       </div>
-    </div>
+    </AuthLayout>
   );
 }

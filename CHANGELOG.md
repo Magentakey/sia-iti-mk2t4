@@ -6,6 +6,15 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.90.0 · UI Q0: kebersihan fondasi
+- Tampilan saja; perilaku, endpoint, dan izin tidak berubah. Acuan: `docs/PANDUAN-LANJUTAN-UI-TANPA-FIGMA.md` (berkas baru: pola baku dan paket Q0 sampai Q9, memakai sistem desain yang sudah ada tanpa menunggu Figma).
+- `DemoSwitcher`: 9 gaya inline dan 2 hex mentah diganti kelas (`.demo-*`, memakai ulang `.bell` dan `.bell-panel`) dan token.
+- `LetterVerifyPage` (halaman publik verifikasi surat) memakai `AuthLayout`; teks "Memeriksa surat..." menjadi skeleton. Tiga hasil (Sah, Tidak sah, Dicabut) tetap sama.
+- `Soon`: memakai `EmptyState` ("Halaman ini belum tersedia").
+- `RichEditor`: gaya inline statis dipindah ke kelas `.rich-tool` dan `.rich-area`.
+- `ui.css`: kelas lama yang tidak lagi dipakai dihapus (`.login-page`, `.login-card`, `.stat`).
+- Sengaja tetap inline: warna dinamis per kelas di `CalendarView` (nilai datang dari data) dan ukuran dinamis di `Avatar` serta `Skeleton`. Lint 0 error (25 peringatan lama), build lulus.
+
 ### 21/12/2026 · v1.89.0 · UI P8: nilai dan KHS sesuai Figma
 - Tampilan saja; endpoint `/grades/mine`, aturan nilai terkunci, nilai T, EDOM, dan impor CSV tidak berubah.
 - `KhsPage` (Hasil Studi): `Tabs` KHS dan Transkrip menggantikan tombol bertab, ubin IPS, SKS semester, IPK, dan SKS lulus (KHS), ubin IPK, SKS lulus, mata kuliah, dan semester (transkrip), tabel dalam `Card`, skeleton saat memuat. Cetak dan Unduh CSV pindah ke kepala halaman.
