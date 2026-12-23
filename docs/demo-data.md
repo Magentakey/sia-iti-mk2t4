@@ -125,3 +125,22 @@ php artisan db:seed --class=DemoAntreanSeeder
 - Forum tiap kelas berisi dua diskusi dari dosen dan komentar beberapa peserta.
 - Berkas bukti SKKM dan bukti transfer adalah gambar PNG 1x1 di penyimpanan lokal.
 - **Tidak dibuat:** presensi (pertemuan periode aktif baru mulai Januari 2027), nilai terkunci periode aktif, koreksi nilai, dan pengisian EDOM. Data itu sengaja kosong supaya skenario tersebut bisa diuji dari awal di browser.
+
+## Versi data contoh
+
+| Versi | Isi |
+|---|---|
+| 1 (bawaan) | Data dummy dan skenario demo di atas. |
+| 2 | Mata kuliah dan kelas dari SK dosen pengampu 185/2026 (Genap 2025/2026) dan 501/2026 (Ganjil 2026/2027). Tanpa jadwal, KRS, nilai, dan tagihan. |
+
+Ganti versi (menghapus seluruh isi database lokal). Di CMD Windows:
+
+```bat
+set SEED_VERSION=2
+php artisan migrate:fresh --seed
+set SEED_VERSION=
+```
+
+Versi 2: akun peran sama seperti versi 1; `dosen01` adalah pengampu Informatika, dosen lain `sk001` dan seterusnya (kata sandi `password`).
+Nama dosen disamarkan. Untuk nama asli di komputer sendiri, letakkan `sk-dosen-nama.local.json` di `backend/database/seeders/data/`
+(diabaikan git; jangan di-commit karena data pribadi). Kelas tim hanya mencatat satu dosen dan SKS dibulatkan.

@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.106.0 · Data contoh versi 2 dari SK dosen pengampu
+
+- `SkDosenSeeder` dan `data/sk-dosen.json`: pilih dengan `SEED_VERSION=2` (bawaan tetap versi 1).
+- Nama dosen disamarkan di repo; nama asli hanya dari berkas lokal yang diabaikan git.
+
 ### 24/12/2026 · v1.105.0 · Temuan: presensi ke nilai, materi dan tugas, ujian per prodi, koreksi nilai, ruang
 
 - Nilai kelas: tombol tambah komponen presensi dan isi nilainya dari persen hadir (dosen tetap menyimpan sendiri).

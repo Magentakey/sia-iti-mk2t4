@@ -6,4 +6,5 @@
 */
 return [
     'timezone' => env('ACADEMIC_TIMEZONE', 'Asia/Jakarta'),
+    'seed_version' => env('SEED_VERSION', 1),
 ];

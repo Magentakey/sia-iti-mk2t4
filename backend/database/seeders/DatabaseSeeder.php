@@ -13,7 +13,11 @@ class DatabaseSeeder extends Seeder
     {
         // Idempoten: aman dijalankan ulang (php artisan db:seed) tanpa error duplikat.
         $ti = StudyProgram::firstOrCreate(['code' => 'TI'], ['name' => 'Teknik Informatika']);
-        StudyProgram::firstOrCreate(['code' => 'SI'], ['name' => 'Sistem Informasi']);
+        // Versi data contoh: 1 (bawaan, dummy) atau 2 (SK dosen pengampu). Lihat docs/demo-data.md.
+        $version = (int) config('academic.seed_version');
+        if ($version !== 2) {
+            StudyProgram::firstOrCreate(['code' => 'SI'], ['name' => 'Sistem Informasi']);
+        }
 
         $accounts = [
             [Role::Admin, 'admin', 'Admin Sistem', null],
@@ -40,6 +44,12 @@ class DatabaseSeeder extends Seeder
 
         // Data contoh (master data dan demo, termasuk data ramai) hanya untuk lingkungan lokal; tes membuat datanya sendiri.
         if (app()->environment('local')) {
+            if ($version === 2) {
+                $this->call(SkDosenSeeder::class);
+
+                return;
+            }
+
             $this->call([MasterDataSeeder::class, DemoSeeder::class, DemoRamaiSeeder::class, DemoKelasSeeder::class, DemoAntreanSeeder::class]);
         }
     }
