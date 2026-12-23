@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.109.0 · Data demo versi 2 untuk semua prodi
+- Tiap prodi punya akun `prodiXX`, lima mahasiswa dengan Dosen PA, jadwal, KRS, nilai, presensi, SKKM, surat, dan tugas akhir. Sistem Informasi ditambahkan dengan 12 mata kuliah contoh.
+- Teknik Informatika: akun dosen03 sampai dosen08, tugas kelas, forum, UTS/UAS, konsultasi, dan antrean layanan.
+- Data Master: filter program studi juga di Ruang dan Akun pengguna.
+
 ### 24/12/2026 · v1.108.0 · Data demo versi 2 dan filter prodi
 - Versi 2: dosen01 dan dosen02 Dosen PA (NIM ganjil dan genap), akun kaprodi, stafprodi02, mahasiswa01-20, jadwal, KRS, presensi, nilai, tagihan SPP, pengumuman.
 - Data Master: filter program studi di Mata kuliah dan Penawaran kelas untuk Staf Akademik dan Admin.

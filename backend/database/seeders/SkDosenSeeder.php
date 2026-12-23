@@ -79,7 +79,9 @@ class SkDosenSeeder extends Seeder
         // Tiga dosen Informatika untuk demo, dikenali dari mata kuliahnya (nama asli tidak ada di repo).
         $byName = array_column(array_filter($data['courses'], fn ($c) => $c['programs'] === ['TI']), 'code', 'name');
         $teaches = fn (string $course) => collect($data['classes'])->firstWhere('course', $byName[$course])['lecturer'];
-        $demo = [$teaches('Manajemen Proyek TI') => 'dosen01', $teaches('Ethical Hacking') => 'dosen02', $teaches('Penulisan Ilmiah') => 'kaprodi'];
+        $demo = [$teaches('Manajemen Proyek TI') => 'dosen01', $teaches('Ethical Hacking') => 'dosen02', $teaches('Penulisan Ilmiah') => 'kaprodi',
+            $teaches('Computational Thinking') => 'dosen03', $teaches('Pemrograman Dasar') => 'dosen04', $teaches('Malware Analysis') => 'dosen05',
+            $teaches('Proyek Teknologi Informasi') => 'dosen06', $teaches('Basis Data') => 'dosen07', $teaches('Sistem Operasi') => 'dosen08'];
         $demoCode = array_search('dosen01', $demo, true);
 
         $lecturers = [];

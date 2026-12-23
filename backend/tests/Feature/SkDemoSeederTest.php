@@ -25,7 +25,14 @@ class SkDemoSeederTest extends TestCase
         $this->assertSame(User::where('username', 'kaprodi')->value('id'), StudyProgram::where('code', 'TI')->value('head_id'));
         $this->assertDatabaseHas('users', ['username' => 'stafprodi02']);
         $this->assertDatabaseCount('announcements', 2);
-        foreach (['class_schedules', 'class_meetings', 'krs_items', 'class_grades', 'attendances'] as $table) {
+        foreach (['prodiSI', 'prodiTK', 'mhsmn01', 'dosen03', 'dosen08'] as $username) {
+            $this->assertDatabaseHas('users', ['username' => $username]);
+        }
+        $tk = User::where('username', 'mhstk02')->value('id');
+        foreach (['student_activities', 'letter_requests', 'final_projects', 'class_grades'] as $table) {
+            $this->assertDatabaseHas($table, ['student_id' => $tk]);
+        }
+        foreach (['class_schedules', 'class_meetings', 'krs_items', 'class_grades', 'attendances', 'class_assignments', 'exam_sessions'] as $table) {
             $this->assertDatabaseHas($table, []);
         }
     }

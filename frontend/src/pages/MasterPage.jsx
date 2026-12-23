@@ -78,7 +78,7 @@ export const MASTER = {
     ],
   },
   ruang: {
-    title: 'Ruang', endpoint: '/rooms', writeRoles: ['staf_akademik', 'staf_prodi', 'admin'], search: true,
+    title: 'Ruang', programFilter: true, endpoint: '/rooms', writeRoles: ['staf_akademik', 'staf_prodi', 'admin'], search: true,
     // Admin semua ruang; Staf Akademik ruang umum; Staf Prodi ruang umum dan prodinya. Server tetap yang memutuskan (403).
     canEdit: (row, user) => user.role === 'admin' || !row.studyProgramId || (user.role === 'staf_prodi' && row.studyProgramId === user.studyProgramId),
     listFilters: [
@@ -132,7 +132,7 @@ export const MASTER = {
     ],
   },
   akun: {
-    title: 'Akun pengguna', endpoint: '/users', writeRoles: ['admin'], readRoles: ['admin'], search: true, resetPassword: true,
+    title: 'Akun pengguna', programFilter: true, endpoint: '/users', writeRoles: ['admin'], readRoles: ['admin'], search: true, resetPassword: true,
     listFilters: [
       { param: 'role', label: 'Role', options: Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label })) },
       { param: 'status', label: 'Status', options: [{ value: 'aktif', label: 'Aktif' }, { value: 'nonaktif', label: 'Nonaktif' }] },
