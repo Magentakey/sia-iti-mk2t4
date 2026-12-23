@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import QrCode from '../components/QrCode';
-import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, Skeleton } from '../components/ui';
 import { fmtDate, fmtDay, firstErrors, GENERIC_STATUS, PrintButton, Textarea, usePaged } from './recordsShared';
 
 const EMPTY_DETAILS = { institution: '', address: '', startDate: '', endDate: '' };
@@ -54,10 +54,10 @@ export function LettersMinePage({ embedded = false }) {
     { key: 'letterNumber', header: 'Nomor surat', render: (r) => r.letterNumber || '-' },
     { key: 'note', header: 'Catatan', render: (r) => (r.revokedAt ? 'Surat dicabut. Hubungi Biro Akademik.' : r.note || '-') },
     { key: '_a', header: '', render: (r) => (
-      <>
+      <div className="row-actions">
         {r.status === 'diproses' && <Button variant="secondary" onClick={() => cancel(r)}>Batalkan</Button>}
         {['selesai', 'diambil'].includes(r.status) && !r.revokedAt && <Button variant="secondary" onClick={() => navigate(`/surat/${r.id}/cetak`)}>Cetak templat</Button>}
-      </>
+      </div>
     ) },
   ];
   return (
@@ -65,7 +65,9 @@ export function LettersMinePage({ embedded = false }) {
       {!embedded && <PageHeader title="Pengajuan surat" subtitle="Ajukan surat keterangan. Setelah selesai, cetak templatnya lalu ambil surat bertanda tangan di Biro Akademik." />}
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <form className="panel form-grid" onSubmit={submit}>
+      <Card title="Pengajuan baru">
+      {!data && !error ? <Skeleton width="100%" height={200} /> : (
+      <form className="form-grid" onSubmit={submit}>
         <Select label="Jenis surat" value={type} error={errors.type} onChange={(e) => setForm({ ...form, type: e.target.value })}
           options={options.map((o) => ({ value: o.code, label: o.unavailableReason ? `${o.label} (belum tersedia)` : o.label }))} />
         {current?.unavailableReason && <Alert tone="warning">{current.unavailableReason}</Alert>}
@@ -82,7 +84,9 @@ export function LettersMinePage({ embedded = false }) {
           options={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) }))} />
         <div><Button type="submit" disabled={Boolean(current?.unavailableReason)}>Ajukan</Button></div>
       </form>
-      <DataTable columns={cols} rows={data?.items || []} loading={!data && !error} />
+      )}
+      </Card>
+      <DataTable columns={cols} rows={data?.items || []} loading={!data && !error} empty="Belum ada pengajuan surat." />
     </>
   );
 }
@@ -151,6 +155,7 @@ export function LettersManagePage() {
   const [rev, setRev] = useState(null);
   const [notice, setNotice] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const loadTypes = useCallback(() => api('/letter-types').then((r) => setTypes(r.data)).catch(() => setTypes([])), []);
   useEffect(() => { loadTypes(); }, [loadTypes]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -172,7 +177,7 @@ export function LettersManagePage() {
   }
 
   async function exportCsv() {
-    setExporting(true);
+    setExporting(true); setExportError('');
     try {
       const all = [];
       for (let page = 1; ; page += 1) {
@@ -187,7 +192,7 @@ export function LettersManagePage() {
       const blob = new Blob([`\uFEFF${lines.map((l) => l.map(csvCell).join(',')).join('\r\n')}`], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'rekap-pengajuan-surat.csv'; a.click(); URL.revokeObjectURL(a.href);
-    } catch (err) { setNotice(err.message); } finally { setExporting(false); }
+    } catch (err) { setExportError(err.message); } finally { setExporting(false); }
   }
 
   const cols = [
@@ -203,11 +208,11 @@ export function LettersManagePage() {
     ) },
     { key: 'letterNumber', header: 'Nomor', render: (r) => r.letterNumber || '-' },
     { key: '_a', header: '', render: (r) => (
-      <>
+      <div className="row-actions">
         {canDecide && !r.revokedAt && ['diproses', 'selesai'].includes(r.status) && <Button variant="secondary" onClick={() => setSel({ item: r, note: '', error: '' })}>Proses</Button>}
         {canDecide && !r.revokedAt && ['selesai', 'diambil'].includes(r.status) && <Button variant="secondary" onClick={() => navigate(`/akademik/surat/${r.id}/cetak`)}>Cetak templat</Button>}
         {canRevoke && !r.revokedAt && ['selesai', 'diambil'].includes(r.status) && <Button variant="secondary" onClick={() => setRev({ item: r, reason: '', error: '' })}>Cabut</Button>}
-      </>
+      </div>
     ) },
   ];
   const d = sel?.item.details;
@@ -217,23 +222,28 @@ export function LettersManagePage() {
         actions={<Button variant="secondary" disabled={exporting} onClick={exportCsv}>{exporting ? 'Menyiapkan...' : 'Ekspor CSV'}</Button>} />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="toolbar toolbar-wide">
-        <Select label="Status" value={f.status} onChange={set('status')} options={[{ value: '', label: 'Semua' }, ...STATUS_OPTIONS.map((v) => ({ value: v, label: GENERIC_STATUS[v][0] }))]} />
-        <Select label="Jenis" value={f.type} onChange={set('type')} options={[{ value: '', label: 'Semua' }, ...types.map((t) => ({ value: t.code, label: t.label }))]} />
-        <Input label="Cari mahasiswa" value={f.q} onChange={set('q')} />
-        <Input label="Diajukan dari" type="date" value={f.from} onChange={set('from')} />
-        <Input label="Sampai" type="date" value={f.to} onChange={set('to')} />
-        <Select label="SLA" value={f.overdue} onChange={set('overdue')} options={[{ value: '', label: 'Semua' }, { value: '1', label: 'Terlambat saja' }]} />
-      </div>
-      <DataTable columns={cols} rows={rows} loading={loading} meta={meta} onPage={setPage} />
+      {exportError && <Alert>{exportError}</Alert>}
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Select label="Status" value={f.status} onChange={set('status')} options={[{ value: '', label: 'Semua' }, ...STATUS_OPTIONS.map((v) => ({ value: v, label: GENERIC_STATUS[v][0] }))]} />
+          <Select label="Jenis" value={f.type} onChange={set('type')} options={[{ value: '', label: 'Semua' }, ...types.map((t) => ({ value: t.code, label: t.label }))]} />
+          <Input label="Cari mahasiswa" value={f.q} onChange={set('q')} />
+          <Input label="Diajukan dari" type="date" value={f.from} onChange={set('from')} />
+          <Input label="Sampai" type="date" value={f.to} onChange={set('to')} />
+          <Select label="SLA" value={f.overdue} onChange={set('overdue')} options={[{ value: '', label: 'Semua' }, { value: '1', label: 'Terlambat saja' }]} />
+        </div>
+      </Card>
+      <DataTable columns={cols} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Tidak ada pengajuan yang cocok." />
       {user.role === 'staf_akademik' && <LetterTypesPanel types={types} reload={loadTypes} />}
       {rev && (
         <Modal title={`Cabut surat ${rev.item.letterNumber}`} onClose={() => setRev(null)}
           footer={<Button disabled={rev.saving || rev.reason.trim().length < 5} onClick={revoke}>Cabut surat</Button>}>
+          <div className="form-grid">
           {rev.error && <Alert>{rev.error}</Alert>}
           <p>{rev.item.typeLabel} · {rev.item.studentName}</p>
           <Alert tone="warning">Surat tidak berlaku lagi: halaman verifikasi QR menyatakan dicabut, cetak ditutup, dan mahasiswa diberi tahu. Tidak bisa dibatalkan.</Alert>
           <Textarea label="Alasan pencabutan (minimal 5 karakter)" value={rev.reason} onChange={(e) => setRev({ ...rev, reason: e.target.value })} />
+          </div>
         </Modal>
       )}
       {sel && (
@@ -242,11 +252,16 @@ export function LettersManagePage() {
             {sel.item.status === 'diproses' && <><Button variant="secondary" disabled={sel.saving} onClick={() => act('tolak')}>Tolak</Button><Button disabled={sel.saving} onClick={() => act('selesai')}>Selesai dan beri nomor</Button></>}
             {sel.item.status === 'selesai' && <Button disabled={sel.saving} onClick={() => act('diambil')}>Tandai sudah diambil</Button>}
           </>}>
+          <div className="form-grid">
           {sel.error && <Alert>{sel.error}</Alert>}
-          <p>{sel.item.purpose}</p>
-          <p className="muted">Salinan: {sel.item.copies}</p>
-          {d && <p className="muted">Instansi: {d.institution}{d.address ? `, ${d.address}` : ''}<br />Rencana: {fmtDay(d.startDate)} sampai {fmtDay(d.endDate)}</p>}
+          <dl className="kv-grid">
+            <div><dt className="t-caption muted">Keperluan</dt><dd>{sel.item.purpose}</dd></div>
+            <div><dt className="t-caption muted">Salinan</dt><dd>{sel.item.copies}</dd></div>
+            {d && <div><dt className="t-caption muted">Instansi</dt><dd>{d.institution}{d.address ? `, ${d.address}` : ''}</dd></div>}
+            {d && <div><dt className="t-caption muted">Rencana</dt><dd>{fmtDay(d.startDate)} sampai {fmtDay(d.endDate)}</dd></div>}
+          </dl>
           {sel.item.status === 'diproses' && <Textarea label="Catatan (wajib bila menolak)" value={sel.note} onChange={(e) => setSel({ ...sel, note: e.target.value })} />}
+          </div>
         </Modal>
       )}
     </>
@@ -275,13 +290,14 @@ function LetterTypesPanel({ types, reload }) {
   ];
   return (
     <>
-      <PageHeader title="Jenis surat" subtitle="Jenis baru memakai templat umum (data mahasiswa dan keperluan). Jenis tidak dihapus, cukup dinonaktifkan." />
-      {error && <Alert>{error}</Alert>}
-      <form className="panel form-grid" onSubmit={add}>
-        <Input label="Nama jenis surat baru" value={label} onChange={(e) => setLabel(e.target.value)} />
-        <label><input type="checkbox" checked={prodi} onChange={(e) => setProdi(e.target.checked)} /> Staf Prodi boleh memproses</label>
-        <div><Button type="submit" disabled={label.trim().length < 3}>Tambah jenis</Button></div>
-      </form>
+      <Card title="Jenis surat" subtitle="Jenis baru memakai templat umum (data mahasiswa dan keperluan). Jenis tidak dihapus, cukup dinonaktifkan.">
+        <form className="form-grid" onSubmit={add}>
+          {error && <Alert>{error}</Alert>}
+          <Input label="Nama jenis surat baru" value={label} onChange={(e) => setLabel(e.target.value)} />
+          <label className="t-body"><input type="checkbox" checked={prodi} onChange={(e) => setProdi(e.target.checked)} /> Staf Prodi boleh memproses</label>
+          <div><Button type="submit" variant="secondary" disabled={label.trim().length < 3}>Tambah jenis</Button></div>
+        </form>
+      </Card>
       <DataTable columns={cols} rows={types} />
     </>
   );

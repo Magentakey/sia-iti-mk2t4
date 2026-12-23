@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, Button, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton } from '../components/ui';
 import { ROLE_LABEL } from '../layout/nav';
 import { fmtDate, firstErrors, Textarea, usePaged } from './recordsShared';
 
@@ -17,6 +17,7 @@ export default function AnnouncementsPage() {
   const { rows, meta, loading, error, setPage, reload } = usePaged('/announcements', { q }, 5);
   const [form, setForm] = useState(null);
   const [notice, setNotice] = useState('');
+  const [removeError, setRemoveError] = useState('');
 
   async function save(e) {
     e.preventDefault();
@@ -33,7 +34,8 @@ export default function AnnouncementsPage() {
 
   async function remove(a) {
     if (!window.confirm(`Hapus pengumuman "${a.title}"?`)) return;
-    try { await api(`/announcements/${a.id}`, { method: 'DELETE' }); setNotice('Pengumuman dihapus.'); reload(); } catch (err) { setNotice(''); alert(err.message); }
+    setRemoveError('');
+    try { await api(`/announcements/${a.id}`, { method: 'DELETE' }); setNotice('Pengumuman dihapus.'); reload(); } catch (err) { setNotice(''); setRemoveError(err.message); }
   }
 
   return (
@@ -42,21 +44,22 @@ export default function AnnouncementsPage() {
         actions={canManage && <Button icon={Plus} onClick={() => setForm({ title: '', body: '', audience: 'semua', errors: {}, error: '' })}>Buat pengumuman</Button>} />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="toolbar"><Input label="Cari" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Judul atau isi" /></div>
-      {loading && <p className="muted">Memuat…</p>}
-      {!loading && rows.length === 0 && <p className="muted">Belum ada pengumuman.</p>}
+      {removeError && <Alert>{removeError}</Alert>}
+      <Card>
+        <div className="filter-grid filter-flush"><Input label="Cari" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Judul atau isi" /></div>
+      </Card>
+      {loading && <Card><Skeleton width="100%" height={96} /></Card>}
+      {!loading && !error && rows.length === 0 && <EmptyState title={q ? 'Tidak ada pengumuman yang cocok' : 'Belum ada pengumuman'} />}
       {rows.map((a) => (
-        <div className="panel" key={a.id}>
-          <h2 className="t-h20">{a.title}</h2>
-          <div className="t-caption muted">{a.authorName} · {fmtDate(a.createdAt)} · untuk {a.audience === 'semua' ? 'semua pengguna' : ROLE_LABEL[a.audience]}</div>
-          <p className="t-body" style={{ whiteSpace: 'pre-wrap' }}>{a.body}</p>
+        <Card key={a.id} title={a.title} subtitle={`${a.authorName} · ${fmtDate(a.createdAt)} · untuk ${a.audience === 'semua' ? 'semua pengguna' : ROLE_LABEL[a.audience]}`}>
+          <p className="t-body announce-body">{a.body}</p>
           {a.canEdit && canManage && (
             <div className="row-actions">
               <Button variant="secondary" icon={PencilSimple} onClick={() => setForm({ ...a, errors: {}, error: '' })}>Ubah</Button>
               <Button variant="secondary" icon={Trash} onClick={() => remove(a)}>Hapus</Button>
             </div>
           )}
-        </div>
+        </Card>
       ))}
       {meta && meta.totalPages > 1 && (
         <div className="row-actions">

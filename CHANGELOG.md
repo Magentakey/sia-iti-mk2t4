@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.102.0 · UI Q6: surat dan pengumuman
+- Tampilan saja; endpoint, izin, dan aturan tidak berubah (paket Q6 selesai). Templat cetak surat tidak diubah.
+- `LettersPage`: form dan jenis surat dalam `Card`, filter dalam `Card`, rincian dialog memakai `.kv-grid`; gagal ekspor CSV kini tampil sebagai pesan kesalahan.
+- `AnnouncementsPage`: tiap pengumuman dalam `Card`, skeleton dan `EmptyState`; gagal hapus tampil sebagai `Alert`, bukan dialog browser; gaya inline dihapus.
+
 ### 24/12/2026 · v1.101.0 · UI Q5c: evaluasi, status semester, registrasi, kegiatan pendukung, Dosen PA
 - Tampilan saja; endpoint, izin, dan aturan tidak berubah (paket Q5 selesai).
 - `EvaluationPage`, `StatusSemesterPage`, `SupportPages`: form dan bagian dalam `Card`, keadaan memuat dan kosong; gaya inline dihapus.
