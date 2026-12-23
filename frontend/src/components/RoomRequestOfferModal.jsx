@@ -33,8 +33,10 @@ export default function RoomRequestOfferModal({ room, reason, defaults, onClose,
         {errors._ && <Alert>{errors._}</Alert>}
         <Input label="Nama kegiatan" value={form.title} error={errors.title} onChange={set('title')} />
         <Input label="Tanggal" type="date" value={form.date} error={errors.date || errors.roomId} onChange={set('date')} />
-        <Input label="Mulai" type="time" value={form.startTime} error={errors.startTime} onChange={set('startTime')} />
-        <Input label="Selesai" type="time" value={form.endTime} error={errors.endTime} onChange={set('endTime')} />
+        <div className="form-cols">
+          <Input label="Mulai" type="time" value={form.startTime} error={errors.startTime} onChange={set('startTime')} />
+          <Input label="Selesai" type="time" value={form.endTime} error={errors.endTime} onChange={set('endTime')} />
+        </div>
         <Input label="Keperluan" value={form.reason} error={errors.reason} hint="Contoh: praktikum butuh peralatan lab." onChange={set('reason')} />
       </form>
     </Modal>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { firstErrors } from '../pages/recordsShared';
 import RefSelect from './RefSelect';
-import { Alert, Badge, Button, DataTable, Input, Modal, Select } from './ui';
+import { Alert, Badge, Button, Card, DataTable, Input, Modal } from './ui';
 
 const STATUS = {
   diajukan: ['warning', 'Menunggu'], disetujui: ['success', 'Disetujui'], ditolak: ['danger', 'Ditolak'], dibatalkan: ['neutral', 'Dibatalkan'], dicabut: ['danger', 'Dicabut'],
@@ -75,7 +75,7 @@ export default function RoomRequestsPanel({ mode }) {
     { key: 'status', header: 'Status', render: (r) => <Badge tone={STATUS[r.status][0]}>{STATUS[r.status][1]}</Badge> },
     { key: 'reason', header: 'Keperluan', render: (r) => (r.decisionNote ? `${r.reason} / ${r.decisionNote}` : r.reason) },
     { key: '_act', header: '', render: (r) => (
-      <>
+      <div className="row-actions">
         {r.canDecide && r.status === 'diajukan' && (
           <>
             <Button variant="secondary" onClick={() => act(r, 'decision', { decision: 'setuju' })}>Setujui</Button>
@@ -83,9 +83,9 @@ export default function RoomRequestsPanel({ mode }) {
           </>
         )}
         {r.canDecide && r.status === 'disetujui' && <Button variant="secondary" onClick={() => setDeciding({ row: r, decision: 'cabut', note: '' })}>Cabut</Button>}
-        {mode === 'mine' && r.canApply && <Button onClick={() => act(r, 'apply')}>Terapkan ke pertemuan</Button>}
+        {mode === 'mine' && r.canApply && <Button variant="secondary" onClick={() => act(r, 'apply')}>Terapkan ke pertemuan</Button>}
         {mode === 'mine' && r.canCancel && <Button variant="secondary" onClick={() => act(r, 'cancel')}>Batalkan</Button>}
-      </>
+      </div>
     ) },
   ];
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -95,24 +95,28 @@ export default function RoomRequestsPanel({ mode }) {
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       {mode === 'mine' && (
-        <form className="panel form-grid" onSubmit={submit} noValidate>
-          <RefSelect
-            label="Ruang" endpoint="/rooms" params={{ status: 'aktif' }} searchable value={form.roomId} error={errors.roomId}
-            optionLabel={(o) => `${o.code} ${o.name} (${o.capacity} orang, ${o.studyProgramCode || 'umum'})`}
-            hint="Ruang umum disetujui Staf Akademik, ruang prodi disetujui Staf Prodi pemiliknya."
-            onChange={set('roomId')}
-          />
-          <Input label="Nama kegiatan" value={form.title} error={errors.title} onChange={set('title')} />
-          <Input label="Tanggal" type="date" value={form.date} error={errors.date} onChange={set('date')} />
-          <Input label="Mulai" type="time" value={form.startTime} error={errors.startTime} onChange={set('startTime')} />
-          <Input label="Selesai" type="time" value={form.endTime} error={errors.endTime} onChange={set('endTime')} />
-          <Input label="Jumlah peserta (opsional)" type="number" min="1" value={form.participants} error={errors.participants} onChange={set('participants')} />
-          <Input label="Keperluan" value={form.reason} error={errors.reason} onChange={set('reason')} />
-          <div><Button type="submit" disabled={saving}>{saving ? 'Mengirim...' : 'Ajukan ruang'}</Button></div>
-        </form>
+        <Card title="Ajukan ruang" subtitle="Untuk kegiatan pada tanggal dan jam tertentu.">
+          <form className="form-grid" onSubmit={submit} noValidate>
+            <RefSelect
+              label="Ruang" endpoint="/rooms" params={{ status: 'aktif' }} searchable value={form.roomId} error={errors.roomId}
+              optionLabel={(o) => `${o.code} ${o.name} (${o.capacity} orang, ${o.studyProgramCode || 'umum'})`}
+              hint="Ruang umum disetujui Staf Akademik, ruang prodi disetujui Staf Prodi pemiliknya."
+              onChange={set('roomId')}
+            />
+            <Input label="Nama kegiatan" value={form.title} error={errors.title} onChange={set('title')} />
+            <div className="form-cols">
+              <Input label="Tanggal" type="date" value={form.date} error={errors.date} onChange={set('date')} />
+              <Input label="Mulai" type="time" value={form.startTime} error={errors.startTime} onChange={set('startTime')} />
+              <Input label="Selesai" type="time" value={form.endTime} error={errors.endTime} onChange={set('endTime')} />
+              <Input label="Jumlah peserta (opsional)" type="number" min="1" value={form.participants} error={errors.participants} onChange={set('participants')} />
+            </div>
+            <Input label="Keperluan" value={form.reason} error={errors.reason} onChange={set('reason')} />
+            <div><Button type="submit" disabled={saving}>{saving ? 'Mengirim...' : 'Ajukan ruang'}</Button></div>
+          </form>
+        </Card>
       )}
-      <h2 className="t-h20" style={{ marginTop: 'var(--space-24)' }}>{mode === 'mine' ? 'Pengajuan ruang saya' : 'Peminjaman ruang untuk kegiatan'}</h2>
-      {mode === 'decide' && <p className="t-body muted">Pengajuan mahasiswa dan dosen untuk ruang di luar jadwal kelas. Staf Prodi memutuskan ruang prodinya, Staf Akademik ruang umum.</p>}
+      <h2 className="t-h20 section-title">{mode === 'mine' ? 'Pengajuan ruang saya' : 'Peminjaman ruang untuk kegiatan'}</h2>
+      {mode === 'decide' && <p className="t-body muted rekap-note">Pengajuan mahasiswa dan dosen untuk ruang di luar jadwal kelas. Staf Prodi memutuskan ruang prodinya, Staf Akademik ruang umum.</p>}
       <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Belum ada pengajuan ruang." />
       {deciding && (
         <Modal

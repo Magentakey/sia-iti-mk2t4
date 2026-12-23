@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
-import { Alert, Badge, DataTable, PageHeader } from '../components/ui';
+import { Alert, Badge, Card, DataTable, Input, PageHeader, Select } from '../components/ui';
 import { fmtDay } from './attendanceShared';
 
 const KIND_TONE = { kuliah: 'success', mingguan: 'info', ujian: 'warning', pinjaman: 'neutral', kegiatan: 'danger' };
@@ -51,10 +51,10 @@ export default function RoomPlannerPage() {
     { key: 'studyProgramCode', header: 'Pemilik', render: owner },
     { key: 'type', header: 'Jenis', render: (r) => (r.type === 'lab' ? 'Lab' : 'Teori') },
     { key: 'capacity', header: 'Kapasitas', num: true },
-    { key: 'status', header: 'Status', render: (r) => <Badge tone={r.status === 'aktif' ? 'success' : 'neutral'}>{r.status}</Badge> },
+    { key: 'status', header: 'Status', render: (r) => <Badge tone={r.status === 'aktif' ? 'success' : 'neutral'}>{r.status === 'aktif' ? 'Aktif' : 'Nonaktif'}</Badge> },
     {
       key: '_pick', header: '',
-      render: (r) => <button type="button" className="icon-btn" onClick={() => { setRoomId(r.id); setPage(1); }} aria-label={`Lihat jadwal ${r.code}`}>{roomId === r.id ? 'Dipilih' : 'Lihat jadwal'}</button>,
+      render: (r) => <button type="button" className="link-btn" aria-pressed={roomId === r.id} onClick={() => { setRoomId(r.id); setPage(1); }} aria-label={`Lihat jadwal ${r.code}`}>{roomId === r.id ? 'Dipilih' : 'Lihat jadwal'}</button>,
     },
   ];
 
@@ -72,45 +72,31 @@ export default function RoomPlannerPage() {
       <PageHeader
         title="Pengatur ruang"
         subtitle="Ruang umum bisa diatur semua prodi; ruang milik prodi hanya oleh Staf Prodi pemiliknya. Ubah data ruang di Data master."
-        actions={<Link to="/master/ruang">Data master ruang</Link>}
+        actions={<Link className="btn btn-secondary" to="/master/ruang">Data master ruang</Link>}
       />
       {error && <Alert>{error}</Alert>}
-      <div className="toolbar toolbar-wide">
-        <label className="field"><span className="t-label">Pemilik</span>
-          <select className="input" value={filter.studyProgramId} onChange={(e) => set('studyProgramId', e.target.value)}>
-            <option value="">Semua</option>
-            <option value="umum">Umum</option>
-            {programs.map((p) => <option key={p.id} value={p.id}>{p.code} - {p.name}</option>)}
-          </select>
-        </label>
-        <label className="field"><span className="t-label">Jenis</span>
-          <select className="input" value={filter.type} onChange={(e) => set('type', e.target.value)}>
-            <option value="">Semua</option><option value="teori">Teori</option><option value="lab">Lab</option>
-          </select>
-        </label>
-        <label className="field"><span className="t-label">Status</span>
-          <select className="input" value={filter.status} onChange={(e) => set('status', e.target.value)}>
-            <option value="">Semua</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option>
-          </select>
-        </label>
-        <label className="field"><span className="t-label">Cari kode atau nama</span>
-          <input className="input" value={filter.q} onChange={(e) => set('q', e.target.value)} />
-        </label>
-      </div>
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Select label="Pemilik" value={filter.studyProgramId} onChange={(e) => set('studyProgramId', e.target.value)}
+            options={[{ value: '', label: 'Semua' }, { value: 'umum', label: 'Umum' }, ...programs.map((p) => ({ value: p.id, label: `${p.code} - ${p.name}` }))]} />
+          <Select label="Jenis" value={filter.type} onChange={(e) => set('type', e.target.value)}
+            options={[{ value: '', label: 'Semua' }, { value: 'teori', label: 'Teori' }, { value: 'lab', label: 'Lab' }]} />
+          <Select label="Status" value={filter.status} onChange={(e) => set('status', e.target.value)}
+            options={[{ value: '', label: 'Semua' }, { value: 'aktif', label: 'Aktif' }, { value: 'nonaktif', label: 'Nonaktif' }]} />
+          <Input label="Cari kode atau nama" value={filter.q} onChange={(e) => set('q', e.target.value)} />
+        </div>
+      </Card>
       <DataTable columns={roomColumns} rows={rooms || []} loading={!rooms && !error} empty="Tidak ada ruang yang cocok dengan filter." />
       {roomId && (
         <>
-          <div className="toolbar toolbar-wide">
-            <span className="t-body">Jadwal {day?.room ? `${day.room.code} (${day.room.studyProgramCode || 'Umum'})` : 'ruang'}</span>
-            <label className="field"><span className="t-label">Tanggal</span>
-              <input className="input" type="date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1); }} />
-            </label>
-            <label className="field"><span className="t-label">Tampilan</span>
-              <select className="input" value={week ? '7' : '1'} onChange={(e) => { setWeek(e.target.value === '7'); setPage(1); }}>
-                <option value="1">Satu hari</option><option value="7">7 hari ke depan</option>
-              </select>
-            </label>
-          </div>
+          <h2 className="t-h16 section-title">Jadwal {day?.room ? `${day.room.code} (${day.room.studyProgramCode || 'Umum'})` : 'ruang'}</h2>
+          <Card>
+            <div className="filter-grid filter-flush">
+              <Input label="Tanggal" type="date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1); }} />
+              <Select label="Tampilan" value={week ? '7' : '1'} onChange={(e) => { setWeek(e.target.value === '7'); setPage(1); }}
+                options={[{ value: '1', label: 'Satu hari' }, { value: '7', label: '7 hari ke depan' }]} />
+            </div>
+          </Card>
           <DataTable columns={dayColumns} rows={(day?.entries || []).map((e, i) => ({ ...e, id: `${e.classId}-${e.startTime}-${i}` }))} loading={!day && !error} meta={week ? day?.meta : undefined} onPage={setPage} empty={week ? `Ruang kosong ${fmtDay(date)} sampai ${day?.to ? fmtDay(day.to) : '7 hari ke depan'}.` : `Ruang kosong pada ${fmtDay(date)}.`} />
         </>
       )}

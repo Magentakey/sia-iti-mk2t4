@@ -3,7 +3,7 @@ import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import RefSelect from '../components/RefSelect';
 import RoomRequestsPanel from '../components/RoomRequestsPanel';
-import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 
 const STATUS = {
   diajukan: ['warning', 'Menunggu'], disetujui: ['success', 'Disetujui'], ditolak: ['danger', 'Ditolak'], dibatalkan: ['neutral', 'Dibatalkan'], dicabut: ['danger', 'Dicabut'],
@@ -116,7 +116,7 @@ export default function RoomLoansPage() {
     {
       key: '_act', header: '',
       render: (r) => (
-        <>
+        <div className="row-actions">
           {r.canDecide && r.status === 'diajukan' && (
             <>
               <Button variant="secondary" onClick={async () => { if (await act(r, 'decision', { decision: 'setuju' })) load(); }}>Setujui</Button>
@@ -127,7 +127,7 @@ export default function RoomLoansPage() {
             <Button variant="secondary" onClick={() => setDeciding({ loan: r, decision: 'cabut', note: '' })}>Cabut</Button>
           )}
           {r.canCancel && <Button variant="secondary" onClick={async () => { if (await act(r, 'cancel')) load(); }}>Batalkan</Button>}
-        </>
+        </div>
       ),
     },
   ];
@@ -141,9 +141,11 @@ export default function RoomLoansPage() {
       />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="toolbar">
-        <Select label="Status" value={status} options={FILTERS} onChange={(e) => { setStatus(e.target.value); setPage(1); }} />
-      </div>
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Select label="Status" value={status} options={FILTERS} onChange={(e) => { setStatus(e.target.value); setPage(1); }} />
+        </div>
+      </Card>
       <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Belum ada peminjaman ruang." />
 
       {form && (
@@ -192,7 +194,7 @@ export default function RoomLoansPage() {
                   hint={form.dates.length ? `Dipilih: ${form.dates.map(tgl).join(', ')}` : 'Contoh: tanggal 5 dan 10, tambahkan satu per satu.'}
                   onChange={(e) => setForm({ ...form, newDate: e.target.value })}
                 />
-                <div>
+                <div className="row-actions">
                   <Button
                     type="button" variant="secondary" disabled={!form.newDate}
                     onClick={() => setForm({ ...form, dates: [...new Set([...form.dates, form.newDate])].sort(), newDate: '', errors: {} })}
