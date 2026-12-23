@@ -3,7 +3,7 @@ import { CalendarPlus, Plus, Trash } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import RefSelect from '../components/RefSelect';
-import { Alert, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Button, Card, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 import { DAYS, endAfter, scheduleText } from './scheduleShared';
 
 const PER_PAGE = 10;
@@ -99,13 +99,15 @@ export default function ClassSchedulePage() {
       <PageHeader title="Jadwal kelas" subtitle={canWrite ? 'Atur hari, jam, dan ruang tiap kelas. Bentrok ruang dan dosen ditolak server.' : 'Jadwal kelas per periode.'} />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="toolbar">
-        <Select
-          label="Periode" value={periodId}
-          onChange={(e) => { setPage(1); setLoading(true); setPeriodId(e.target.value); }}
-          options={periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}` }))}
-        />
-      </div>
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Select
+            label="Periode" value={periodId}
+            onChange={(e) => { setPage(1); setLoading(true); setPeriodId(e.target.value); }}
+            options={periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}` }))}
+          />
+        </div>
+      </Card>
       <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Belum ada kelas pada periode ini." />
 
       {editing && (
@@ -124,7 +126,8 @@ export default function ClassSchedulePage() {
             {editing.error && <Alert>{editing.error}</Alert>}
             <p className="t-body muted">Kuota {editing.cls.quota}. Satu kelas punya satu jadwal mingguan (satu hari). Ruang harus aktif dan kapasitasnya cukup. Jam selesai terisi otomatis {editing.cls.defaultMinutes} menit setelah jam mulai (1 SKS = 50 menit) dan boleh diubah. Kosongkan baris untuk menghapus jadwal. Untuk dua jadwal berbeda, buat kelas A dan kelas B.</p>
             {editing.slots.map((s, i) => (
-              <div key={i} className="toolbar toolbar-wide" style={{ borderBottom: '1px solid var(--neutral-border)', paddingBottom: 'var(--space-12)' }}>
+              <div key={i} className="slot-row">
+                <div className="slot-fields">
                 <Select label="Hari" value={s.day} onChange={(e) => setSlot(i, { day: e.target.value })} options={DAYS} />
                 <Input label="Mulai" type="time" value={s.startTime} onChange={(e) => setSlot(i, { startTime: e.target.value, endTime: endAfter(e.target.value, editing.cls.defaultMinutes) || s.endTime })} error={editing.errors[`slots.${i}.startTime`]} />
                 <Input label="Selesai" type="time" value={s.endTime} onChange={(e) => setSlot(i, { endTime: e.target.value })} error={editing.errors[`slots.${i}.endTime`]} />
@@ -132,7 +135,8 @@ export default function ClassSchedulePage() {
                   label="Ruang" endpoint="/rooms" optionLabel={(o) => `${o.code} (${o.capacity})`} value={s.roomId}
                   currentLabel={s.roomCode} onChange={(e) => setSlot(i, { roomId: e.target.value })} error={editing.errors[`slots.${i}.roomId`]}
                 />
-                <button type="button" className="icon-btn" aria-label={`Hapus baris ${i + 1}`} onClick={() => setEditing((x) => ({ ...x, slots: x.slots.filter((_, k) => k !== i) }))}><Trash size={18} /></button>
+                </div>
+                <button type="button" className="icon-btn comp-del" aria-label={`Hapus baris ${i + 1}`} onClick={() => setEditing((x) => ({ ...x, slots: x.slots.filter((_, k) => k !== i) }))}><Trash size={18} /></button>
               </div>
             ))}
             {editing.slots.length < 1 && (

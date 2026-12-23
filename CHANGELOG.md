@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.95.0 · UI Q3a: jadwal dan ujian
+- Tampilan saja; endpoint, izin, dan aturan tidak berubah.
+- `AcademicSchedulePage`: filter dalam `Card`, navigasi minggu memakai tombol sekunder, penanda bentrok ditumpuk rapi; subjudul tidak lagi menulis "Belum ada periode aktif" saat data masih dimuat.
+- `ClassSchedulePage`: filter periode dalam `Card`; baris jadwal di dialog memakai grid, gaya inline dihapus.
+- `ExamSchedulePage`, `ExamFullScheduleModal`: tombol "Jadwal lengkap" pindah ke kepala halaman, filter dalam `Card`, form dialog lebih rapi, gaya inline dihapus.
+- Perbaikan dari v1.94.0: kotak centang di dalam filter ("Hanya yang menunggu keputusan saya" pada Koreksi nilai) tidak lagi melebar penuh.
+
 ### 24/12/2026 · v1.94.0 · UI Q2b: nilai dosen dan koreksi nilai
 - Tampilan saja; endpoint, izin, dan aturan nilai tidak berubah (paket Q2 selesai).
 - `GradeEntryPage`: `breadcrumb`, "Komponen penilaian" dan "Nilai peserta" dalam `Card`, skeleton dan `EmptyState`. "Simpan komponen" menjadi sekunder setelah komponen ada.

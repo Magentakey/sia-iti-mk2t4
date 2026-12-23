@@ -23,11 +23,13 @@ export default function FullScheduleModal({ kind, onClose }) {
   const label = d?.scope ? `${d.scope.code} ${d.scope.name}` : 'semua prodi';
   return (
     <Modal wide title={`Jadwal lengkap ${kind.toUpperCase()}`} onClose={onClose} footer={<Button variant="secondary" onClick={onClose}>Tutup</Button>}>
+      <div className="stack-lg">
       {error && <Alert>{error}</Alert>}
       {d?.programs && <Select label="Prodi" value={programId} onChange={(e) => setProgramId(e.target.value)} options={[{ value: '', label: 'Semua prodi' }, ...d.programs.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` }))]} />}
       {d && !d.period && <Alert tone="warning">Belum ada periode aktif.</Alert>}
       {d?.period && <p className="t-caption">Periode {d.period.label}, {label}: {d.scheduledCount} dari {d.items.length} kelas sudah dijadwalkan.</p>}
       <DataTable columns={columns} rows={(d?.items || []).map((r) => ({ ...r, id: r.classId }))} loading={!d && !error} empty="Belum ada kelas." />
+      </div>
     </Modal>
   );
 }

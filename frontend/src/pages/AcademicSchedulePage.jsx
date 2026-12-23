@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
-import { Alert, Badge, Button, DataTable, PageHeader } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, PageHeader, Select } from '../components/ui';
 import { fmtDay } from './attendanceShared';
 
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
@@ -30,12 +30,8 @@ export default function AcademicSchedulePage() {
 
   const set = (key, value) => setFilter((f) => ({ ...f, [key]: value }));
   const select = (key, label, options) => (
-    <label className="field"><span className="t-label">{label}</span>
-      <select className="input" value={filter[key]} onChange={(e) => set(key, e.target.value)}>
-        <option value="">Semua</option>
-        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-      </select>
-    </label>
+    <Select label={label} value={filter[key]} onChange={(e) => set(key, e.target.value)}
+      options={[{ value: '', label: 'Semua' }, ...options.map((o) => ({ value: o.id, label: o.label }))]} />
   );
 
   const columns = [
@@ -51,30 +47,33 @@ export default function AcademicSchedulePage() {
       render: (r) => {
         if (r.cancelled) return <Badge tone="neutral">Dibatalkan</Badge>;
         if (r.clashes.length === 0) return <Badge tone="success">Aman</Badge>;
-        return r.clashes.map((c) => <div key={`${c.courseCode}-${c.className}`}><Badge tone="danger">Bentrok {c.types.join(' & ')}: {c.courseCode} ({c.className})</Badge></div>);
+        return <div className="badge-stack">{r.clashes.map((c) => <Badge key={`${c.courseCode}-${c.className}`} tone="danger">Bentrok {c.types.join(' & ')}: {c.courseCode} ({c.className})</Badge>)}</div>;
       },
     },
   ];
 
   return (
     <>
-      <PageHeader title="Jadwal akademik" subtitle={data?.period ? `Periode ${data.period.label} · seluruh prodi` : 'Belum ada periode aktif.'} />
+      <PageHeader title="Jadwal akademik" subtitle={data ? (data.period ? `Periode ${data.period.label} · seluruh prodi` : 'Belum ada periode aktif.') : undefined} />
       {error && <Alert>{error}</Alert>}
       {data?.clashCount > 0 && <Alert tone="warning">{data.clashCount} pertemuan bentrok pada periode ini.</Alert>}
-      <div className="toolbar toolbar-wide">
-        {select('programId', 'Prodi', data?.options.programs || [])}
-        {select('day', 'Hari', DAYS.map((label, i) => ({ id: String(i + 1), label })))}
-        {select('roomId', 'Ruang', data?.options.rooms || [])}
-        {select('lecturerId', 'Dosen', data?.options.lecturers || [])}
-        <label className="field"><span className="t-label">Hanya bentrok (seluruh periode)</span>
+      <Card>
+        <div className="filter-grid">
+          {select('programId', 'Prodi', data?.options.programs || [])}
+          {select('day', 'Hari', DAYS.map((label, i) => ({ id: String(i + 1), label })))}
+          {select('roomId', 'Ruang', data?.options.rooms || [])}
+          {select('lecturerId', 'Dosen', data?.options.lecturers || [])}
+        </div>
+        <label className="t-body check-inline">
           <input type="checkbox" checked={filter.onlyClashes} onChange={(e) => set('onlyClashes', e.target.checked)} />
+          Hanya bentrok (seluruh periode)
         </label>
-      </div>
+      </Card>
       {!filter.onlyClashes && data?.week && (
-        <div className="toolbar toolbar-wide">
-          <Button onClick={() => set('week', shiftWeek(data.week.from, -7))}>Minggu sebelumnya</Button>
-          <span className="t-body">{fmtDay(data.week.from)} sampai {fmtDay(data.week.to)}</span>
-          <Button onClick={() => set('week', shiftWeek(data.week.from, 7))}>Minggu berikutnya</Button>
+        <div className="week-nav">
+          <Button variant="secondary" onClick={() => set('week', shiftWeek(data.week.from, -7))}>Minggu sebelumnya</Button>
+          <span className="t-body-m">{fmtDay(data.week.from)} sampai {fmtDay(data.week.to)}</span>
+          <Button variant="secondary" onClick={() => set('week', shiftWeek(data.week.from, 7))}>Minggu berikutnya</Button>
         </div>
       )}
       <DataTable
