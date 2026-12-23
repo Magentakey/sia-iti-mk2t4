@@ -3,7 +3,7 @@ import { BookOpenText, CalendarBlank, ClipboardText, ListChecks } from '@phospho
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, DataTable, PageHeader, Select } from '../components/ui';
+import { Alert, Card, DataTable, PageHeader, Select } from '../components/ui';
 import { scheduleText } from './scheduleShared';
 
 /**
@@ -46,7 +46,7 @@ export default function TeachingClassesPage() {
     {
       key: '_act', header: '',
       render: (r) => (
-        <span style={{ display: 'inline-flex', gap: 4 }}>
+        <span className="row-actions">
           <button className="icon-btn" onClick={() => navigate(`/kelas-saya/${r.id}/materi`)} aria-label={`Materi dan tugas ${r.courseCode} kelas ${r.name}`}><BookOpenText size={18} /></button>
           <button className="icon-btn" onClick={() => navigate(`/presensi/kelas/${r.id}`)} aria-label={`Presensi ${r.courseCode} kelas ${r.name}`}><ClipboardText size={18} /></button>
           <button className="icon-btn" onClick={() => navigate(`/nilai/kelas/${r.id}`)} aria-label={`Nilai ${r.courseCode} kelas ${r.name}`}><ListChecks size={18} /></button>
@@ -60,13 +60,15 @@ export default function TeachingClassesPage() {
     <>
       <PageHeader title="Kelas saya" subtitle="Kelas yang Anda ampu. Ikon di kanan membuka materi dan tugas, presensi, nilai, dan jadwal kelas." />
       {error && <Alert>{error}</Alert>}
-      <div className="toolbar">
-        <Select
-          label="Periode" value={periodId}
-          onChange={(e) => { setLoading(true); setPeriodId(e.target.value); }}
-          options={periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}` }))}
-        />
-      </div>
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Select
+            label="Periode" value={periodId}
+            onChange={(e) => { setLoading(true); setPeriodId(e.target.value); }}
+            options={periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}` }))}
+          />
+        </div>
+      </Card>
       <DataTable columns={columns} rows={rows} loading={loading} empty="Anda belum mengampu kelas pada periode ini." />
     </>
   );

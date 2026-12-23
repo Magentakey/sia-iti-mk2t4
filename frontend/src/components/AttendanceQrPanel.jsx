@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { Alert } from './ui';
+import { Alert, Skeleton } from './ui';
 import QrCode from './QrCode';
 
 /**
@@ -34,6 +34,7 @@ export default function AttendanceQrPanel({ meetingId, onRecords }) {
   return (
     <div className="table-card qr-panel">
       {error && <Alert>{error}</Alert>}
+      {!qr && !error && <Skeleton width="240px" height={240} />}
       {qr && (
         <>
           <QrCode value={link} size={240} label="QR presensi" />

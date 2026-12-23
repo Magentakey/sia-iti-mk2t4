@@ -5,6 +5,8 @@ export const ATT_STATUS = [
   { value: 'alpa', label: 'Alpa' },
 ];
 
+export const ATT_TONE = { hadir: 'success', izin: 'info', sakit: 'warning', alpa: 'danger' };
+
 export const MEETING_STATE = {
   dijadwalkan: ['Dijadwalkan', 'info'],
   terbuka: ['Terbuka', 'success'],

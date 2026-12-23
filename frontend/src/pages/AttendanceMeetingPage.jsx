@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Alert, Badge, Button, Input, Modal, PageHeader, Select } from '../components/ui';
+import { useAuth } from '../auth/AuthContext';
+import { Alert, Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton } from '../components/ui';
 import { firstErrors } from './gradeShared';
 import AttendanceQrPanel from '../components/AttendanceQrPanel';
-import { ATT_STATUS, fmtDay, MEETING_STATE } from './attendanceShared';
+import { ATT_STATUS, ATT_TONE, fmtDay, MEETING_STATE } from './attendanceShared';
 
 /**
  * Presensi satu pertemuan. Dosen pengampu mengisi, menutup, dan membuka lagi selama jam kuliah belum lewat;
@@ -12,6 +13,7 @@ import { ATT_STATUS, fmtDay, MEETING_STATE } from './attendanceShared';
  */
 export default function AttendanceMeetingPage() {
   const { meetingId } = useParams();
+  const { user } = useAuth();
   const [data, setData] = useState(null);
   const [edits, setEdits] = useState({});
   const [error, setError] = useState('');
@@ -56,7 +58,14 @@ export default function AttendanceMeetingPage() {
     else setCorrecting((c) => ({ ...c, error: 'Koreksi ditolak. Periksa status dan alasan.' }));
   }
 
-  if (!data) return <>{error ? <Alert>{error}</Alert> : null}</>;
+  if (!data) {
+    return (
+      <>
+        <PageHeader title="Presensi pertemuan" />
+        {error ? <Alert>{error}</Alert> : <Card><div className="stack"><Skeleton width="40%" /><Skeleton width="80%" /><Skeleton width="65%" /></div></Card>}
+      </>
+    );
+  }
   const dirty = Object.keys(edits).length > 0;
   const [stateLabel, stateTone] = MEETING_STATE[data.state];
 
@@ -66,8 +75,8 @@ export default function AttendanceMeetingPage() {
         title={`Pertemuan ${data.number} · ${data.courseCode} kelas ${data.className}`}
         subtitle={`${fmtDay(data.date)} · ${data.startTime}-${data.endTime}`}
         actions={<Badge tone={stateTone}>{stateLabel}</Badge>}
+        breadcrumb={[{ label: 'Beranda', to: '/' }, { label: 'Presensi', to: user.role === 'dosen' ? '/presensi' : '/akademik/presensi' }, { label: `${data.courseCode} kelas ${data.className}`, to: `/presensi/kelas/${data.classId}` }, { label: `Pertemuan ${data.number}` }]}
       />
-      <p className="t-body"><Link to={`/presensi/kelas/${data.classId}`}>Kembali ke kelas</Link></p>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       {data.state === 'terkunci' && <Alert tone="info">Jam kuliah sudah lewat, presensi terkunci. Perubahan hanya lewat koreksi Staf Akademik dan tercatat di audit.</Alert>}
@@ -76,11 +85,12 @@ export default function AttendanceMeetingPage() {
       {data.movedFrom && <Alert tone="info">Dipindah dari {fmtDay(data.movedFrom.date)} pukul {data.movedFrom.startTime}.</Alert>}
       {data.state === 'ditutup' && <Alert tone="info">Pertemuan ditutup. Buka lagi selama jam kuliah belum lewat bila perlu mengubah presensi.</Alert>}
 
+      <Card title="Daftar hadir">
+      {data.students.length === 0 ? <EmptyState title="Belum ada peserta">Peserta muncul setelah KRS disetujui.</EmptyState> : (
       <div className="table-card">
         <table className="table t-table">
           <thead><tr><th className="t-table-m">NRP</th><th className="t-table-m">Mahasiswa</th><th className="t-table-m">Status</th>{data.canCorrect && <th className="t-table-m" />}</tr></thead>
           <tbody>
-            {data.students.length === 0 && <tr><td colSpan={4} className="empty">Belum ada peserta (KRS disetujui).</td></tr>}
             {data.students.map((s) => (
               <tr key={s.studentId}>
                 <td className="t-mono13">{s.studentIdentity || '-'}</td>
@@ -91,7 +101,7 @@ export default function AttendanceMeetingPage() {
                       <option value="">Belum diisi</option>
                       {ATT_STATUS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </select>
-                  ) : (s.status ? ATT_STATUS.find((o) => o.value === s.status).label : <span className="muted">Alpa (tanpa catatan)</span>)}
+                  ) : (s.status ? <Badge tone={ATT_TONE[s.status]}>{ATT_STATUS.find((o) => o.value === s.status).label}</Badge> : <span className="muted">Alpa (tanpa catatan)</span>)}
                 </td>
                 {data.canCorrect && <td><Button variant="secondary" type="button" onClick={() => setCorrecting({ student: s, status: s.status || 'alpa', reason: '', error: '' })}>Koreksi</Button></td>}
               </tr>
@@ -99,9 +109,10 @@ export default function AttendanceMeetingPage() {
           </tbody>
         </table>
       </div>
+      )}
 
       {(data.canEdit || data.canReopen) && (
-        <div className="toolbar toolbar-wide toolbar-top">
+        <div className="row-actions mt-16">
           {data.canEdit && (
             <>
               <Button variant="secondary" type="button" disabled={busy} onClick={() => markAll('hadir')}>Semua hadir</Button>
@@ -114,7 +125,8 @@ export default function AttendanceMeetingPage() {
         </div>
       )}
       {data.canEdit && showQr && <AttendanceQrPanel meetingId={meetingId} onRecords={mergeRecords} />}
-      {data.canEdit && dirty && <p className="t-caption muted">Simpan perubahan sebelum menutup pertemuan.</p>}
+      {data.canEdit && dirty && <p className="t-caption muted mt-8">Simpan perubahan sebelum menutup pertemuan.</p>}
+      </Card>
 
       {correcting && (
         <Modal

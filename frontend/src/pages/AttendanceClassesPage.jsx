@@ -3,7 +3,7 @@ import { ClipboardText } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, DataTable, PageHeader, Select } from '../components/ui';
+import { Alert, Card, DataTable, PageHeader, Select } from '../components/ui';
 import { scheduleText } from './scheduleShared';
 
 /** Daftar kelas untuk presensi: Dosen kelas yang diampu; Staf dan Admin semua kelas (Staf Prodi prodinya). */
@@ -56,13 +56,15 @@ export default function AttendanceClassesPage() {
         subtitle={isDosen ? 'Buka pertemuan selama jam kuliah, isi presensi, lalu tutup.' : 'Pantau presensi kelas. Koreksi setelah terkunci oleh Staf Akademik.'}
       />
       {error && <Alert>{error}</Alert>}
-      <div className="toolbar">
-        <Select
-          label="Periode" value={periodId}
-          onChange={(e) => { setLoading(true); setPeriodId(e.target.value); }}
-          options={periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}` }))}
-        />
-      </div>
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Select
+            label="Periode" value={periodId}
+            onChange={(e) => { setLoading(true); setPeriodId(e.target.value); }}
+            options={periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}` }))}
+          />
+        </div>
+      </Card>
       <DataTable columns={columns} rows={rows} loading={loading} empty="Tidak ada kelas pada periode ini." />
     </>
   );

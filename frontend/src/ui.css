@@ -174,8 +174,14 @@ h1, h2, p { margin: 0; }
 .comment-item.is-lecturer { background: var(--primary-50); }
 .push-end { margin-left: auto; }
 
+/* Presensi dosen (Q2a) */
+.filter-flush { margin-bottom: 0; }
+.mt-16 { margin-top: var(--space-16); }
+.rekap-note { margin-bottom: var(--space-12); }
+.qr-panel .skeleton { margin: 0 auto; }
+
 /* Tabel */
-.table-card { background: var(--neutral-surface); border: 1px solid var(--neutral-border); border-radius: var(--radius-8); overflow: hidden; }
+.table-card { background: var(--neutral-surface); border: 1px solid var(--neutral-border); border-radius: var(--radius-8); overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; }
 .table th { background: var(--neutral-subtle); text-align: left; padding: var(--space-12) var(--space-16);
   border-bottom: 1px solid var(--neutral-border-strong); color: var(--neutral-text-muted); }

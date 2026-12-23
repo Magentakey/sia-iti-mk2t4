@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Alert, PageHeader } from '../components/ui';
+import { Alert, Card, PageHeader, Skeleton } from '../components/ui';
 
 /** Tujuan link QR presensi. Identitas dari akun yang login; hasilnya langsung ditampilkan. */
 export default function AttendanceScanPage() {
@@ -20,9 +20,11 @@ export default function AttendanceScanPage() {
   return (
     <>
       <PageHeader title="Presensi QR" subtitle={result?.title || ''} />
-      {!result && <p className="t-body">Mencatat kehadiran...</p>}
-      {result && <Alert tone={result.ok ? 'success' : undefined}>{result.message}</Alert>}
-      <p className="t-body"><Link to="/presensi">Lihat kehadiran saya</Link></p>
+      <Card>
+        {!result && <div className="stack" role="status" aria-label="Mencatat kehadiran"><Skeleton width="60%" /><span className="t-body muted">Mencatat kehadiran...</span></div>}
+        {result && <Alert tone={result.ok ? 'success' : undefined}>{result.message}</Alert>}
+        <Link className="link-btn" to="/presensi">Lihat kehadiran saya</Link>
+      </Card>
     </>
   );
 }

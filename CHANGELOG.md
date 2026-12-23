@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.93.0 · UI Q2a: presensi dosen dan kelas saya
+- Tampilan saja; endpoint, izin, dan aturan tidak berubah.
+- `AttendanceClassPage`: `breadcrumb`, tiga `StatTile` (pertemuan selesai, peserta, ditahan) dari rekap yang sudah ada, "Pertemuan" dan "Rekap kehadiran" menjadi `Tabs`, form ganti jadwal di `Modal` dengan tombol Batal; skeleton saat memuat. Tombol "Tambah pertemuan" menjadi sekunder.
+- `AttendanceMeetingPage`: `breadcrumb`, daftar hadir dalam `Card`, status baca-saja memakai `Badge`, skeleton dan `EmptyState`.
+- `AttendanceClassesPage`, `TeachingClassesPage`: filter periode dalam `Card`; gaya inline dihapus.
+- `AttendanceScanPage`, `AttendanceQrPanel`: tampilan memuat.
+- `ui.css`: tabel lebar kini bisa digulir mendatar di dalam `.table-card` (berlaku untuk semua tabel).
+
 ### 24/12/2026 · v1.92.0 · UI Q1b: detail pertemuan, log pengumpulan, pengajuan, berkas bukti
 - Tampilan saja; endpoint, izin, dan aturan tidak berubah (paket Q1, selesai).
 - `MeetingModal`: 20 gaya inline dan 1 hex cadangan dihapus; info pertemuan memakai `.kv-grid`, form ganti jadwal memakai `.form-cols` dengan `Input`/`Select`, komentar memakai kelas `.comment-list`; skeleton saat memuat; `EmptyState` bila belum ada komentar. Selagi form ganti jadwal terbuka, tombol "Kirim" komentar menjadi sekunder.
