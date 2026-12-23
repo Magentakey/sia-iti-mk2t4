@@ -335,3 +335,11 @@ a.btn { text-decoration: none; }
 .invoice-pay { margin-bottom: var(--space-16); }
 .transfer-info { margin-bottom: var(--space-16); }
 .qris-box { display: flex; flex-direction: column; align-items: center; }
+
+/* Q4b: keuangan staf */
+.stat-compact { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-12); margin-bottom: 0; }
+.form-span { grid-column: 1 / -1; }
+.rate-row { display: grid; grid-template-columns: 2fr 1fr auto; gap: var(--space-12); align-items: end; }
+.rate-row .input { width: 100%; box-sizing: border-box; }
+.summary-note { margin-bottom: var(--space-12); }
+@media (max-width: 600px) { .rate-row { grid-template-columns: 1fr; } }

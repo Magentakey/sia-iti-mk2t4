@@ -26,7 +26,7 @@ export function BillingSummaryTable() {
     <>
       {error && <Alert>{error}</Alert>}
       {data && !data.period && <Alert tone="warning">Belum ada periode akademik aktif.</Alert>}
-      {data?.period && <p className="t-body muted">Periode {data.period.label}. Kelompok kurang dari {data.minGroup} tagihan disamarkan untuk Pimpinan.</p>}
+      {data?.period && <p className="t-body muted summary-note">Periode {data.period.label}. Kelompok kurang dari {data.minGroup} tagihan disamarkan untuk Pimpinan.</p>}
       <DataTable columns={columns} rows={(data?.programs || []).map((p) => ({ ...p, id: p.studyProgramId }))} loading={!data && !error} empty="Belum ada data." />
     </>
   );

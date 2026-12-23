@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
-import { Alert, Badge, Button, DataTable, Modal, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Field, Modal, Select } from '../components/ui';
 import { PROOF_STATUS, downloadFile, fmtRp } from './billingShared';
 import { firstErrors } from './gradeShared';
 
@@ -54,22 +54,22 @@ export default function BillingProofsTab() {
 
   return (
     <>
-      <div className="toolbar">
-        <Select label="Status" value={status} options={FILTER} onChange={(e) => setStatus(e.target.value)} />
-      </div>
+      <Card subtitle="Menerima bukti mencatat pembayaran (metode transfer) sebesar nominal di bukti. Periksa mutasi rekening dulu; nominal tidak boleh melebihi sisa tagihan." title="Bukti transfer">
+        <div className="filter-grid filter-flush">
+          <Select label="Status" value={status} options={FILTER} onChange={(e) => setStatus(e.target.value)} />
+        </div>
+      </Card>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <p className="t-caption muted">Menerima bukti mencatat pembayaran (metode transfer) sebesar nominal di bukti. Periksa mutasi rekening dulu; nominal tidak boleh melebihi sisa tagihan.</p>
       <DataTable columns={columns} rows={rows} loading={loading} empty="Tidak ada bukti transfer." />
       {reject && (
         <Modal title={`Tolak bukti ${reject.row.studentName}`} onClose={() => setReject(null)}>
           <form className="form-grid" noValidate onSubmit={submitReject}>
             {reject.error && <Alert>{reject.error}</Alert>}
-            <div>
-              <label className="t-body-m" htmlFor="proof-reject">Alasan penolakan (dibaca mahasiswa)</label>
+            <Field label="Alasan penolakan (dibaca mahasiswa)" id="proof-reject" hint="Minimal 3 karakter.">
               <textarea id="proof-reject" className="input" rows={3} maxLength={500} value={reject.note} onChange={(e) => setReject({ ...reject, note: e.target.value })} />
-            </div>
-            <div className="toolbar">
+            </Field>
+            <div className="row-actions">
               <Button type="submit" disabled={reject.saving || reject.note.trim().length < 3}>Tolak bukti</Button>
               <Button variant="secondary" type="button" onClick={() => setReject(null)}>Batal</Button>
             </div>

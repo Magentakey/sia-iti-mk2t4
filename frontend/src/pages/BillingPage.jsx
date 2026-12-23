@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Eye, Plus, Trash } from '@phosphor-icons/react';
 import { api } from '../api';
 import RefSelect from '../components/RefSelect';
-import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Input, Modal, PageHeader, Select, Skeleton, StatTile, Tabs } from '../components/ui';
 import BillingInstallments from './BillingInstallments';
 import BillingProofsTab from './BillingProofsTab';
 import { BillingSummaryTable } from './BillingSummary';
@@ -27,11 +27,7 @@ export default function BillingPage() {
   return (
     <>
       <PageHeader title="Tagihan dan pembayaran" subtitle="Tarif per prodi dan periode, tagihan mahasiswa, pencatatan pembayaran, dan dispensasi KRS." />
-      <div className="toolbar" role="tablist">
-        {TABS.map(([k, label]) => (
-          <Button key={k} role="tab" aria-selected={tab === k} variant={tab === k ? 'primary' : 'secondary'} onClick={() => setTab(k)}>{label}</Button>
-        ))}
-      </div>
+      <Tabs tabs={TABS.map(([key, label]) => ({ key, label }))} active={tab} onChange={setTab} />
       {tab === 'tagihan' && <InvoicesTab />}
       {tab === 'bukti' && <BillingProofsTab />}
       {tab === 'tarif' && <RatesTab />}
@@ -123,7 +119,8 @@ function InvoicesTab() {
     <>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="toolbar toolbar-wide">
+      <Card title="Tagihan mahasiswa" actions={<Button icon={Plus} onClick={() => setBulk({ studyProgramId: '', periodId: '', error: '', saving: false })}>Buat dan terbitkan</Button>}>
+        <div className="filter-grid filter-flush">
         <RefSelect label="Periode" {...PERIOD} value={f.periodId} onChange={(e) => { setPage(1); setF({ ...f, periodId: e.target.value }); }} placeholder="Semua periode" />
         <RefSelect label="Program studi" {...PRODI} value={f.studyProgramId} onChange={(e) => { setPage(1); setF({ ...f, studyProgramId: e.target.value }); }} placeholder="Semua prodi" />
         <Select label="Status" value={f.status} onChange={(e) => { setPage(1); setF({ ...f, status: e.target.value }); }}
@@ -131,8 +128,8 @@ function InvoicesTab() {
         <Select label="Pembayaran" value={f.paymentStatus} onChange={(e) => { setPage(1); setF({ ...f, paymentStatus: e.target.value }); }}
           options={[{ value: '', label: 'Semua' }, ...Object.entries(PAY_STATE).map(([value, [label]]) => ({ value, label }))]} />
         <Input label="Cari mahasiswa" value={f.q} onChange={(e) => { setPage(1); setF({ ...f, q: e.target.value }); }} />
-        <Button icon={Plus} onClick={() => setBulk({ studyProgramId: '', periodId: '', error: '', saving: false })}>Buat dan terbitkan</Button>
-      </div>
+        </div>
+      </Card>
       <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Belum ada tagihan." />
 
       {bulk && (
@@ -160,16 +157,30 @@ function InvoicesTab() {
           footer={<Button variant="secondary" type="button" onClick={() => setDetail(null)}>Tutup</Button>}>
           <div className="form-grid">
             {detail.error && <Alert>{detail.error}</Alert>}
-            <p className="t-body">
-              {inv.periodLabel} · <Badge tone={INVOICE_STATUS[inv.status][1]}>{INVOICE_STATUS[inv.status][0]}</Badge>{' '}
+            <div className="row-actions">
+              <span className="t-body-m">{inv.periodLabel}</span>
+              <Badge tone={INVOICE_STATUS[inv.status][1]}>{INVOICE_STATUS[inv.status][0]}</Badge>
               {inv.state && <Badge tone={PAY_STATE[inv.state][1]}>{PAY_STATE[inv.state][0]}</Badge>}
-            </p>
-            <p className="t-body muted">Total {fmtRp(inv.total)} · terbayar {fmtRp(inv.paid)} · sisa {fmtRp(inv.remaining)}{inv.waiverId && ' · ada dispensasi KRS'}</p>
+              {inv.waiverId && <Badge tone="info">Ada dispensasi KRS</Badge>}
+            </div>
+            <div className="stat-grid stat-compact">
+              <StatTile text label="Total" value={fmtRp(inv.total)} />
+              <StatTile text label="Terbayar" value={fmtRp(inv.paid)} />
+              <StatTile text label="Sisa" value={fmtRp(inv.remaining)} />
+            </div>
             {inv.cancelReason && <Alert tone="warning">Dibatalkan: {inv.cancelReason}</Alert>}
-            <DataTable columns={[{ key: 'name', header: 'Komponen' }, { key: 'amount', header: 'Jumlah', num: true, render: (r) => fmtRp(r.amount) }]}
-              rows={inv.items.map((it, i) => ({ ...it, id: `i${i}` }))} />
-            <BillingInstallments rows={inv.installments} />
-            <DataTable
+            <Tabs
+              tabs={[{ key: 'rincian', label: 'Rincian' }, { key: 'cicilan', label: 'Cicilan' }, { key: 'bayar', label: 'Pembayaran' }]}
+              active={detail.tab || 'rincian'} onChange={(tab) => setDetail({ ...detail, tab })}
+            />
+            {(detail.tab || 'rincian') === 'rincian' && (
+              <DataTable columns={[{ key: 'name', header: 'Komponen' }, { key: 'amount', header: 'Jumlah', num: true, render: (r) => fmtRp(r.amount) }]}
+                rows={inv.items.map((it, i) => ({ ...it, id: `i${i}` }))} />
+            )}
+            {detail.tab === 'cicilan' && (inv.installments?.length
+              ? <BillingInstallments rows={inv.installments} heading={false} />
+              : <EmptyState title="Belum ada rencana cicilan" />)}
+            {detail.tab === 'bayar' && <DataTable
               columns={[
                 { key: 'paidAt', header: 'Tanggal' },
                 { key: 'kind', header: 'Jenis', render: (r) => (r.kind === 'bayar' ? 'Pembayaran' : 'Pembalikan') },
@@ -179,10 +190,10 @@ function InvoicesTab() {
                 { key: '_act', header: '', render: (r) => (r.reversible ? <button className="icon-btn" onClick={() => setDetail({ ...detail, reverse: { id: r.id, reason: '' }, error: '' })} aria-label={`Balik pembayaran ${r.reference}`}><Trash size={18} /></button> : null) },
               ]}
               rows={inv.payments} empty="Belum ada pembayaran."
-            />
+            />}
 
             {inv.status === 'terbit' && !detail.pay && !detail.plan && !detail.reverse && !detail.cancel && !detail.waiver && (
-              <div className="toolbar">
+              <div className="row-actions">
                 {inv.remaining > 0 && <Button onClick={() => setDetail({ ...detail, pay: { amount: String(inv.remaining), paidAt: todayIso(), method: 'transfer', reference: '', note: '' }, error: '' })}>Catat pembayaran</Button>}
                 {inv.remaining > 0 && <Button variant="secondary" onClick={() => setDetail({ ...detail, plan: { count: '3', firstDueDate: todayIso(), intervalDays: '30' }, error: '' })}>{inv.installments?.length ? 'Ganti cicilan' : 'Atur cicilan'}</Button>}
                 {inv.installments?.some((c) => c.state === 'terlambat' && !c.feeAmount) && <Button variant="secondary" disabled={detail.saving} onClick={() => act(`/billing/invoices/${inv.id}/late-fees`, {}, 'Denda diterapkan.', {})}>Terapkan denda</Button>}
@@ -193,14 +204,14 @@ function InvoicesTab() {
             )}
 
             {detail.plan && (
-              <form className="form-grid" noValidate onSubmit={(e) => {
+              <form className="form-cols" noValidate onSubmit={(e) => {
                 e.preventDefault();
                 act(`/billing/invoices/${inv.id}/installments`, { count: Number(detail.plan.count), firstDueDate: detail.plan.firstDueDate, intervalDays: Number(detail.plan.intervalDays) }, 'Rencana cicilan disimpan.', { plan: null });
               }}>
                 <Input label="Jumlah cicilan" type="number" min="2" max="6" value={detail.plan.count} onChange={(e) => setDetail({ ...detail, plan: { ...detail.plan, count: e.target.value } })} hint="2 sampai 6. Sisa tagihan dibagi rata." />
                 <Input label="Jatuh tempo pertama" type="date" min={todayIso()} value={detail.plan.firstDueDate} onChange={(e) => setDetail({ ...detail, plan: { ...detail.plan, firstDueDate: e.target.value } })} />
                 <Input label="Jarak antar cicilan (hari)" type="number" min="7" max="120" value={detail.plan.intervalDays} onChange={(e) => setDetail({ ...detail, plan: { ...detail.plan, intervalDays: e.target.value } })} />
-                <div className="toolbar">
+                <div className="row-actions form-span">
                   <Button type="submit" disabled={detail.saving}>{detail.saving ? 'Menyimpan...' : 'Simpan cicilan'}</Button>
                   <Button variant="secondary" type="button" onClick={() => setDetail({ ...detail, plan: null })}>Batal</Button>
                 </div>
@@ -208,7 +219,7 @@ function InvoicesTab() {
             )}
 
             {detail.pay && (
-              <form className="form-grid" noValidate onSubmit={(e) => {
+              <form className="form-cols" noValidate onSubmit={(e) => {
                 e.preventDefault();
                 act(`/billing/invoices/${inv.id}/payments`, { amount: Number(detail.pay.amount), paidAt: detail.pay.paidAt, method: detail.pay.method, reference: detail.pay.reference.trim(), note: detail.pay.note.trim() || undefined }, 'Pembayaran dicatat.', { pay: null });
               }}>
@@ -217,7 +228,7 @@ function InvoicesTab() {
                 <Select label="Metode" value={detail.pay.method} options={METHOD_OPTIONS} onChange={(e) => setDetail({ ...detail, pay: { ...detail.pay, method: e.target.value } })} />
                 <Input label="Nomor bukti" value={detail.pay.reference} onChange={(e) => setDetail({ ...detail, pay: { ...detail.pay, reference: e.target.value } })} hint="Wajib dan unik, misalnya nomor referensi transfer." />
                 <Input label="Catatan (opsional)" value={detail.pay.note} onChange={(e) => setDetail({ ...detail, pay: { ...detail.pay, note: e.target.value } })} />
-                <div className="toolbar">
+                <div className="row-actions form-span">
                   <Button type="submit" disabled={detail.saving}>{detail.saving ? 'Menyimpan...' : 'Simpan pembayaran'}</Button>
                   <Button variant="secondary" type="button" onClick={() => setDetail({ ...detail, pay: null })}>Batal</Button>
                 </div>
@@ -241,11 +252,10 @@ function InvoicesTab() {
                       .catch((err) => setDetail((d) => ({ ...d, error: firstErrors(err).reason || err.message })));
                   } else act(cfg.path, body, cfg.ok, { reverse: null, cancel: null });
                 }}>
-                  <div>
-                    <label className="t-body-m" htmlFor="billing-reason">{cfg.label}</label>
+                  <Field label={cfg.label} id="billing-reason" hint="Minimal 5 karakter.">
                     <textarea id="billing-reason" className="input" rows={3} maxLength={500} value={reason} onChange={(e) => setDetail({ ...detail, [kind]: { ...detail[kind], reason: e.target.value } })} />
-                  </div>
-                  <div className="toolbar">
+                  </Field>
+                  <div className="row-actions">
                     <Button type="submit" disabled={detail.saving || reason.trim().length < 5}>{cfg.btn}</Button>
                     <Button variant="secondary" type="button" onClick={() => setDetail({ ...detail, reverse: null, cancel: null, waiver: null })}>Batal</Button>
                   </div>
@@ -265,14 +275,17 @@ function RatesTab() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
+  const [loadedFor, setLoadedFor] = useState('');
   const ready = sel.studyProgramId && sel.periodId;
+  const loading = ready && loadedFor !== `${sel.studyProgramId}:${sel.periodId}`;
 
   useEffect(() => {
     if (!ready) return undefined;
     let cancelled = false;
     api(`/billing/rates?studyProgramId=${sel.studyProgramId}&periodId=${sel.periodId}`)
       .then((res) => { if (!cancelled) setItems(res.data.map((r) => ({ name: r.name, amount: String(r.amount) }))); })
-      .catch((err) => { if (!cancelled) setError(err.message); });
+      .catch((err) => { if (!cancelled) setError(err.message); })
+      .finally(() => { if (!cancelled) setLoadedFor(`${sel.studyProgramId}:${sel.periodId}`); });
     return () => { cancelled = true; };
   }, [ready, sel.studyProgramId, sel.periodId]);
 
@@ -294,25 +307,33 @@ function RatesTab() {
     <>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="toolbar toolbar-wide">
-        <RefSelect label="Program studi" {...PRODI} value={sel.studyProgramId} onChange={(e) => { setItems([]); setSel({ ...sel, studyProgramId: e.target.value }); }} />
-        <RefSelect label="Periode" {...PERIOD} value={sel.periodId} onChange={(e) => { setItems([]); setSel({ ...sel, periodId: e.target.value }); }} />
-      </div>
-      {ready && (
-        <div className="form-grid">
-          {items.map((it, i) => (
-            <div key={i} className="toolbar">
-              <Input label="Komponen" value={it.name} onChange={(e) => set(i, { name: e.target.value })} />
-              <Input label="Jumlah (Rp)" type="number" min="1" value={it.amount} onChange={(e) => set(i, { amount: e.target.value })} />
-              <Button variant="secondary" type="button" onClick={() => setItems(items.filter((_, j) => j !== i))}>Hapus</Button>
-            </div>
-          ))}
-          <div className="toolbar">
-            <Button variant="secondary" icon={Plus} disabled={items.length >= 10} onClick={() => setItems([...items, { name: '', amount: '' }])}>Tambah komponen</Button>
-            <Button disabled={saving || items.length === 0} onClick={save}>{saving ? 'Menyimpan...' : 'Simpan tarif'}</Button>
-          </div>
-          <p className="t-body muted">Total per mahasiswa: {fmtRp(total)}</p>
+      <Card>
+        <div className="filter-grid filter-flush">
+          <RefSelect label="Program studi" {...PRODI} value={sel.studyProgramId} onChange={(e) => { setItems([]); setError(''); setNotice(''); setLoadedFor(''); setSel({ ...sel, studyProgramId: e.target.value }); }} />
+          <RefSelect label="Periode" {...PERIOD} value={sel.periodId} onChange={(e) => { setItems([]); setError(''); setNotice(''); setLoadedFor(''); setSel({ ...sel, periodId: e.target.value }); }} />
         </div>
+      </Card>
+      {!ready && <EmptyState title="Pilih program studi dan periode">Komponen tarif tampil setelah keduanya dipilih.</EmptyState>}
+      {ready && (
+        <Card title="Komponen tarif" subtitle="Maksimal 10 komponen.">
+          {loading ? <Skeleton width="100%" height={120} /> : (
+            <div className="form-grid">
+              {items.length === 0 && <EmptyState title="Belum ada komponen tarif">Tambahkan komponen, lalu simpan.</EmptyState>}
+              {items.map((it, i) => (
+                <div key={i} className="rate-row">
+                  <Input label="Komponen" value={it.name} onChange={(e) => set(i, { name: e.target.value })} />
+                  <Input label="Jumlah (Rp)" type="number" min="1" value={it.amount} onChange={(e) => set(i, { amount: e.target.value })} />
+                  <Button variant="secondary" type="button" onClick={() => setItems(items.filter((_, j) => j !== i))}>Hapus</Button>
+                </div>
+              ))}
+              <p className="t-body-m">Total per mahasiswa: {fmtRp(total)}</p>
+              <div className="card-foot">
+                <Button variant="secondary" icon={Plus} disabled={items.length >= 10} onClick={() => setItems([...items, { name: '', amount: '' }])}>Tambah komponen</Button>
+                <Button disabled={saving || items.length === 0} onClick={save}>{saving ? 'Menyimpan...' : 'Simpan tarif'}</Button>
+              </div>
+            </div>
+          )}
+        </Card>
       )}
     </>
   );

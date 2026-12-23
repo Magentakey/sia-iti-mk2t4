@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.98.0 · UI Q4b: keuangan sisi Staf Keuangan
+- Tampilan saja; endpoint, izin, dan aturan tagihan tidak berubah (paket Q4 selesai).
+- `BillingPage`: tab memakai `Tabs`; filter dalam `Card`; rincian tagihan memakai `StatTile` dan tab Rincian, Cicilan, Pembayaran; tab Tarif punya keadaan memuat dan kosong.
+- `BillingProofsTab`: filter dan keterangan dalam `Card`; alasan penolakan memakai `Field`.
+- `BillingSummary`: jarak keterangan periode dirapikan.
+
 ### 24/12/2026 · v1.97.0 · UI Q4a: tagihan mahasiswa dan status pembayaran
 - Tampilan saja; endpoint, izin, dan aturan tagihan tidak berubah.
 - `BillingMinePage`: tiap tagihan menampilkan `StatTile` (total, terbayar, sisa) dan `Tabs` (Rincian, Cicilan, Pembayaran, Bukti transfer); skeleton dan `EmptyState`; dialog transfer memakai `.kv-grid` dan `Field` dengan tombol di kaki dialog; gaya inline dihapus.
