@@ -2,15 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle, XCircle } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, Badge, Button, DataTable, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Modal, PageHeader, Select, Skeleton } from '../components/ui';
 import { fmtDate, firstErrors, GENERIC_STATUS, Textarea, usePaged } from './recordsShared';
 
 function Checks({ req }) {
   return (
-    <ul style={{ listStyle: 'none', padding: 0 }}>
+    <ul className="check-list">
       {req.checks.map((c) => (
-        <li key={c.key} style={{ display: 'flex', gap: 'var(--space-8)', alignItems: 'center', marginBottom: 'var(--space-8)' }}>
-          {c.ok ? <CheckCircle size={20} color="var(--success)" weight="fill" /> : <XCircle size={20} color="var(--danger)" weight="fill" />}
+        <li key={c.key}>
+          {c.ok ? <CheckCircle size={20} color="var(--success)" weight="fill" aria-label="Terpenuhi" /> : <XCircle size={20} color="var(--danger)" weight="fill" aria-label="Belum terpenuhi" />}
           <span>{c.label} <span className="muted">(saat ini: {c.value ?? '-'})</span></span>
         </li>
       ))}
@@ -33,9 +33,18 @@ export function GraduationMinePage() {
       <PageHeader title="Yudisium" subtitle="Syarat kelulusan dicek otomatis dari data akademik Anda." />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      {data && <div className="panel"><h2 className="t-h20">Syarat</h2><Checks req={data.requirements} />
-        {!open && <Button disabled={!data.requirements.eligible} onClick={submit}>Ajukan yudisium</Button>}</div>}
-      {r && <p>Pengajuan terakhir: <Badge tone={GENERIC_STATUS[r.status][1]}>{GENERIC_STATUS[r.status][0]}</Badge> {r.note && <span className="muted">{r.note}</span>}</p>}
+      {!data && !error && <Card><Skeleton width="100%" height={160} /></Card>}
+      {r && (
+        <Card title="Pengajuan terakhir" actions={<Badge tone={GENERIC_STATUS[r.status][1]}>{GENERIC_STATUS[r.status][0]}</Badge>}>
+          <p className="t-body muted">{r.note || `Diajukan ${fmtDate(r.createdAt)}`}</p>
+        </Card>
+      )}
+      {data && (
+        <Card title="Syarat">
+          <Checks req={data.requirements} />
+          {!open && <div className="card-foot"><Button disabled={!data.requirements.eligible} onClick={submit}>Ajukan yudisium</Button></div>}
+        </Card>
+      )}
     </>
   );
 }
@@ -64,15 +73,19 @@ export function GraduationManagePage() {
       <PageHeader title="Yudisium" subtitle="Menyetujui yudisium menonaktifkan akun mahasiswa dan mengakhiri penugasan Dosen PA." />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="toolbar toolbar-wide"><Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Semua' }, ...['diajukan', 'disetujui', 'ditolak'].map((v) => ({ value: v, label: GENERIC_STATUS[v][0] }))]} /></div>
-      <DataTable columns={cols} rows={rows} loading={loading} meta={meta} onPage={setPage} />
+      <Card>
+        <div className="filter-grid filter-flush"><Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Semua' }, ...['diajukan', 'disetujui', 'ditolak'].map((v) => ({ value: v, label: GENERIC_STATUS[v][0] }))]} /></div>
+      </Card>
+      <DataTable columns={cols} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Tidak ada pengajuan yudisium." />
       {sel && (
         <Modal title={sel.item.studentName} onClose={() => setSel(null)}
           footer={canDecide && sel.item.status === 'diajukan' && <><Button variant="secondary" disabled={sel.saving} onClick={() => act('tolak')}>Tolak</Button><Button disabled={sel.saving} onClick={() => act('setuju')}>Setujui</Button></>}>
+          <div className="form-grid">
           {sel.error && <Alert>{sel.error}</Alert>}
           <p className="t-caption muted">Syarat saat diajukan (dicek ulang server saat disetujui):</p>
           <Checks req={sel.item.requirements} />
           {canDecide && sel.item.status === 'diajukan' && <Textarea label="Catatan (wajib bila menolak)" value={sel.note} onChange={(e) => setSel({ ...sel, note: e.target.value })} />}
+          </div>
         </Modal>
       )}
     </>

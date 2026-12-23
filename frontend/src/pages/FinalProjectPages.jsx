@@ -3,12 +3,12 @@ import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import EvidenceFile from '../components/EvidenceFile';
 import RefSelect from '../components/RefSelect';
-import { Alert, Badge, Button, Input, DataTable, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Input, DataTable, Modal, PageHeader, Select, Skeleton } from '../components/ui';
 import { fmtDate, firstErrors, GENERIC_STATUS, Textarea, usePaged } from './recordsShared';
 
 const ROLE_LABEL = { pembimbing_1: 'Pembimbing 1', pembimbing_2: 'Pembimbing 2', penguji_1: 'Penguji 1', penguji_2: 'Penguji 2' };
 
-function Notes({ project, canWrite, onAdded }) {
+function Notes({ project, canWrite, onAdded, buttonVariant = 'primary' }) {
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
   async function add(e) {
@@ -16,27 +16,32 @@ function Notes({ project, canWrite, onAdded }) {
     try { await api(`/final-projects/${project.id}/notes`, { method: 'POST', body: { body: body.trim() } }); setBody(''); onAdded(); } catch (err) { setError(firstErrors(err).body || err.message); }
   }
   return (
-    <div className="panel">
-      <h2 className="t-h20">Catatan bimbingan</h2>
-      {error && <Alert>{error}</Alert>}
-      {project.notes.length === 0 && <p className="muted">Belum ada catatan.</p>}
-      <div className="chat">{project.notes.map((n) => <div className="bubble" key={n.id}><div className="t-caption muted">{n.authorName} · {fmtDate(n.createdAt)}</div>{n.body}</div>)}</div>
-      {canWrite && <form className="form-grid" onSubmit={add}><Textarea label="Catatan baru" value={body} maxLength={1500} onChange={(e) => setBody(e.target.value)} /><div><Button type="submit">Simpan catatan</Button></div></form>}
-    </div>
+    <Card title="Catatan bimbingan">
+      <div className="form-grid">
+        {error && <Alert>{error}</Alert>}
+        {project.notes.length === 0
+          ? <EmptyState title="Belum ada catatan bimbingan" />
+          : <div className="chat">{project.notes.map((n) => <div className="bubble" key={n.id}><div className="t-caption muted">{n.authorName} · {fmtDate(n.createdAt)}</div>{n.body}</div>)}</div>}
+        {canWrite && <form className="form-grid" onSubmit={add}><Textarea label="Catatan baru" value={body} maxLength={1500} onChange={(e) => setBody(e.target.value)} /><div><Button type="submit" variant={buttonVariant}>Simpan catatan</Button></div></form>}
+      </div>
+    </Card>
   );
 }
 
 function ProjectView({ p }) {
+  const facts = [
+    ...p.staff.map((s) => [ROLE_LABEL[s.role], s.lecturerName]),
+    ...(p.defenseAt ? [['Sidang', fmtDate(p.defenseAt)], ['Ruang sidang', p.defenseRoom]] : []),
+    ...(p.finalLetter ? [['Nilai akhir', `${p.finalScore} (${p.finalLetter})`]] : []),
+  ];
   return (
-    <div className="panel">
-      <h2 className="t-h20">{p.title}</h2>
-      <Badge tone={GENERIC_STATUS[p.status][1]}>{GENERIC_STATUS[p.status][0]}</Badge>
-      <p style={{ whiteSpace: 'pre-wrap' }}>{p.abstract}</p>
-      {p.note && <p className="muted">Catatan: {p.note}</p>}
-      {p.staff.length > 0 && <ul>{p.staff.map((s) => <li key={s.role}>{ROLE_LABEL[s.role]}: {s.lecturerName}</li>)}</ul>}
-      {p.defenseAt && <p>Sidang: {fmtDate(p.defenseAt)} · Ruang {p.defenseRoom}</p>}
-      {p.finalLetter && <p>Nilai akhir: {p.finalScore} ({p.finalLetter})</p>}
-    </div>
+    <Card title={p.title} actions={<Badge tone={GENERIC_STATUS[p.status][1]}>{GENERIC_STATUS[p.status][0]}</Badge>}>
+      <p className="t-body pre-wrap">{p.abstract}</p>
+      {p.note && <p className="t-body muted">Catatan: {p.note}</p>}
+      {facts.length > 0 && (
+        <dl className="kv-grid">{facts.map(([label, value]) => <div key={label}><dt className="t-caption muted">{label}</dt><dd>{value || '-'}</dd></div>)}</dl>
+      )}
+    </Card>
   );
 }
 
@@ -58,23 +63,23 @@ export function FinalProjectMinePage() {
     <>
       <PageHeader title="Tugas akhir" subtitle={data ? `SKS lulus ${data.passedCredits}; syarat mengajukan ${data.minCredits}. Poin SKKM ${data.points} dari minimal ${data.minPoints}.` : ''} />
       {error && <Alert>{error}</Alert>}
+      {!data && !error && <Card><Skeleton width="100%" height={160} /></Card>}
       {p && <ProjectView p={p} />}
       {p && (
-        <div className="panel">
-          <h2 className="t-h20">Berkas proposal atau naskah</h2>
-          <p className="t-caption muted">PDF, JPG, atau PNG, maksimal 5 MB. Bisa diganti sampai hasil sidang keluar.</p>
+        <Card title="Berkas proposal atau naskah" subtitle="PDF, JPG, atau PNG, maksimal 5 MB. Bisa diganti sampai hasil sidang keluar.">
           <EvidenceFile path={`/final-projects/${p.id}`} file={p.file} canEdit={!['lulus', 'tidak_lulus'].includes(p.status)} onChanged={load} onError={setError} />
-        </div>
+        </Card>
       )}
       {p && ['disetujui', 'sidang_terjadwal'].includes(p.status) && <Notes project={p} canWrite onAdded={load} />}
       {p && p.status === 'tidak_lulus' && <Alert tone="warning">Anda belum lulus sidang. Staf Prodi akan menjadwalkan ulang.</Alert>}
       {data && (!p || p.status === 'ditolak') && (
-        <form className="panel form-grid" onSubmit={submit}>
-          <h2 className="t-h20">{p ? 'Ajukan ulang proposal' : 'Ajukan proposal'}</h2>
+        <Card title={p ? 'Ajukan ulang proposal' : 'Ajukan proposal'}>
+        <form className="form-grid" onSubmit={submit}>
           <Input label="Judul" value={form.title} error={errors.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <Textarea label="Abstrak" value={form.abstract} error={errors.abstract} onChange={(e) => setForm({ ...form, abstract: e.target.value })} />
           <div><Button type="submit">Ajukan</Button></div>
         </form>
+        </Card>
       )}
     </>
   );
@@ -113,19 +118,23 @@ export function FinalProjectsManagePage() {
       <PageHeader title="Tugas akhir mahasiswa" subtitle={user.role === 'dosen' ? 'TA yang Anda bimbing atau uji.' : 'Proposal, pembimbing, sidang, dan hasil.'} />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="toolbar toolbar-wide">
-        <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Semua' }, ...Object.keys(GENERIC_STATUS).filter((k) => ['diajukan', 'ditolak', 'disetujui', 'sidang_terjadwal', 'lulus', 'tidak_lulus'].includes(k)).map((v) => ({ value: v, label: GENERIC_STATUS[v][0] }))]} />
-        <Input label="Cari" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nama atau NIM" />
-      </div>
-      <DataTable columns={cols} rows={rows} loading={loading} meta={meta} onPage={setPage} />
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Semua' }, ...Object.keys(GENERIC_STATUS).filter((k) => ['diajukan', 'ditolak', 'disetujui', 'sidang_terjadwal', 'lulus', 'tidak_lulus'].includes(k)).map((v) => ({ value: v, label: GENERIC_STATUS[v][0] }))]} />
+          <Input label="Cari" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nama atau NIM" />
+        </div>
+      </Card>
+      <DataTable columns={cols} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Tidak ada tugas akhir yang cocok." />
       {sel && (
         <Modal wide title={p ? `${p.studentName}` : 'Tugas akhir'} onClose={() => setSel(null)}>
           {sel.error && <Alert>{sel.error}</Alert>}
+          {!p && !sel.error && <Skeleton width="100%" height={160} />}
           {p && (
             <>
               <ProjectView p={p} />
               {manage && p.status === 'diajukan' && (
-                <div className="panel form-grid">
+                <Card title="Keputusan proposal">
+                <div className="form-grid">
                   <RefSelect label="Pembimbing 1" endpoint="/lecturers" optionLabel={(o) => o.name} value={f.s1 || ''} onChange={(e) => setF({ s1: e.target.value })} searchable />
                   <RefSelect label="Pembimbing 2 (opsional)" endpoint="/lecturers" optionLabel={(o) => o.name} value={f.s2 || ''} onChange={(e) => setF({ s2: e.target.value })} searchable />
                   <Textarea label="Catatan (wajib bila menolak)" value={f.note || ''} onChange={(e) => setF({ note: e.target.value })} />
@@ -134,28 +143,31 @@ export function FinalProjectsManagePage() {
                     <Button disabled={sel.saving} onClick={() => call('decision', { decision: 'setuju', supervisor_1: f.s1 || undefined, supervisor_2: f.s2 || undefined, note: f.note || undefined }, 'Proposal disetujui.')}>Setujui</Button>
                   </div>
                 </div>
+                </Card>
               )}
               {manage && ['disetujui', 'sidang_terjadwal', 'tidak_lulus'].includes(p.status) && (
-                <div className="panel form-grid">
-                  <h2 className="t-h20">{p.status === 'tidak_lulus' ? 'Jadwalkan ulang sidang' : 'Jadwal sidang'}</h2>
+                <Card title={p.status === 'tidak_lulus' ? 'Jadwalkan ulang sidang' : 'Jadwal sidang'}>
+                <div className="form-grid">
                   <div className="form-cols">
                     <Input label="Waktu sidang" type="datetime-local" value={f.at || ''} onChange={(e) => setF({ at: e.target.value })} />
                     <Input label="Ruang" value={f.room || ''} onChange={(e) => setF({ room: e.target.value })} />
                     <RefSelect label="Penguji 1" endpoint="/lecturers" optionLabel={(o) => o.name} value={f.e1 || ''} onChange={(e) => setF({ e1: e.target.value })} searchable />
                     <RefSelect label="Penguji 2 (opsional)" endpoint="/lecturers" optionLabel={(o) => o.name} value={f.e2 || ''} onChange={(e) => setF({ e2: e.target.value })} searchable />
                   </div>
-                  <div><Button disabled={sel.saving} onClick={() => call('schedule', { defense_at: (f.at || '').replace('T', ' '), defense_room: f.room, examiner_1: f.e1 || undefined, examiner_2: f.e2 || undefined }, 'Sidang dijadwalkan.')}>Jadwalkan</Button></div>
+                  <div><Button variant={p.status === 'sidang_terjadwal' ? 'secondary' : 'primary'} disabled={sel.saving} onClick={() => call('schedule', { defense_at: (f.at || '').replace('T', ' '), defense_room: f.room, examiner_1: f.e1 || undefined, examiner_2: f.e2 || undefined }, 'Sidang dijadwalkan.')}>Jadwalkan</Button></div>
                 </div>
+                </Card>
               )}
               {manage && p.status === 'sidang_terjadwal' && (
-                <div className="panel form-grid">
-                  <h2 className="t-h20">Hasil sidang</h2>
+                <Card title="Hasil sidang">
+                <div className="form-grid">
                   <Input label="Nilai akhir (0–100)" value={f.score || ''} onChange={(e) => setF({ score: e.target.value })} />
                   <div><Button disabled={sel.saving} onClick={() => call('result', { score: Number(String(f.score).replace(',', '.')) }, 'Hasil sidang tersimpan.')}>Simpan hasil</Button></div>
                 </div>
+                </Card>
               )}
-              {p.file && <div className="panel"><h2 className="t-h20">Berkas proposal atau naskah</h2><EvidenceFile path={`/final-projects/${p.id}`} file={p.file} onError={(m) => setSel((x) => ({ ...x, error: m }))} /></div>}
-              {['disetujui', 'sidang_terjadwal'].includes(p.status) || p.notes.length > 0 ? <Notes project={p} canWrite={Boolean(isAdvisor) && ['disetujui', 'sidang_terjadwal'].includes(p.status)} onAdded={() => open(p.id)} /> : null}
+              {p.file && <Card title="Berkas proposal atau naskah"><EvidenceFile path={`/final-projects/${p.id}`} file={p.file} onError={(m) => setSel((x) => ({ ...x, error: m }))} /></Card>}
+              {['disetujui', 'sidang_terjadwal'].includes(p.status) || p.notes.length > 0 ? <Notes project={p} buttonVariant="secondary" canWrite={Boolean(isAdvisor) && ['disetujui', 'sidang_terjadwal'].includes(p.status)} onAdded={() => open(p.id)} /> : null}
             </>
           )}
         </Modal>

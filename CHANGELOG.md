@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.100.0 · UI Q5b: tugas akhir dan yudisium
+- Tampilan saja; endpoint, izin, dan aturan tidak berubah.
+- `FinalProjectPages`: bagian memakai `Card`, rincian memakai `.kv-grid`, filter dalam `Card`, keadaan memuat dan kosong; gaya inline dihapus.
+- `GraduationPages`: daftar syarat memakai `.check-list`, filter dalam `Card`, keadaan memuat; gaya inline dihapus.
+
 ### 24/12/2026 · v1.99.0 · UI Q5a: SKKM dan biodata
 - Tampilan saja; endpoint, izin, dan aturan tidak berubah.
 - `ActivitiesPage`: ringkasan poin memakai `StatTile` dan `.progress`; filter dalam `Card`; rincian di dialog memakai `.kv-grid`; `SkpiPage` (cetak) tidak diubah.
