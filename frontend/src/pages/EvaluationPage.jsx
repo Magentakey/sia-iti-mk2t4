@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Alert, Badge, Button, DataTable, Modal, PageHeader } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, EmptyState, Modal, PageHeader, Skeleton, StatTile } from '../components/ui';
 import { firstErrors, Textarea } from './recordsShared';
 
 /** EDOM mahasiswa. Nilai kelas tertahan sampai kuesioner diisi. Kontrak: /evaluations/mine, POST /evaluations/{classId}. */
@@ -44,7 +44,7 @@ export function EvaluationMinePage() {
           {form.error && <Alert>{form.error}</Alert>}
           <form onSubmit={submit}>
             {data.questions.map((q) => (
-              <fieldset key={q.key} style={{ border: 0, padding: 0, marginBottom: 'var(--space-16)' }}>
+              <fieldset key={q.key} className="likert">
                 <legend className="t-body-m">{q.text}</legend>
                 <div className="row-actions">
                   {[1, 2, 3, 4, 5].map((n) => (
@@ -72,14 +72,18 @@ export function EvaluationResultPage() {
     <>
       <PageHeader title="Hasil evaluasi dosen" subtitle={d ? `${d.courseName} ${d.className} · ${d.lecturerName} · ${d.period || ''}` : ''} />
       {error && <Alert>{error}</Alert>}
+      {!d && !error && <Card><Skeleton width="100%" height={160} /></Card>}
       {d && (
         <>
-          <p>Responden: {d.respondents} dari {d.participants} peserta.</p>
+          <div className="stat-grid">
+            <StatTile label="Responden" value={d.respondents} hint={`Dari ${d.participants} peserta`} />
+          </div>
           {!d.shown ? <Alert tone="warning">Hasil baru ditampilkan setelah minimal {d.minRespondents} responden, supaya jawaban tetap anonim.</Alert> : (
             <>
               <DataTable columns={[{ key: 'text', header: 'Pertanyaan' }, { key: 'average', header: 'Rata-rata (1–5)', num: true }]} rows={d.questions.map((q) => ({ ...q, id: q.key }))} />
-              <div className="panel"><h2 className="t-h20">Komentar</h2>
-                {d.comments.length ? <ul>{d.comments.map((c, i) => <li key={i}>{c}</li>)}</ul> : <p className="muted">Tidak ada komentar.</p>}</div>
+              <Card title="Komentar">
+                {d.comments.length ? <ul className="t-body">{d.comments.map((c, i) => <li key={i}>{c}</li>)}</ul> : <EmptyState title="Tidak ada komentar" />}
+              </Card>
             </>
           )}
         </>

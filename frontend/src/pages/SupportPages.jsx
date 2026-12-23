@@ -3,7 +3,7 @@ import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import EvidenceFile from '../components/EvidenceFile';
 import RefSelect from '../components/RefSelect';
-import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 import { fmtDay, firstErrors, GENERIC_STATUS, Textarea, usePaged } from './recordsShared';
 
 const TYPES = [{ value: 'kkn', label: 'KKN' }, { value: 'kp', label: 'Kerja Praktik (KP)' }, { value: 'pkl', label: 'PKL' }, { value: 'pkm', label: 'PKM' }];
@@ -40,7 +40,8 @@ export function SupportMinePage() {
       <PageHeader title="Kegiatan pendukung" subtitle="KKN, Kerja Praktik, PKL, dan PKM. Satu kegiatan berjalan per jenis." />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <form className="panel" onSubmit={submit}>
+      <Card title="Pengajuan baru">
+      <form onSubmit={submit}>
         <div className="form-cols">
           <Select label="Jenis" value={form.type} options={TYPES} error={errors.type} onChange={set('type')} />
           <Input label="Judul kegiatan" value={form.title} error={errors.title} onChange={set('title')} />
@@ -48,9 +49,10 @@ export function SupportMinePage() {
           <Input label="Mulai" type="date" value={form.start_date} error={errors.start_date} onChange={set('start_date')} />
           <Input label="Selesai" type="date" value={form.end_date} error={errors.end_date} onChange={set('end_date')} />
         </div>
-        <div style={{ marginTop: 'var(--space-16)' }}><Button type="submit">Ajukan</Button></div>
+        <div className="card-foot"><Button type="submit">Ajukan</Button></div>
       </form>
-      <DataTable columns={cols} rows={rows || []} loading={!rows && !error} />
+      </Card>
+      <DataTable columns={cols} rows={rows || []} loading={!rows && !error} empty="Belum ada kegiatan pendukung." />
     </>
   );
 }
@@ -90,16 +92,19 @@ export function SupportManagePage() {
       <PageHeader title="Kegiatan pendukung mahasiswa" subtitle={canManage ? 'Setujui pengajuan dan tunjuk Dosen pembimbing.' : 'Kegiatan yang Anda bimbing.'} />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="toolbar toolbar-wide">
-        <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Semua' }, ...['diajukan', 'disetujui', 'selesai', 'ditolak'].map((v) => ({ value: v, label: GENERIC_STATUS[v][0] }))]} />
-        <Select label="Jenis" value={type} onChange={(e) => setType(e.target.value)} options={[{ value: '', label: 'Semua' }, ...TYPES]} />
-      </div>
-      <DataTable columns={cols} rows={rows} loading={loading} meta={meta} onPage={setPage} />
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Semua' }, ...['diajukan', 'disetujui', 'selesai', 'ditolak'].map((v) => ({ value: v, label: GENERIC_STATUS[v][0] }))]} />
+          <Select label="Jenis" value={type} onChange={(e) => setType(e.target.value)} options={[{ value: '', label: 'Semua' }, ...TYPES]} />
+        </div>
+      </Card>
+      <DataTable columns={cols} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Tidak ada kegiatan yang cocok." />
       {sel && (
         <Modal title={`${TYPE_LABEL[sel.item.type]} · ${sel.item.studentName}`} onClose={() => setSel(null)}
           footer={canManage && (sel.item.status === 'diajukan'
             ? <><Button variant="secondary" disabled={sel.saving} onClick={() => decide('tolak')}>Tolak</Button><Button disabled={sel.saving} onClick={() => decide('setuju')}>Setujui</Button></>
             : sel.item.status === 'disetujui' && <><Button variant="secondary" disabled={sel.saving} onClick={() => revoke('tolak')}>Batalkan dan tolak</Button><Button variant="secondary" disabled={sel.saving} onClick={() => revoke('kembalikan')}>Kembalikan ke diajukan</Button><Button disabled={sel.saving} onClick={complete}>Tandai selesai</Button></>)}>
+          <div className="form-grid">
           {sel.error && <Alert>{sel.error}</Alert>}
           <p>{sel.item.title} di {sel.item.institution}<br />{fmtDay(sel.item.startDate)} s.d. {fmtDay(sel.item.endDate)}</p>
           <EvidenceFile path={`/support-activities/${sel.item.id}`} file={sel.item.file} onError={(m) => setSel((x) => ({ ...x, error: m }))} />
@@ -110,6 +115,7 @@ export function SupportManagePage() {
               <Textarea label="Catatan (wajib bila menolak)" value={sel.note} onChange={(e) => setSel({ ...sel, note: e.target.value })} />
             </>
           )}
+          </div>
         </Modal>
       )}
     </>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, Badge, Button, DataTable, PageHeader } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, EmptyState, PageHeader, Skeleton } from '../components/ui';
 import { fmtDate, GENERIC_STATUS, Textarea } from './recordsShared';
 
 function Thread({ messages, onSend, disabled }) {
@@ -20,7 +20,7 @@ function Thread({ messages, onSend, disabled }) {
   return (
     <>
       <div className="chat" aria-live="polite">
-        {messages.length === 0 && <span className="muted">Belum ada pesan.</span>}
+        {messages.length === 0 && <EmptyState title="Belum ada pesan" />}
         {messages.map((m) => (
           <div key={m.id} className={`bubble ${m.mine ? 'mine' : ''}`}>
             <div className="t-caption muted">{m.mine ? 'Saya' : m.authorName} · {fmtDate(m.createdAt)}</div>
@@ -54,11 +54,14 @@ function StudentSide() {
     <>
       <PageHeader title="Konsultasi Dosen PA" subtitle={data?.advisor ? `Dosen PA Anda: ${data.advisor.name}` : 'Anda belum memiliki Dosen PA.'} />
       {error && <Alert>{error}</Alert>}
+      {!data && !error && <Card><Skeleton width="100%" height={200} /></Card>}
       {data && (
-        <>
-          {data.krsStatus && <p>Status KRS: <Badge tone={GENERIC_STATUS[data.krsStatus]?.[1] || 'neutral'}>{GENERIC_STATUS[data.krsStatus]?.[0] || data.krsStatus}</Badge></p>}
+        <Card
+          title="Percakapan"
+          actions={data.krsStatus && <span className="t-caption muted">Status KRS <Badge tone={GENERIC_STATUS[data.krsStatus]?.[1] || 'neutral'}>{GENERIC_STATUS[data.krsStatus]?.[0] || data.krsStatus}</Badge></span>}
+        >
           <Thread messages={data.messages} onSend={send} disabled={!data.advisor} />
-        </>
+        </Card>
       )}
     </>
   );
@@ -87,12 +90,13 @@ function AdvisorSide() {
       {error && <Alert>{error}</Alert>}
       <DataTable columns={cols} rows={list.map((r) => ({ ...r, id: r.studentId }))} loading={loading} empty="Belum ada mahasiswa bimbingan." />
       {sel && (
-        <div className="panel">
-          <h2 className="t-h20">{sel.student.identity} {sel.student.name}</h2>
-          {sel.krsStatus && <p>Status KRS: {GENERIC_STATUS[sel.krsStatus]?.[0] || sel.krsStatus}</p>}
-          {sel.skkm && <p>Poin SKKM: {sel.skkm.points} dari minimal {sel.skkm.minPoints} ({sel.skkm.met ? 'terpenuhi' : `kurang ${sel.skkm.remaining}`}).</p>}
-          <Thread messages={sel.messages} onSend={send} />
-        </div>
+        <Card title={`${sel.student.identity || ''} ${sel.student.name}`}>
+          <dl className="kv-grid advisory-facts">
+            {sel.krsStatus && <div><dt className="t-caption muted">Status KRS</dt><dd>{GENERIC_STATUS[sel.krsStatus]?.[0] || sel.krsStatus}</dd></div>}
+            {sel.skkm && <div><dt className="t-caption muted">Poin SKKM</dt><dd>{sel.skkm.points} dari minimal {sel.skkm.minPoints} ({sel.skkm.met ? 'terpenuhi' : `kurang ${sel.skkm.remaining}`})</dd></div>}
+          </dl>
+          <Thread key={sel.student.id} messages={sel.messages} onSend={send} />
+        </Card>
       )}
     </>
   );

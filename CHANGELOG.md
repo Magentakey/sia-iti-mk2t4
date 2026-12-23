@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.101.0 · UI Q5c: evaluasi, status semester, registrasi, kegiatan pendukung, Dosen PA
+- Tampilan saja; endpoint, izin, dan aturan tidak berubah (paket Q5 selesai).
+- `EvaluationPage`, `StatusSemesterPage`, `SupportPages`: form dan bagian dalam `Card`, keadaan memuat dan kosong; gaya inline dihapus.
+- `RegistrationPage`, `AdvisorPage`, `SupportPages`: filter dalam `Card`.
+- `AdvisoryPage`: percakapan dalam `Card`; isian pesan dikosongkan saat berpindah mahasiswa.
+
 ### 24/12/2026 · v1.100.0 · UI Q5b: tugas akhir dan yudisium
 - Tampilan saja; endpoint, izin, dan aturan tidak berubah.
 - `FinalProjectPages`: bagian memakai `Card`, rincian memakai `.kv-grid`, filter dalam `Card`, keadaan memuat dan kosong; gaya inline dihapus.

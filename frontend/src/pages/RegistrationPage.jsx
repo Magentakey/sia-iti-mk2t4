@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
-import { Alert, Badge, DataTable, Input, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Card, DataTable, Input, PageHeader, Select } from '../components/ui';
 import { REGISTRATION_REASON, REGISTRATION_STATUS } from './billingShared';
 
 /** Daftar registrasi ulang periode aktif untuk Staf Akademik (tanpa nominal). Kontrak: GET /registration. */
@@ -48,13 +48,15 @@ export default function RegistrationPage() {
     <>
       <PageHeader title="Registrasi ulang" subtitle="Status periode aktif. Mahasiswa otomatis terdaftar setelah tagihan lunas atau mendapat dispensasi." />
       {error && <Alert>{error}</Alert>}
-      <div className="toolbar">
-        <Select label="Status" value={filter.status} onChange={change('status')}
-          options={Object.entries(REGISTRATION_STATUS).map(([value, [label]]) => ({ value, label }))} />
-        <Select label="Program studi" value={filter.studyProgramId} onChange={change('studyProgramId')}
-          options={[{ value: '', label: 'Semua prodi' }, ...programs.map((p) => ({ value: p.id, label: p.name }))]} />
-        <Input label="Cari mahasiswa" value={filter.q} onChange={change('q')} />
-      </div>
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Select label="Status" value={filter.status} onChange={change('status')}
+            options={Object.entries(REGISTRATION_STATUS).map(([value, [label]]) => ({ value, label }))} />
+          <Select label="Program studi" value={filter.studyProgramId} onChange={change('studyProgramId')}
+            options={[{ value: '', label: 'Semua prodi' }, ...programs.map((p) => ({ value: p.id, label: p.name }))]} />
+          <Input label="Cari mahasiswa" value={filter.q} onChange={change('q')} />
+        </div>
+      </Card>
       <DataTable columns={columns} rows={rows.map((r) => ({ ...r, id: r.studentId }))} loading={loading} meta={meta} onPage={setPage} empty="Tidak ada mahasiswa pada status ini." />
     </>
   );

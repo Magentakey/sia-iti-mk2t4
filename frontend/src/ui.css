@@ -353,3 +353,8 @@ a.btn { text-decoration: none; }
 .check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-8); }
 .check-list li { display: flex; gap: var(--space-8); align-items: center; }
 .check-list svg { flex: none; }
+
+/* Q5c: layanan dan Dosen PA */
+.likert { border: 0; padding: 0; margin: 0 0 var(--space-16); }
+.filter-second { margin-top: var(--space-12); }
+.advisory-facts { margin-bottom: var(--space-16); }

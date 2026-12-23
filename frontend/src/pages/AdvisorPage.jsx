@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { MagnifyingGlass, UserMinus, UserPlus } from '@phosphor-icons/react';
+import { UserMinus, UserPlus } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import RefSelect from '../components/RefSelect';
-import { Alert, Badge, Button, DataTable, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 
 const PER_PAGE = 10;
 const MANAGE_ROLES = ['staf_akademik', 'staf_prodi']; // Admin hanya membaca
@@ -87,7 +87,7 @@ export default function AdvisorPage() {
     ...(canManage ? [{
       key: '_act', header: '',
       render: (r) => (
-        <>
+        <div className="row-actions">
           <button className="icon-btn" onClick={() => setAssigning({ student: r, lecturerId: r.advisorId || '', error: '', saving: false })}
             aria-label={`${r.advisorId ? 'Ganti' : 'Tetapkan'} Dosen PA ${r.name}`}>
             <UserPlus size={18} />
@@ -97,7 +97,7 @@ export default function AdvisorPage() {
               <UserMinus size={18} />
             </button>
           )}
-        </>
+        </div>
       ),
     }] : []),
   ];
@@ -105,14 +105,12 @@ export default function AdvisorPage() {
   return (
     <>
       <PageHeader title="Dosen PA" subtitle={canManage ? 'Tetapkan Dosen PA untuk tiap mahasiswa aktif.' : 'Daftar Dosen PA tiap mahasiswa aktif.'} />
-      <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(q.trim()); }}>
-        <div className="input-wrap grow">
-          <MagnifyingGlass size={18} className="input-lead" aria-hidden="true" />
-          <input className="input has-lead" placeholder="Cari nama atau NRP..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari" />
-        </div>
-        <Button variant="secondary" type="submit">Cari</Button>
+      <Card>
+      <form className="filter-grid filter-flush" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(q.trim()); }}>
+        <Input label="Cari mahasiswa" placeholder="Nama atau NRP" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="filter-actions"><Button variant="secondary" type="submit">Cari</Button></div>
       </form>
-      <div className="toolbar">
+      <div className="filter-grid filter-flush filter-second">
         <Select
           label="Status Dosen PA" value={advisor}
           onChange={(e) => { setPage(1); setAdvisor(e.target.value); }}
@@ -126,6 +124,7 @@ export default function AdvisorPage() {
           />
         )}
       </div>
+      </Card>
       {error && <Alert>{error}</Alert>}
       <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Tidak ada mahasiswa." />
 
