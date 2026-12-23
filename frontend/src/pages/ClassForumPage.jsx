@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { ClassComments } from '../components/ClassComments';
-import { Alert, Button, Input, PageHeader, Select } from '../components/ui';
+import { Alert, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton } from '../components/ui';
 import { Textarea } from './recordsShared';
 
 const when = (iso) => new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' });
@@ -77,31 +77,31 @@ export default function ClassForumPage() {
       {classes && !classes.period && <Alert tone="info">Belum ada periode aktif.</Alert>}
       {classes?.period && options.length === 0 && <Alert tone="info">{isLecturer ? 'Anda belum mengampu kelas pada periode ini.' : 'Belum ada kelas dengan KRS yang disetujui pada periode ini.'}</Alert>}
       {options.length > 0 && (
-        <div style={{ display: 'grid', gap: 16 }}>
+        <div className="stack-lg">
           <Select label="Kelas" value={classId} options={options} onChange={(e) => { setPosts(null); setParams({ classId: e.target.value }); }} />
           {isLecturer && (
-            <form onSubmit={create} className="panel" style={{ display: 'grid', gap: 8 }}>
-              <h2 className="t-h16">Topik baru</h2>
+            <Card title="Topik baru">
+              <form onSubmit={create} className="form-grid">
               <Input label="Judul" value={form.title} maxLength={150} error={errors.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
               <Textarea label="Isi" value={form.body} maxLength={2000} error={errors.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />
               <div><Button type="submit" disabled={sending || !form.title.trim() || !form.body.trim()}>{sending ? 'Menyimpan...' : 'Terbitkan topik'}</Button></div>
-            </form>
+              </form>
+            </Card>
           )}
-          {posts?.length === 0 && <p className="t-caption muted">Belum ada topik di kelas ini.</p>}
+          {posts === null && <Card><Skeleton width="50%" /><br /><Skeleton width="80%" /></Card>}
+          {posts?.length === 0 && <EmptyState title="Belum ada topik di kelas ini" />}
           {posts?.map((p) => (
-            <article key={p.id} className="panel" style={{ display: 'grid', gap: 8 }}>
-              <div>
-                <h2 className="t-h16">{p.title}</h2>
-                <span className="t-caption muted">{p.authorName} · {when(p.createdAt)} WIB</span>
-              </div>
-              <div className="t-body" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{p.body}</div>
+            <Card key={p.id} title={p.title} subtitle={`${p.authorName} · ${when(p.createdAt)} WIB`}>
+              <div className="stack">
+              <div className="t-body pre-wrap">{p.body}</div>
               <ClassComments path={`/class-forum/${p.id}/comments`} initialCount={p.commentCount} />
               {isLecturer && (
                 <div>
                   <button className="icon-btn" onClick={() => remove(p)} aria-label={`Hapus topik ${p.title}`}><Trash size={18} /></button>
                 </div>
               )}
-            </article>
+              </div>
+            </Card>
           ))}
         </div>
       )}

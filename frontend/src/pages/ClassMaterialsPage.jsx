@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DownloadSimple, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { AssignmentSubmissions } from '../components/AssignmentSubmissions';
 import { ClassComments } from '../components/ClassComments';
-import { Alert, Badge, Button, Field, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Select, Skeleton } from '../components/ui';
 import { firstErrors, Textarea } from './recordsShared';
 
 const KIND_OPTIONS = [{ value: 'materi', label: 'Materi' }, { value: 'tugas', label: 'Tugas' }];
@@ -77,17 +77,17 @@ function Filters({ filters, classes }) {
 function Item({ m, actions, manage }) {
   const [err, setErr] = useState('');
   return (
-    <div className="panel">
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+    <Card>
+      <div className="item-head">
         <Badge tone={m.kind === 'tugas' ? 'warning' : 'neutral'}>{m.kind === 'tugas' ? 'Tugas' : 'Materi'}</Badge>
-        <h2 className="t-h20" style={{ margin: 0 }}>{m.title}</h2>
+        <h2 className="t-h20">{m.title}</h2>
       </div>
       <div className="t-caption muted">
         {m.meetingNumber ? `Pertemuan ${m.meetingNumber} · ` : 'Belum terkait pertemuan · '}
         {m.courseCode ? `${m.courseCode} ${m.courseName} kelas ${m.className} · ` : ''}Diposting {wib(m.createdAt)}
         {m.dueAt ? ` · Tenggat ${wib(m.dueAt)} WIB` : ''}
       </div>
-      {m.body && <p className="t-body" style={{ whiteSpace: 'pre-wrap' }}>{m.body}</p>}
+      {m.body && <p className="t-body pre-wrap">{m.body}</p>}
       {m.url && <p className="t-body"><a href={m.url} target="_blank" rel="noopener noreferrer">{m.url}</a></p>}
       {m.file && (
         <p className="t-body">
@@ -100,7 +100,7 @@ function Item({ m, actions, manage }) {
       {m.kind === 'tugas' && <AssignmentSubmissions task={m} manage={manage} />}
       <ClassComments itemId={m.id} initialCount={m.commentCount} />
       {actions}
-    </div>
+    </Card>
   );
 }
 
@@ -174,16 +174,18 @@ export function ClassMaterialsManagePage() {
       <PageHeader
         title={info ? `Materi dan tugas ${info.courseCode} kelas ${info.name}` : 'Materi dan tugas'}
         subtitle={info?.courseName}
+        breadcrumb={[{ label: 'Beranda', to: '/' }, { label: 'Kelas saya', to: '/kelas-saya' }, { label: 'Materi dan tugas' }]}
         actions={<Button icon={Plus} disabled={meetings.length === 0} onClick={() => { setNotice(''); setForm({ ...blank, meetingId: meetings.find((x) => String(x.number) === filters.no)?.id || '', kind: filters.jenis || 'materi' }); }}>Tambah</Button>}
       />
-      <p className="t-body"><Link to="/kelas-saya">Kembali ke Kelas saya</Link></p>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      {loading && <p className="muted">Memuat…</p>}
-      {!loading && meetings.length === 0 && <p className="muted">Kelas ini belum punya pertemuan. Materi dan tugas baru bisa ditambah setelah jadwalnya ada.</p>}
-      {!loading && rows.length === 0 && !error && <p className="muted">Belum ada materi atau tugas.</p>}
-      <Filters filters={filters} />
-      {!loading && rows.length > 0 && !rows.some(filters.match) && <p className="muted">Tidak ada yang cocok dengan filter.</p>}
+      {loading && <Card><Skeleton width="50%" /><br /><Skeleton width="80%" /></Card>}
+      {!loading && meetings.length === 0 && (
+        <EmptyState title="Kelas ini belum punya pertemuan">Materi dan tugas baru bisa ditambah setelah jadwalnya ada.</EmptyState>
+      )}
+      {!loading && meetings.length > 0 && rows.length === 0 && !error && <EmptyState title="Belum ada materi atau tugas" />}
+      <Card><Filters filters={filters} /></Card>
+      {!loading && rows.length > 0 && !rows.some(filters.match) && <EmptyState title="Tidak ada yang cocok dengan filter" />}
       {rows.filter(filters.match).map((m) => (
         <Item key={m.id} m={m} manage actions={(
           <div className="row-actions">
@@ -214,7 +216,7 @@ export function ClassMaterialsManagePage() {
                 setForm({ ...form, file: f, removeFile: false, errors: { ...form.errors, file: undefined } });
               }} />
               {form.id && form.fileInfo && !form.file && (
-                <label className="t-caption" style={{ display: 'block', marginTop: 4 }}>
+                <label className="t-caption check-line">
                   <input type="checkbox" checked={form.removeFile} onChange={(e) => setForm({ ...form, removeFile: e.target.checked })} />{' '}
                   Hapus berkas saat ini ({form.fileInfo.name})
                 </label>
@@ -226,8 +228,8 @@ export function ClassMaterialsManagePage() {
             {form.kind === 'tugas' && (
               <label className="t-body">
                 Bobot tugas (0-10){' '}
-                <input className="input" type="number" min="0" max="10" step="1" placeholder="0 = tidak dinilai" style={{ width: 150 }} value={form.weight ?? ''} onChange={(e) => setForm({ ...form, weight: e.target.value })} />
-                <span className="t-caption muted" style={{ display: 'block' }}>
+                <input className="input weight-input" type="number" min="0" max="10" step="1" placeholder="0 = tidak dinilai" value={form.weight ?? ''} onChange={(e) => setForm({ ...form, weight: e.target.value })} />
+                <span className="t-caption muted block">
                   {Number(form.weight) > 0 ? 'Tugas ini masuk perhitungan nilai komponen tugas.' : 'Bobot 0: tugas ini tidak masuk perhitungan nilai komponen tugas.'}
                 </span>
               </label>
@@ -259,13 +261,15 @@ export function ClassMaterialsMinePage() {
     <>
       <PageHeader title="Materi dan tugas" subtitle={data?.period ? `Periode ${data.period.label}. Dari kelas yang KRS-nya sudah disetujui.` : 'Dari kelas yang KRS-nya sudah disetujui.'} />
       {error && <Alert>{error}</Alert>}
-      {!data && !error && <p className="muted">Memuat…</p>}
-      {data && !data.period && <p className="muted">Belum ada periode aktif.</p>}
-      {data?.period && data.items.length === 0 && <p className="muted">Belum ada materi atau tugas dari dosen.</p>}
+      {!data && !error && <Card><Skeleton width="50%" /><br /><Skeleton width="80%" /></Card>}
+      {data && !data.period && <EmptyState title="Belum ada periode aktif" />}
+      {data?.period && data.items.length === 0 && <EmptyState title="Belum ada materi atau tugas dari dosen" />}
       {data?.items.length > 0 && (
-        <Filters filters={filters} classes={[...new Map(data.items.map((m) => [m.classId, { value: m.classId, label: `${m.courseCode} ${m.courseName} kelas ${m.className}` }])).values()]} />
+        <Card>
+          <Filters filters={filters} classes={[...new Map(data.items.map((m) => [m.classId, { value: m.classId, label: `${m.courseCode} ${m.courseName} kelas ${m.className}` }])).values()]} />
+        </Card>
       )}
-      {data?.items.length > 0 && !data.items.some(filters.match) && <p className="muted">Tidak ada yang cocok dengan filter.</p>}
+      {data?.items.length > 0 && !data.items.some(filters.match) && <EmptyState title="Tidak ada yang cocok dengan filter" />}
       {data?.items.filter(filters.match).map((m) => <Item key={m.id} m={m} />)}
     </>
   );

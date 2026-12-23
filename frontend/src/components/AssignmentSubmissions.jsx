@@ -33,7 +33,7 @@ function Answer({ s, onError }) {
     <>
       <div className="t-caption muted">Dikumpulkan {wib(s.submittedAt)} WIB {s.late && <Badge tone="warning">Terlambat</Badge>}</div>
       {s.body && s.bodyFormat === 'html' && <div className="t-body" dangerouslySetInnerHTML={{ __html: s.body }} />}
-      {s.body && s.bodyFormat !== 'html' && <p className="t-body" style={{ whiteSpace: 'pre-wrap' }}>{s.body}</p>}
+      {s.body && s.bodyFormat !== 'html' && <p className="t-body pre-wrap">{s.body}</p>}
       {s.file && <Button variant="secondary" onClick={() => download(s).catch((e) => onError(e.message))}>Unduh {s.file.name}</Button>}
     </>
   );
@@ -91,7 +91,7 @@ export function AssignmentSubmissions({ task, manage }) {
   const closed = !task.allowLate && new Date(task.dueAt) < new Date();
 
   return (
-    <div style={{ marginTop: 8 }}>
+    <div className="mt-8">
       <Button variant="secondary" onClick={toggle}>{manage ? 'Pengumpulan' : 'Kumpulkan / lihat nilai'}</Button>
       {open && error && <Alert>{error}</Alert>}
       {open && manage && data && (

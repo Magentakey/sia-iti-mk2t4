@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.91.0 · UI Q1a: materi, tugas, komentar, dan forum kelas
+- Tampilan saja; endpoint, izin, dan aturan tidak berubah (acuan: `docs/PANDUAN-LANJUTAN-UI-TANPA-FIGMA.md`, paket Q1).
+- `ClassMaterialsPage` (halaman dosen dan mahasiswa): tiap materi atau tugas menjadi `Card` dengan kepala (lencana jenis dan judul); filter di dalam `Card`; "Kembali ke Kelas saya" diganti `breadcrumb` (Beranda / Kelas saya / Materi dan tugas); teks "Memuat..." menjadi skeleton; keadaan kosong (belum ada pertemuan, belum ada materi, tidak cocok filter, belum ada periode) memakai `EmptyState`. Kasus "belum ada pertemuan" dan "belum ada materi" tidak lagi tampil bersamaan.
+- `ClassForumPage`: form topik baru dan tiap topik memakai `Card`; skeleton saat topik dimuat; `EmptyState` bila belum ada topik.
+- `ClassComments` dan `AssignmentSubmissions`: gaya inline diganti kelas.
+- Semua gaya inline di keempat berkas dihapus (kelas baru di `ui.css`: `.item-head`, `.pre-wrap`, `.stack`, `.stack-lg`, `.mt-8`, `.block`, `.check-line`, `.weight-input`). Lint 0 error (25 peringatan lama), build lulus.
+- Belum dikerjakan di paket ini (Q1b): `MeetingModal`, `AssignmentLogPage`, `SubmissionsPage`, `EvidenceFile(s)`.
+
 ### 24/12/2026 · v1.90.1 · Perbaikan: editor jawaban tugas menjadi ganda setelah "Kirim ulang"
 - Penyebab: `RichEditor` dan `<input type="file">` di `AssignmentSubmissions` memakai `key` yang sama (`submittedAt`) dalam satu induk. Saat `key` berganti setelah kirim ulang, React tidak membuang editor lama, sehingga editor bertambah satu tiap kali kirim ulang (input berkas tetap satu).
 - Perbaikan: `key` dibuat berbeda per elemen (`editor-<waktu>` dan `file-<waktu>`). Diuji dengan reproduksi kecil: sebelum perbaikan tiga kali kirim ulang menghasilkan 4 editor, sesudahnya 1. Perilaku pengumpulan tugas tidak berubah. Lint 0 error (25 peringatan lama), build lulus.

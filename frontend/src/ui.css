@@ -156,6 +156,17 @@ h1, h2, p { margin: 0; }
 .rich-tool { width: auto; padding: 0 var(--space-12); }
 .rich-area { min-height: 160px; height: auto; white-space: pre-wrap; overflow-y: auto; max-height: 420px; }
 
+/* Pembelajaran kelas: materi, tugas, komentar, forum */
+.item-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.item-head h2 { margin: 0; }
+.pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.stack { display: grid; gap: var(--space-8); }
+.stack-lg { display: grid; gap: var(--space-16); }
+.mt-8 { margin-top: var(--space-8); }
+.block { display: block; }
+.check-line { display: block; margin-top: var(--space-4); }
+.weight-input { width: 150px; }
+
 /* Tabel */
 .table-card { background: var(--neutral-surface); border: 1px solid var(--neutral-border); border-radius: var(--radius-8); overflow: hidden; }
 .table { width: 100%; border-collapse: collapse; }

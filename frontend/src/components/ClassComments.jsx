@@ -38,16 +38,16 @@ export function ClassComments({ itemId, initialCount, path }) {
     <div>
       <Button variant="secondary" onClick={toggle} aria-expanded={open}>Komentar ({list ? list.length : initialCount})</Button>
       {open && (
-        <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+        <div className="stack mt-8">
           {error && <Alert>{error}</Alert>}
           {list?.length === 0 && <p className="t-caption muted">Belum ada komentar.</p>}
           {list?.map((c) => (
             <div key={c.id}>
               <strong className="t-body-m">{c.authorName}</strong> {c.authorRole === 'dosen' && <Badge tone="info">Dosen</Badge>} <span className="t-caption muted">{when(c.createdAt)} WIB</span>
-              <div className="t-body" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.body}</div>
+              <div className="t-body pre-wrap">{c.body}</div>
             </div>
           ))}
-          <form onSubmit={send} style={{ display: 'grid', gap: 8 }}>
+          <form onSubmit={send} className="stack">
             <Textarea label="Tulis komentar" value={body} maxLength={1000} onChange={(e) => setBody(e.target.value)} />
             <div><Button type="submit" disabled={sending || !body.trim()}>{sending ? 'Mengirim...' : 'Kirim'}</Button></div>
           </form>
