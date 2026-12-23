@@ -147,7 +147,7 @@ export default function KrsPage() {
         </div>
       </Card>
 
-      <div className="toolbar toolbar-wide">
+      <div className="row-actions page-status">
         {canEdit && (
           <>
             <Button variant="secondary" onClick={() => navigate('/krs/pilih')} disabled={busy}>{classes.length ? 'Perbarui' : 'Pilih mata kuliah'}</Button>

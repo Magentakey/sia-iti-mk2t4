@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import CalendarView from '../components/CalendarView';
 import MeetingModal from '../components/MeetingModal';
-import { Alert, Badge, Button, DataTable, PageHeader } from '../components/ui';
+import { Alert, Badge, DataTable, PageHeader, Tabs } from '../components/ui';
 import { fmtDay } from './attendanceShared';
 import { eventsByDate, rangeFor, todayLocal } from './calendarShared';
 import { KRS_STATUS } from './krsShared';
@@ -24,10 +24,7 @@ export default function JadwalPage() {
   return (
     <>
       <PageHeader title={isStudent ? 'Jadwal kuliah' : 'Jadwal mengajar'} subtitle="Jadwal mingguan kelas dan kalender pembelajaran per pertemuan." />
-      <div className="toolbar" role="tablist">
-        <Button role="tab" aria-selected={tab === 'mingguan'} variant={tab === 'mingguan' ? 'primary' : 'secondary'} onClick={() => setTab('mingguan')}>Jadwal mingguan</Button>
-        <Button role="tab" aria-selected={tab === 'kalender'} variant={tab === 'kalender' ? 'primary' : 'secondary'} onClick={() => setTab('kalender')}>Kalender pembelajaran</Button>
-      </div>
+      <Tabs tabs={[{ key: 'mingguan', label: 'Jadwal mingguan' }, { key: 'kalender', label: 'Kalender pembelajaran' }]} active={tab} onChange={setTab} />
       {tab === 'mingguan' ? <Weekly isStudent={isStudent} /> : <Learning />}
     </>
   );

@@ -229,14 +229,16 @@ export default function CurriculumPage() {
         actions={isWriter && <Button icon={Plus} onClick={openCreate}>Tambah</Button>}
       />
       {!isProdiStaff && (
-        <div className="toolbar toolbar-wide">
+        <Card>
+          <div className="filter-grid filter-flush">
           <Select
             label="Program studi"
             value={programId}
             onChange={(e) => { setPage(1); setProgramId(e.target.value); }}
             options={[{ value: '', label: 'Semua program studi' }, ...programs.map((p) => ({ value: p.id, label: `${p.code} - ${p.name}` }))]}
           />
-        </div>
+          </div>
+        </Card>
       )}
       <Tabs tabs={STATUS_TABS} active={status} onChange={(key) => { setPage(1); setStatus(key); }} />
       {error && <Alert>{error}</Alert>}

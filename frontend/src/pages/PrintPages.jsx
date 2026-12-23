@@ -29,7 +29,7 @@ export function ExamCardPage() {
       {d?.period && (
         <div className="sheet">
           <h1 className="t-h20">KARTU {kind.toUpperCase()}</h1>
-          <p style={{ textAlign: 'center', margin: 0 }}>Periode {d.period.label}</p>
+          <p className="print-period">Periode {d.period.label}</p>
           <p className="ident">Nama: {d.student.name}<br />NIM: {d.student.identity || '-'}<br />Nomor kartu: {d.cardNumber}</p>
           <table>
             <thead><tr><th>No</th><th>Kode</th><th>Mata kuliah</th><th>Kelas</th><th>Dosen</th><th>SKS</th><th>Tanggal</th><th>Jam</th><th>Ruang</th><th>Pengawas</th><th>Presensi</th><th>Keterangan</th></tr></thead>
@@ -69,7 +69,7 @@ export function KrsHistoryPage() {
       {!semesters && !error && <p className="muted">Memuat...</p>}
       {semesters?.length === 0 && <p className="muted">Belum ada KRS.</p>}
       {semesters?.map((s) => (
-        <section key={s.krsId} style={{ marginBottom: 'var(--space-16)' }}>
+        <section key={s.krsId} className="print-section">
           <h2 className="t-h20">{s.periodLabel} <Badge tone={KRS_STATUS[s.status]?.[1]}>{KRS_STATUS[s.status]?.[0] || s.status}</Badge></h2>
           <p className="t-caption muted">{s.classes.length} mata kuliah, {s.totalCredits} SKS</p>
           <DataTable columns={[{ key: 'courseCode', header: 'Kode', mono: true }, { key: 'courseName', header: 'Mata kuliah' }, { key: 'className', header: 'Kelas' }, { key: 'credits', header: 'SKS', num: true }, { key: 'lecturerName', header: 'Dosen' }]}

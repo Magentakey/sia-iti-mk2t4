@@ -365,3 +365,18 @@ a.btn { text-decoration: none; }
 .audit-line { margin: var(--space-4) 0; }
 .report-section { margin-top: var(--space-24); }
 .report-section h2 { margin-bottom: var(--space-12); }
+
+/* Q9: penyisiran akhir */
+.row-end { align-items: flex-end; }
+.print-period { text-align: center; margin: 0; }
+.print-section { margin-bottom: var(--space-16); }
+
+@media (max-width: 720px) {
+  .shell-body { position: relative; }
+  .sidebar { position: absolute; top: 0; bottom: 0; left: 0; z-index: 20; overflow-y: auto; }
+  .sidebar.is-mini { display: none; }
+  .content { padding: var(--space-16); }
+  .page-header { flex-wrap: wrap; }
+  .topbar { gap: var(--space-8); padding: 0 var(--space-8); }
+  .topbar-right { gap: var(--space-8); }
+}

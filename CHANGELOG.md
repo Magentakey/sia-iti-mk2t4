@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.104.0 · UI Q9: penyisiran akhir
+- Endpoint, izin, dan aturan tidak berubah.
+- `AppShell`: di layar sempit (maks. 720 px) menu tertutup sejak awal, tampil menimpa isi saat dibuka, dan menutup setelah dipilih.
+- `KhsPage`, `CurriculumPage`, `KrsReviewPage`: filter dalam `Card`; `JadwalPage` memakai `Tabs`; `KrsPage` tombol aksi memakai `.row-actions`.
+- `PrintPages`: gaya inline statis pindah ke kelas.
+
 ### 24/12/2026 · v1.103.0 · UI Q7: master data, audit log, laporan
 - Tampilan saja; endpoint, izin, dan aturan tidak berubah (paket Q7 selesai).
 - `MasterPage`: pencarian dan filter dalam `Card`; tombol aksi baris tersusun rapi.

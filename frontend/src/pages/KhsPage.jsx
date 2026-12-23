@@ -79,11 +79,15 @@ export default function KhsPage() {
 
       {tab === 'khs' && data && data.semesters.length > 0 && (
         <>
-          <div className="toolbar toolbar-wide no-print">
-            <Select
-              label="Semester" value={periodId} onChange={(e) => setPeriodId(e.target.value)}
-              options={data.semesters.map((s) => ({ value: s.periodId, label: s.label }))}
-            />
+          <div className="no-print">
+            <Card>
+              <div className="filter-grid filter-flush">
+                <Select
+                  label="Semester" value={periodId} onChange={(e) => setPeriodId(e.target.value)}
+                  options={data.semesters.map((s) => ({ value: s.periodId, label: s.label }))}
+                />
+              </div>
+            </Card>
           </div>
           {semester && (
             <>

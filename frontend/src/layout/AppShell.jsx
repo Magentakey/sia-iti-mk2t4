@@ -7,10 +7,13 @@ import DemoSwitcher from '../components/DemoSwitcher';
 import NotificationBell from '../components/NotificationBell';
 import { NAV, ROLE_LABEL } from './nav';
 
+const isNarrow = () => window.matchMedia('(max-width: 720px)').matches;
+
 export default function AppShell() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [mini, setMini] = useState(false);
+  // Di layar sempit menu mulai tertutup dan menutup lagi setelah dipilih.
+  const [mini, setMini] = useState(isNarrow);
   const groups = NAV[user.role] || [{ items: [{ label: 'Beranda', to: '/', icon: List }] }];
 
   async function onLogout() {
@@ -50,7 +53,7 @@ export default function AppShell() {
             <div key={i} className="nav-group">
               {g.title && !mini && <div className="nav-title t-caption">{g.title}</div>}
               {g.items.map(({ label, to, icon: Icon }) => (
-                <NavLink key={to} to={to} end={to === '/'} title={label}
+                <NavLink key={to} to={to} end={to === '/'} title={label} onClick={() => isNarrow() && setMini(true)}
                   className={({ isActive }) => `nav-item t-body-m ${isActive ? 'is-active' : ''}`}>
                   <Icon size={20} aria-hidden="true" />
                   {!mini && <span>{label}</span>}

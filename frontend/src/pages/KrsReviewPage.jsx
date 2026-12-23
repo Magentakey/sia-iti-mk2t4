@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { MagnifyingGlass, Eye } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, Badge, Button, Card, DataTable, Modal, PageHeader, Select, Tabs } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Modal, PageHeader, Select, Tabs, Input } from '../components/ui';
 import { fmtDate, KRS_STATUS } from './krsShared';
 import { fmtScore } from './gradeShared';
 import { scheduleText } from './scheduleShared';
@@ -166,13 +166,12 @@ export default function KrsReviewPage() {
       />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(q.trim()); }}>
-        <div className="input-wrap grow">
-          <MagnifyingGlass size={18} className="input-lead" aria-hidden="true" />
-          <input className="input has-lead" placeholder="Cari nama atau NRP..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari" />
-        </div>
-        <Button variant="secondary" type="submit">Cari</Button>
-      </form>
+      <Card>
+        <form className="filter-grid filter-flush" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(q.trim()); }}>
+          <Input label="Cari mahasiswa" placeholder="Nama atau NRP" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="filter-actions"><Button variant="secondary" type="submit" icon={MagnifyingGlass}>Cari</Button></div>
+        </form>
+      </Card>
       <Tabs tabs={tabs} active={tab} onChange={(key) => { setPage(1); setTab(key); }} />
       <Card>
         <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Tidak ada KRS pada tab ini." />
@@ -212,7 +211,7 @@ export default function KrsReviewPage() {
               <div className="form-grid">
                 <h3 className="t-h16">Override Staf Akademik</h3>
                 <p className="t-caption muted">Boleh melewati jendela KRS, prasyarat, dan kuota penuh. Tidak melewati 24 SKS, bentrok jadwal, atau prodi mahasiswa. Alasan wajib dan tercatat.</p>
-                <div className="toolbar toolbar-wide">
+                <div className="row-actions row-end">
                   <Select
                     label="Tambah kelas" value={detail.addId || ''}
                     onChange={(e) => setDetail({ ...detail, addId: e.target.value })}
@@ -220,7 +219,7 @@ export default function KrsReviewPage() {
                   />
                   <Button type="button" disabled={detail.saving || !detail.addId} onClick={() => override('add', detail.addId)}>Tambah</Button>
                 </div>
-                <div className="toolbar toolbar-wide">
+                <div className="row-actions row-end">
                   {k.classes.length > 1 && k.classes.map((c) => (
                     <Button key={c.id} type="button" variant="secondary" disabled={detail.saving} onClick={() => override('remove', c.id)}>Lepas {c.courseCode}</Button>
                   ))}
