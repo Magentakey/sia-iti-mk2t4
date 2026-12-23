@@ -6,6 +6,10 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.90.1 · Perbaikan: editor jawaban tugas menjadi ganda setelah "Kirim ulang"
+- Penyebab: `RichEditor` dan `<input type="file">` di `AssignmentSubmissions` memakai `key` yang sama (`submittedAt`) dalam satu induk. Saat `key` berganti setelah kirim ulang, React tidak membuang editor lama, sehingga editor bertambah satu tiap kali kirim ulang (input berkas tetap satu).
+- Perbaikan: `key` dibuat berbeda per elemen (`editor-<waktu>` dan `file-<waktu>`). Diuji dengan reproduksi kecil: sebelum perbaikan tiga kali kirim ulang menghasilkan 4 editor, sesudahnya 1. Perilaku pengumpulan tugas tidak berubah. Lint 0 error (25 peringatan lama), build lulus.
+
 ### 24/12/2026 · v1.90.0 · UI Q0: kebersihan fondasi
 - Tampilan saja; perilaku, endpoint, dan izin tidak berubah. Acuan: `docs/PANDUAN-LANJUTAN-UI-TANPA-FIGMA.md` (berkas baru: pola baku dan paket Q0 sampai Q9, memakai sistem desain yang sudah ada tanpa menunggu Figma).
 - `DemoSwitcher`: 9 gaya inline dan 2 hex mentah diganti kelas (`.demo-*`, memakai ulang `.bell` dan `.bell-panel`) dan token.

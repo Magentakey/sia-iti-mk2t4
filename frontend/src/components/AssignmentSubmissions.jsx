@@ -86,6 +86,8 @@ export function AssignmentSubmissions({ task, manage }) {
     setBusy(false);
   }
 
+  // Kunci harus beda per elemen: kunci kembar dalam satu induk membuat editor lama tidak dibuang (editor ganda).
+  const stamp = data?.submittedAt || 'baru';
   const closed = !task.allowLate && new Date(task.dueAt) < new Date();
 
   return (
@@ -105,8 +107,8 @@ export function AssignmentSubmissions({ task, manage }) {
           {!data?.gradedAt && closed && <p className="muted">Tenggat sudah lewat.</p>}
           {!data?.gradedAt && !closed && (
             <>
-              <RichEditor key={data?.submittedAt || 'baru'} initial={toHtml(data)} onChange={setBody} />
-              <input type="file" key={data?.submittedAt || 'baru'} accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.txt,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+              <RichEditor key={`editor-${stamp}`} initial={toHtml(data)} onChange={setBody} />
+              <input type="file" key={`file-${stamp}`} accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.txt,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] || null)} />
               <Button disabled={busy} onClick={submit}>{data ? 'Kirim ulang' : 'Kumpulkan'}</Button>
             </>
           )}
