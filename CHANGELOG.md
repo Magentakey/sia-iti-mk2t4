@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.110.0 · Pindah akun demo untuk data versi 2
+- Daftar pindah akun memuat stafprodi02, prodiXX, kaprodi dan kaprodiXX, serta dosen06 sampai dosen08 dan dosensi.
+- Perbaikan: kaprodi prodi lain tidak lagi menjadi Dosen PA (BR-16).
+- Perbaikan: akun dosen07 sebelumnya tidak terbentuk karena tertimpa dosen08.
+
 ### 24/12/2026 · v1.109.0 · Data demo versi 2 untuk semua prodi
 - Tiap prodi punya akun `prodiXX`, lima mahasiswa dengan Dosen PA, jadwal, KRS, nilai, presensi, SKKM, surat, dan tugas akhir. Sistem Informasi ditambahkan dengan 12 mata kuliah contoh.
 - Teknik Informatika: akun dosen03 sampai dosen08, tugas kelas, forum, UTS/UAS, konsultasi, dan antrean layanan.

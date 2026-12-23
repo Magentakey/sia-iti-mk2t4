@@ -28,6 +28,12 @@ class SkDemoSeederTest extends TestCase
         foreach (['prodiSI', 'prodiTK', 'mhsmn01', 'dosen03', 'dosen08'] as $username) {
             $this->assertDatabaseHas('users', ['username' => $username]);
         }
+        $heads = StudyProgram::whereNotNull('head_id')->pluck('head_id');
+        $this->assertSame(0, AdvisorAssignment::whereNull('ended_at')->whereIn('lecturer_id', $heads)->count());
+        foreach (config('demo.accounts_v2') as $username) {
+            $this->assertDatabaseHas('users', ['username' => $username]);
+        }
+        $this->assertSame(User::where('username', 'kaprodiSI')->value('id'), StudyProgram::where('code', 'SI')->value('head_id'));
         $tk = User::where('username', 'mhstk02')->value('id');
         foreach (['student_activities', 'letter_requests', 'final_projects', 'class_grades'] as $table) {
             $this->assertDatabaseHas($table, ['student_id' => $tk]);

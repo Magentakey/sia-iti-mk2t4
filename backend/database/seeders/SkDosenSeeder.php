@@ -81,8 +81,27 @@ class SkDosenSeeder extends Seeder
         $teaches = fn (string $course) => collect($data['classes'])->firstWhere('course', $byName[$course])['lecturer'];
         $demo = [$teaches('Manajemen Proyek TI') => 'dosen01', $teaches('Ethical Hacking') => 'dosen02', $teaches('Penulisan Ilmiah') => 'kaprodi',
             $teaches('Computational Thinking') => 'dosen03', $teaches('Pemrograman Dasar') => 'dosen04', $teaches('Malware Analysis') => 'dosen05',
-            $teaches('Proyek Teknologi Informasi') => 'dosen06', $teaches('Basis Data') => 'dosen07', $teaches('Sistem Operasi') => 'dosen08'];
+            $teaches('Proyek Teknologi Informasi') => 'dosen06', $teaches('Statistika') => 'dosen07', $teaches('Sistem Operasi') => 'dosen08'];
         $demoCode = array_search('dosen01', $demo, true);
+
+        // Kaprodi prodi lain (akun kaprodiXX): pengampu terbanyak yang memang berprodi di situ.
+        $home = [];
+        foreach ($load as $p => $byLecturer) {
+            foreach ($byLecturer as $code => $count) {
+                if (! isset($home[$code]) || $count > $load[$home[$code]][$code]) {
+                    $home[$code] = $p;
+                }
+            }
+        }
+        $heads = [];
+        foreach ($load as $p => $byLecturer) {
+            arsort($byLecturer);
+            $own = array_filter($byLecturer, fn ($code) => $home[$code] === $p && ! isset($demo[$code]), ARRAY_FILTER_USE_KEY);
+            if ($p !== 'TI' && $own !== []) {
+                $heads[$p] = array_key_first($own);
+                $demo[$heads[$p]] = "kaprodi{$p}";
+            }
+        }
 
         $lecturers = [];
         foreach (array_unique(array_column($data['classes'], 'lecturer')) as $code) {
@@ -102,17 +121,9 @@ class SkDosenSeeder extends Seeder
             ] + (User::where('username', $username)->exists() ? [] : ['password' => 'password']));
         }
 
-        // Kaprodi: pengampu terbanyak tiap prodi, satu orang satu prodi, dan bukan dosen01 (Dosen PA demo).
-        $taken = [$demoCode => true];
-        foreach ($load as $p => $byLecturer) {
-            arsort($byLecturer);
-            $head = array_key_first(array_diff_key($byLecturer, $taken));
-            if ($head !== null) {
-                $taken[$head] = true;
-                $programs[$p]->forceFill(['head_id' => $lecturers[$head]->id])->save();
-            }
+        foreach ($heads as $p => $code) {
+            $programs[$p]->forceFill(['head_id' => $lecturers[$code]->id])->save();
         }
-
         $programs['TI']->forceFill(['head_id' => $lecturers[array_search('kaprodi', $demo, true)]->id])->save();
 
         foreach ($data['classes'] as $c) {

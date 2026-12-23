@@ -139,11 +139,17 @@ class SkDemoSeeder extends Seeder
         $code = $program->code;
         $account = fn (string $username, string $name, Role $role) => User::firstOrCreate(['username' => $username], ['name' => $name, 'email' => strtolower($username).'@contoh.ac.id', 'password' => 'password', 'role' => $role, 'status' => 'aktif', 'study_program_id' => $program->id]);
         $account("prodi{$code}", "Staf Prodi {$code}", Role::StafProdi);
-        $advisor = User::where('role', Role::Dosen->value)->where('study_program_id', $program->id)->orderByRaw('id = ? desc', [$program->head_id ?? ''])->orderByDesc('username')->first();
+        // Prodi tanpa kaprodi (mis. SI) mendapat akun kaprodiXX; Dosen PA tidak boleh seorang kaprodi (BR-16).
+        if ($program->head_id === null) {
+            $program->forceFill(['head_id' => $account("kaprodi{$code}", "Kaprodi {$code}", Role::Dosen)->id])->save();
+        }
+        $advisor = User::where('role', Role::Dosen->value)->where('study_program_id', $program->id)
+            ->whereNotIn('id', StudyProgram::whereNotNull('head_id')->pluck('head_id'))->orderByDesc('username')->first()
+            ?? $account("dosen{$code}", "Dosen PA {$code}", Role::Dosen);
         $students = [];
         foreach (range(1, 5) as $n) {
             $students[$n] = $account(sprintf('mhs%s%02d', strtolower($code), $n), "Mahasiswa {$code} {$n}", Role::Mahasiswa);
-            if ($advisor && ! AdvisorAssignment::where('student_id', $students[$n]->id)->whereNull('ended_at')->exists()) {
+            if (! AdvisorAssignment::where('student_id', $students[$n]->id)->whereNull('ended_at')->exists()) {
                 AdvisorAssignment::create(['student_id' => $students[$n]->id, 'lecturer_id' => $advisor->id]);
             }
         }

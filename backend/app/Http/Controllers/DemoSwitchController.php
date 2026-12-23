@@ -24,8 +24,8 @@ class DemoSwitchController extends Controller
     public function accounts(Request $request): JsonResponse
     {
         $this->guard($request);
-        $users = User::whereIn('username', config('demo.accounts'))->where('status', 'aktif')->get(['id', 'username', 'name', 'role']);
-        $order = array_flip(config('demo.accounts'));
+        $users = User::whereIn('username', $this->allowed())->where('status', 'aktif')->get(['id', 'username', 'name', 'role']);
+        $order = array_flip($this->allowed());
 
         return ApiResponse::success($users->sortBy(fn (User $u) => $order[$u->username])->values()->map(fn (User $u) => [
             'username' => $u->username, 'name' => $u->name, 'role' => $u->role->value, 'current' => $u->id === $request->user()->id,
@@ -35,7 +35,7 @@ class DemoSwitchController extends Controller
     public function switch(Request $request): JsonResponse
     {
         $this->guard($request);
-        $input = $request->validate(['username' => ['required', 'string', Rule::in(config('demo.accounts'))]]);
+        $input = $request->validate(['username' => ['required', 'string', Rule::in($this->allowed())]]);
         $from = $request->user();
         $target = User::where('username', $input['username'])->where('status', 'aktif')->first();
         if ($target === null || $target->id === $from->id) {
@@ -60,10 +60,16 @@ class DemoSwitchController extends Controller
         ], 'Berpindah akun.')->withCookie($cookie);
     }
 
+    /** @return list<string> Akun demo versi 1 dan tambahan versi 2. */
+    private function allowed(): array
+    {
+        return array_merge(config('demo.accounts'), config('demo.accounts_v2', []));
+    }
+
     /** Dinyalakan lewat env, dan pemanggil harus akun demo. Selain itu dijawab 404 seolah fitur ini tidak ada. */
     private function guard(Request $request): void
     {
-        if (! config('demo.switch_enabled') || ! in_array($request->user()->username, config('demo.accounts'), true)) {
+        if (! config('demo.switch_enabled') || ! in_array($request->user()->username, $this->allowed(), true)) {
             abort(404);
         }
     }

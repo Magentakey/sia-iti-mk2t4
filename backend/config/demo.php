@@ -12,4 +12,10 @@ return [
         'mahasiswa01', 'mahasiswa02', 'mahasiswa03', 'mahasiswa04', 'mahasiswa05', 'mahasiswa06', 'mahasiswa07', 'mahasiswa08',
         'mahasiswa09', 'mahasiswa10', 'mahasiswa11', 'mahasiswa12', 'mahasiswa13',
     ],
+    // Tambahan data contoh versi 2 (SK dosen). Akun yang tidak ada di database otomatis tidak ditampilkan.
+    'accounts_v2' => [
+        'stafprodi02', 'prodiSI', 'prodiTE', 'prodiTM', 'prodiTS', 'prodiAR', 'prodiTK', 'prodiTIN', 'prodiTIP', 'prodiPWK', 'prodiMN', 'prodiPSPPI',
+        'kaprodi', 'kaprodiSI', 'kaprodiTE', 'kaprodiTM', 'kaprodiTS', 'kaprodiAR', 'kaprodiTK', 'kaprodiTIN', 'kaprodiTIP', 'kaprodiPWK', 'kaprodiMN', 'kaprodiPSPPI',
+        'dosen06', 'dosen07', 'dosen08', 'dosensi',
+    ],
 ];
