@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Alert, Badge, PageHeader } from '../components/ui';
+import { Alert, Badge, Card, EmptyState, PageHeader, Skeleton } from '../components/ui';
 
 const wib = (iso) => new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'medium' });
 
@@ -21,17 +21,20 @@ export function AssignmentLogPage() {
 
   return (
     <>
-      <PageHeader title="Log pengumpulan" subtitle={data ? `${data.studentName} (${data.studentUsername}) · ${data.title}` : undefined} />
-      <p className="t-body"><Link to={back}>Kembali ke tugas</Link></p>
+      <PageHeader title="Log pengumpulan" subtitle={data ? `${data.studentName} (${data.studentUsername}) · ${data.title}` : undefined}
+        breadcrumb={[{ label: 'Beranda', to: '/' }, { label: 'Kelas saya', to: '/kelas-saya' }, { label: 'Tugas', to: back }, { label: 'Log pengumpulan' }]} />
       {error && <Alert>{error}</Alert>}
-      {!data && !error && <p className="muted">Memuat…</p>}
+      {!data && !error && <Card><div className="stack"><Skeleton width="30%" /><Skeleton width="80%" /><Skeleton width="65%" /></div></Card>}
+      {data?.items.length === 0 && <Card><EmptyState title="Belum ada kiriman">Riwayat muncul setelah mahasiswa mengumpulkan tugas.</EmptyState></Card>}
       {data?.items.map((l) => (
-        <div className="panel" key={l.id}>
-          <div className="t-caption muted">
-            {l.action === 'kirim' ? 'Kirim' : 'Kirim ulang'} · {wib(l.createdAt)} WIB {l.late && <Badge tone="warning">Terlambat</Badge>}
+        <Card key={l.id}>
+          <div className="item-head">
+            <span className="t-body-m">{l.action === 'kirim' ? 'Kirim' : 'Kirim ulang'}</span>
+            <span className="t-caption muted">{wib(l.createdAt)} WIB</span>
+            {l.late && <Badge tone="warning">Terlambat</Badge>}
           </div>
-          <p className="t-body" style={{ whiteSpace: 'pre-wrap' }}>{l.entry}</p>
-        </div>
+          <p className="t-body pre-wrap mt-8">{l.entry}</p>
+        </Card>
       ))}
     </>
   );

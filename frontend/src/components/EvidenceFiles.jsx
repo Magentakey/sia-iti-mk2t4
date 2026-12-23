@@ -54,6 +54,7 @@ export default function EvidenceFiles({ path, files = [], canEdit = false, onCha
         <>
           <input ref={input} type="file" accept=".pdf,.jpg,.jpeg,.png" hidden onChange={pick} />
           <Button variant="secondary" icon={Paperclip} disabled={busy} onClick={() => input.current?.click()}>{files.length ? 'Tambah bukti' : 'Unggah bukti'}</Button>
+          <span className="t-caption muted">PDF, JPG, PNG, maks. 5 MB</span>
         </>
       )}
       {files.length === 0 && !canEdit && <span className="muted">-</span>}

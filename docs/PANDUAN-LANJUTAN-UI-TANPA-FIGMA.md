@@ -86,7 +86,7 @@ Urutan disarankan dari yang paling sering dipakai. Tiap paket: terapkan bagian 3
 Berkas: `ClassMaterialsPage` (6 inline, 7 teks mentah), `ClassForumPage` (4), `ClassComments` (3), `AssignmentSubmissions` (2), `AssignmentLogPage`, `SubmissionsPage`, `MeetingModal` (**20 inline**, terbanyak), `EvidenceFile(s)`.
 - Halaman kelas: `PageHeader` dengan `breadcrumb` (Beranda / Kelas / nama kelas), `Tabs` bila bagian dipisah, tiap materi/tugas sebagai `Card`.
 - `MeetingModal`: bangun ulang dengan `Modal` + `.form-grid` + `.kv-grid`, tanpa gaya inline.
-- Unggah berkas: tampilkan batas (maks 10 MB, SVG ditolak) sebagai `hint` field.
+- Unggah berkas: tampilkan batas (maks 5 MB, SVG ditolak) sebagai `hint` field.
 
 ### Q2. Presensi dan nilai untuk dosen
 Berkas: `AttendanceClassesPage`, `AttendanceClassPage`, `AttendanceMeetingPage`, `AttendanceScanPage`, `AttendanceQrPanel`, `TeachingClassesPage`, `GradeClassesPage`, `GradeEntryPage` (293 baris), `GradeLaterSections` (4), `GradeCorrectionPage`.

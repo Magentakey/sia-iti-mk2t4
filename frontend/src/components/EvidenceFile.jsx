@@ -48,6 +48,7 @@ export default function EvidenceFile({ path, file, canEdit = false, onChanged, o
         <>
           <input ref={input} type="file" accept=".pdf,.jpg,.jpeg,.png" hidden onChange={pick} />
           <Button variant="secondary" icon={Paperclip} disabled={busy} onClick={() => input.current?.click()}>{file ? 'Ganti bukti' : 'Unggah bukti'}</Button>
+          <span className="t-caption muted">PDF, JPG, PNG, maks. 5 MB</span>
           {file && <button className="icon-btn" aria-label="Hapus bukti" disabled={busy} onClick={() => run(async () => { await api(`${path}/file`, { method: 'DELETE' }); onChanged?.(); })}><Trash size={18} /></button>}
         </>
       )}

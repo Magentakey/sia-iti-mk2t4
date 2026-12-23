@@ -6,6 +6,14 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.92.0 · UI Q1b: detail pertemuan, log pengumpulan, pengajuan, berkas bukti
+- Tampilan saja; endpoint, izin, dan aturan tidak berubah (paket Q1, selesai).
+- `MeetingModal`: 20 gaya inline dan 1 hex cadangan dihapus; info pertemuan memakai `.kv-grid`, form ganti jadwal memakai `.form-cols` dengan `Input`/`Select`, komentar memakai kelas `.comment-list`; skeleton saat memuat; `EmptyState` bila belum ada komentar. Selagi form ganti jadwal terbuka, tombol "Kirim" komentar menjadi sekunder.
+- `AssignmentLogPage`: `breadcrumb`, tiap riwayat dalam `Card`, skeleton, dan `EmptyState`.
+- `SubmissionsPage`: pilihan jenis pengajuan dari dropdown menjadi `Tabs`.
+- `EvidenceFile(s)`: keterangan batas berkas (PDF, JPG, PNG, maks. 5 MB) di dekat tombol unggah.
+- Panduan: batas unggah diperbaiki menjadi 5 MB (sesuai backend).
+
 ### 24/12/2026 · v1.91.0 · UI Q1a: materi, tugas, komentar, dan forum kelas
 - Tampilan saja; endpoint, izin, dan aturan tidak berubah (acuan: `docs/PANDUAN-LANJUTAN-UI-TANPA-FIGMA.md`, paket Q1).
 - `ClassMaterialsPage` (halaman dosen dan mahasiswa): tiap materi atau tugas menjadi `Card` dengan kepala (lencana jenis dan judul); filter di dalam `Card`; "Kembali ke Kelas saya" diganti `breadcrumb` (Beranda / Kelas saya / Materi dan tugas); teks "Memuat..." menjadi skeleton; keadaan kosong (belum ada pertemuan, belum ada materi, tidak cocok filter, belum ada periode) memakai `EmptyState`. Kasus "belum ada pertemuan" dan "belum ada materi" tidak lagi tampil bersamaan.
