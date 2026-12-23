@@ -358,3 +358,10 @@ a.btn { text-decoration: none; }
 .likert { border: 0; padding: 0; margin: 0 0 var(--space-16); }
 .filter-second { margin-top: var(--space-12); }
 .advisory-facts { margin-bottom: var(--space-16); }
+
+/* Q7: master data, audit log, laporan */
+.check-row { display: flex; gap: var(--space-8); align-items: center; }
+.audit-values { margin: 0; white-space: pre-wrap; word-break: break-word; }
+.audit-line { margin: var(--space-4) 0; }
+.report-section { margin-top: var(--space-24); }
+.report-section h2 { margin-bottom: var(--space-12); }

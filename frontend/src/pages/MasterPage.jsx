@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import HeadModal from '../components/HeadModal';
 import RefSelect from '../components/RefSelect';
 import { ROLE_LABEL } from '../layout/nav';
-import { Alert, Badge, Field, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Field, Button, Card, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 
 const PER_PAGE = 10;
 // Server mengirim UTC; input datetime-local harus berisi jam perangkat, kalau tidak tiap simpan bergeser 7 jam di WIB.
@@ -172,7 +172,7 @@ function ProgramChecks({ label, value, error, onChange }) {
   return (
     <Field label={label} error={error}>
       {programs.map((p) => (
-        <label key={p.id} className="t-body-m" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <label key={p.id} className="t-body-m check-row">
           <input type="checkbox" checked={value.includes(p.id)} onChange={() => toggle(p.id)} />
           {p.code} - {p.name}
         </label>
@@ -315,7 +315,7 @@ export default function MasterPage({ config }) {
     ? [...config.columns, {
         key: '_act', header: '',
         render: (r) => (
-          <>
+          <div className="row-actions">
             {(config.canEdit ? config.canEdit(r, user) : true) && (
               <button className="icon-btn" onClick={() => openEdit(r)} aria-label={`Ubah ${r.name || r.courseName || r.code || ''}`}>
                 <PencilSimple size={18} />
@@ -331,7 +331,7 @@ export default function MasterPage({ config }) {
                 <Key size={18} />
               </button>
             )}
-          </>
+          </div>
         ),
       }]
     : config.columns;
@@ -342,40 +342,39 @@ export default function MasterPage({ config }) {
         title={config.title}
         actions={canWrite && <Button icon={Plus} onClick={openCreate}>Tambah</Button>}
       />
-      {config.search && (
-        <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(q.trim()); }}>
-          <div className="input-wrap grow">
-            <MagnifyingGlass size={18} className="input-lead" aria-hidden="true" />
-            <input className="input has-lead" placeholder="Cari..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari" />
-          </div>
-          <Button variant="secondary" type="submit">Cari</Button>
-        </form>
-      )}
-      {config.periodFilter && (
-        <div className="toolbar">
-          <Select
-            label="Periode"
-            value={periodId}
-            onChange={(e) => { setPage(1); setPeriodId(e.target.value); }}
-            options={[{ value: '', label: 'Semua periode' }, ...periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}${p.status === 'aktif' ? ' (aktif)' : ''}` }))]}
-          />
-        </div>
-      )}
-      {config.listFilters && (
-        <div className="toolbar">
-          {config.listFilters.map((f) => (
-            <Select
-              key={f.param}
-              label={f.label}
-              value={filters[f.param] || ''}
-              onChange={(e) => { setPage(1); setFilters({ ...filters, [f.param]: e.target.value }); }}
-              options={[{ value: '', label: `Semua ${f.label.toLowerCase()}` }, ...f.options]}
-            />
-          ))}
-        </div>
+      {(config.search || config.periodFilter || config.listFilters) && (
+        <Card>
+          {config.search && (
+            <form className="filter-grid filter-flush" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(q.trim()); }}>
+              <Input label="Cari" placeholder="Ketik lalu tekan Cari" value={q} onChange={(e) => setQ(e.target.value)} />
+              <div className="filter-actions"><Button variant="secondary" type="submit" icon={MagnifyingGlass}>Cari</Button></div>
+            </form>
+          )}
+          {(config.periodFilter || config.listFilters) && (
+            <div className={`filter-grid filter-flush ${config.search ? 'filter-second' : ''}`}>
+              {config.periodFilter && (
+                <Select
+                  label="Periode"
+                  value={periodId}
+                  onChange={(e) => { setPage(1); setPeriodId(e.target.value); }}
+                  options={[{ value: '', label: 'Semua periode' }, ...periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}${p.status === 'aktif' ? ' (aktif)' : ''}` }))]}
+                />
+              )}
+              {config.listFilters?.map((f) => (
+                <Select
+                  key={f.param}
+                  label={f.label}
+                  value={filters[f.param] || ''}
+                  onChange={(e) => { setPage(1); setFilters({ ...filters, [f.param]: e.target.value }); }}
+                  options={[{ value: '', label: `Semua ${f.label.toLowerCase()}` }, ...f.options]}
+                />
+              ))}
+            </div>
+          )}
+        </Card>
       )}
       {error && <Alert>{error}</Alert>}
-      <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} />
+      <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} empty={query ? 'Tidak ada data yang cocok.' : 'Belum ada data.'} />
 
       {editing && (
         <Modal

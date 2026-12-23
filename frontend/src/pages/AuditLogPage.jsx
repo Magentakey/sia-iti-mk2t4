@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MagnifyingGlass } from '@phosphor-icons/react';
 import { api } from '../api';
-import { Alert, DataTable, Input, PageHeader } from '../components/ui';
+import { Alert, Button, Card, DataTable, Input, PageHeader } from '../components/ui';
 
 const EMPTY = { action: '', actor: '', objectType: '', from: '', to: '' };
 
@@ -14,7 +14,7 @@ function Values({ label, value }) {
   return (
     <div>
       <div className="t-caption muted">{label}</div>
-      <pre className="t-mono13" style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{JSON.stringify(value, null, 2)}</pre>
+      <pre className="t-mono13 audit-values">{JSON.stringify(value, null, 2)}</pre>
     </div>
   );
 }
@@ -57,8 +57,8 @@ export default function AuditLogPage() {
         return (
           <details>
             <summary>Lihat</summary>
-            {r.reason && <p className="t-body" style={{ margin: '4px 0' }}>Alasan: {r.reason}</p>}
-            {r.ipAddress && <p className="t-caption muted" style={{ margin: '4px 0' }}>IP {r.ipAddress}</p>}
+            {r.reason && <p className="t-body audit-line">Alasan: {r.reason}</p>}
+            {r.ipAddress && <p className="t-caption muted audit-line">IP {r.ipAddress}</p>}
             <Values label="Nilai lama" value={r.oldValues} />
             <Values label="Nilai baru" value={r.newValues} />
           </details>
@@ -71,17 +71,19 @@ export default function AuditLogPage() {
     <>
       <PageHeader title="Audit log" subtitle="Catatan aksi penting di sistem. Hanya baca: tidak bisa diubah atau dihapus." />
       {error && <Alert>{error}</Alert>}
-      <form className="filter-grid" onSubmit={submit}>
+      <Card>
+      <form className="filter-grid filter-flush" onSubmit={submit}>
         <Input label="Aksi" placeholder="auth.login_failed" value={draft.action} onChange={set('action')} />
         <Input label="Pelaku" value={draft.actor} onChange={set('actor')} />
         <Input label="Jenis objek" value={draft.objectType} onChange={set('objectType')} />
         <Input label="Dari tanggal" type="date" value={draft.from} onChange={set('from')} />
         <Input label="Sampai tanggal" type="date" value={draft.to} onChange={set('to')} />
         <div className="filter-actions">
-          <button className="btn" type="submit"><MagnifyingGlass size={16} /> Cari</button>
-          <button className="btn" type="button" onClick={reset}>Atur ulang</button>
+          <Button type="submit" icon={MagnifyingGlass}>Cari</Button>
+          <Button variant="secondary" type="button" onClick={reset}>Atur ulang</Button>
         </div>
       </form>
+      </Card>
       <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={(p) => { setLoading(true); setPage(p); }} empty="Tidak ada catatan yang cocok." />
     </>
   );

@@ -3,7 +3,7 @@ import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { DownloadSimple } from '@phosphor-icons/react';
 import { downloadFile } from './billingShared';
-import { Alert, Badge, Button, DataTable, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, PageHeader, Select, StatTile } from '../components/ui';
 
 const pct = (v) => (v === null || v === undefined ? '-' : `${Number(v).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`);
 const num = (v) => (v === null || v === undefined ? '-' : Number(v).toLocaleString('id-ID'));
@@ -52,33 +52,38 @@ export default function ReportPage() {
 
   return (
     <>
-      <PageHeader title="Laporan" subtitle="Ringkasan per prodi untuk satu periode. Hanya angka agregat, tanpa data per orang." />
-      {error && <Alert>{error}</Alert>}
-      <div className="toolbar">
-        <Select
-          label="Periode"
-          value={periodId}
-          onChange={(e) => { setLoading(true); setPeriodId(e.target.value); }}
-          options={[{ value: '', label: 'Periode aktif' }, ...periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}${p.status === 'aktif' ? ' (aktif)' : ''}` }))]}
-        />
-        {['admin', 'staf_akademik', 'staf_prodi'].includes(user?.role) && (
+      <PageHeader
+        title="Laporan" subtitle="Ringkasan per prodi untuk satu periode. Hanya angka agregat, tanpa data per orang."
+        actions={['admin', 'staf_akademik', 'staf_prodi'].includes(user?.role) && (
           <Button variant="secondary" icon={DownloadSimple} disabled={!data?.period} onClick={() => downloadFile(`/reports/grades/export${periodId ? `?periodId=${periodId}` : ''}`, 'rekap-khs.csv').catch((err) => setError(err.message))}>Unduh rekap KHS (CSV)</Button>
         )}
-        {data?.period && <Badge tone={data.period.status === 'aktif' ? 'success' : 'neutral'}>{data.period.academicYear} {data.period.semester}</Badge>}
-      </div>
+      />
+      {error && <Alert>{error}</Alert>}
+      <Card actions={data?.period && <Badge tone={data.period.status === 'aktif' ? 'success' : 'neutral'}>{data.period.academicYear} {data.period.semester}</Badge>}>
+        <div className="filter-grid filter-flush">
+          <Select
+            label="Periode"
+            value={periodId}
+            onChange={(e) => { setLoading(true); setPeriodId(e.target.value); }}
+            options={[{ value: '', label: 'Periode aktif' }, ...periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}${p.status === 'aktif' ? ' (aktif)' : ''}` }))]}
+          />
+        </div>
+      </Card>
       {data && !data.period && <Alert tone="info">Belum ada periode aktif. Pilih periode lain untuk melihat laporan.</Alert>}
       {data?.minGroup && <p className="t-caption muted">Angka dari kelompok kurang dari {data.minGroup} orang disamarkan supaya tidak mengenali individu.</p>}
+      {data?.period && (
+        <div className="stat-grid">
+          <StatTile label="Mahasiswa" value={num(data.totals.students)} loading={loading} />
+          <StatTile label="Kelas" value={num(data.totals.classes)} loading={loading} />
+          <StatTile label="Kuota terisi" value={num(data.totals.filled)} hint={`Dari ${num(data.totals.quota)} kursi`} loading={loading} />
+        </div>
+      )}
       <DataTable columns={columns} rows={(data?.programs || []).map((p) => ({ ...p, id: p.prodiId }))} loading={loading} empty="Belum ada prodi." />
       {data?.period && (
-        <section style={{ marginTop: 'var(--space-24)' }}>
-          <h2 className="t-h20">Sebaran nilai (kelas terkunci)</h2>
-          <DataTable columns={distColumns} rows={distRows} empty="Belum ada nilai terkunci, atau kelompok terlalu kecil." />
+        <section className="report-section">
+          <h2 className="t-h16">Sebaran nilai (kelas terkunci)</h2>
+          <DataTable columns={distColumns} rows={distRows} loading={loading} empty="Belum ada nilai terkunci, atau kelompok terlalu kecil." />
         </section>
-      )}
-      {data?.period && (
-        <p className="t-body muted" style={{ marginTop: 'var(--space-16)' }}>
-          Total {num(data.totals.students)} mahasiswa, {num(data.totals.classes)} kelas, kuota terisi {num(data.totals.filled)} dari {num(data.totals.quota)}.
-        </p>
       )}
     </>
   );

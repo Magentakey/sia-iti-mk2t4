@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.103.0 · UI Q7: master data, audit log, laporan
+- Tampilan saja; endpoint, izin, dan aturan tidak berubah (paket Q7 selesai).
+- `MasterPage`: pencarian dan filter dalam `Card`; tombol aksi baris tersusun rapi.
+- `AuditLogPage`: filter dalam `Card`, tombol memakai `Button`; gaya inline dihapus.
+- `ReportPage`: ekspor di kepala halaman, filter dalam `Card`, total memakai `StatTile`; gaya inline dihapus.
+
 ### 24/12/2026 · v1.102.0 · UI Q6: surat dan pengumuman
 - Tampilan saja; endpoint, izin, dan aturan tidak berubah (paket Q6 selesai). Templat cetak surat tidak diubah.
 - `LettersPage`: form dan jenis surat dalam `Card`, filter dalam `Card`, rincian dialog memakai `.kv-grid`; gagal ekspor CSV kini tampil sebagai pesan kesalahan.
