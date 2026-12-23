@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
-import { Alert, Badge, DataTable, Input, PageHeader } from '../components/ui';
+import { Alert, Badge, Card, DataTable, Input, PageHeader } from '../components/ui';
 
 /**
  * Status lunas atau belum per mahasiswa untuk Staf Akademik dan Staf Prodi (tanpa nominal).
@@ -40,9 +40,11 @@ export default function BillingStatusPage() {
     <>
       <PageHeader title="Status pembayaran" subtitle="Hanya status lunas atau belum untuk periode aktif. Nominal dan rincian hanya diketahui Staf Keuangan." />
       {error && <Alert>{error}</Alert>}
-      <div className="toolbar">
-        <Input label="Cari mahasiswa" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
-      </div>
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Input label="Cari mahasiswa" value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} />
+        </div>
+      </Card>
       <DataTable columns={columns} rows={rows.map((r) => ({ ...r, id: r.studentId }))} loading={loading} meta={meta} onPage={setPage} empty="Belum ada tagihan terbit pada periode aktif." />
     </>
   );

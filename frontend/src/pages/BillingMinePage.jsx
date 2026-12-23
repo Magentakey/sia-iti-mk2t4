@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import QrCode from '../components/QrCode';
-import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Input, Modal, PageHeader, Skeleton, StatTile, Tabs } from '../components/ui';
 import { useAuth } from '../auth/AuthContext';
 import BillingInstallments from './BillingInstallments';
 import { firstErrors } from './gradeShared';
@@ -71,100 +71,58 @@ export default function BillingMinePage() {
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       {registration && (
-        <p className="t-body">
-          Registrasi ulang {registration.periodLabel}:{' '}
-          <Badge tone={REGISTRATION_STATUS[registration.status][1]}>{REGISTRATION_STATUS[registration.status][0]}</Badge>{' '}
-          <span className="muted">{REGISTRATION_REASON[registration.reason]}</span>
-        </p>
+        <Card>
+          <div className="item-head">
+            <span className="t-body-m">Registrasi ulang {registration.periodLabel}</span>
+            <Badge tone={REGISTRATION_STATUS[registration.status][1]}>{REGISTRATION_STATUS[registration.status][0]}</Badge>
+            <span className="t-body muted">{REGISTRATION_REASON[registration.reason]}</span>
+          </div>
+        </Card>
       )}
-      {rows && rows.length === 0 && <Alert tone="info">Belum ada tagihan yang diterbitkan.</Alert>}
+      {!rows && !error && <Card><div className="stack"><Skeleton width="30%" /><Skeleton width="80%" /><Skeleton width="65%" /></div></Card>}
+      {rows && rows.length === 0 && <Card><EmptyState title="Belum ada tagihan">Tagihan muncul setelah diterbitkan Staf Keuangan.</EmptyState></Card>}
       {rows?.map((inv) => (
-        <section key={inv.id} style={{ marginBottom: 'var(--space-24)' }}>
-          <h2 className="t-h20">
-            {inv.periodLabel} <Badge tone={PAY_STATE[inv.state][1]}>{PAY_STATE[inv.state][0]}</Badge>
-          </h2>
-          <p className="t-body muted">
-            Total {fmtRp(inv.total)} · terbayar {fmtRp(inv.paid)} · sisa {fmtRp(inv.remaining)}
-            {inv.waiver && ' · mendapat dispensasi KRS'}
-          </p>
-          {inv.state !== 'lunas' && !inv.waiver && (
-            <Alert tone="warning">KRS belum bisa diajukan sebelum tagihan ini lunas.</Alert>
-          )}
-          {inv.state !== 'lunas' && (
-            <p className="toolbar"><Button onClick={() => openTransfer(inv)}>Transfer bank dan kirim bukti</Button> <Button variant="secondary" onClick={() => openQris(inv.id)}>Bayar dengan QRIS (demo)</Button></p>
-          )}
-          <DataTable
-            columns={[{ key: 'name', header: 'Komponen' }, { key: 'amount', header: 'Jumlah', num: true, render: (r) => fmtRp(r.amount) }]}
-            rows={inv.items.map((it, i) => ({ ...it, id: `${inv.id}-${i}` }))}
-          />
-          <BillingInstallments rows={inv.installments} />
-          {inv.installments?.some((c) => c.state === 'terlambat') && <Alert tone="warning">Ada cicilan yang melewati jatuh tempo. Denda dikenakan sekali per cicilan terlambat.</Alert>}
-          {inv.payments.length > 0 && (
-            <DataTable
-              columns={[
-                { key: 'paidAt', header: 'Tanggal' },
-                { key: 'kind', header: 'Jenis', render: (r) => (r.kind === 'bayar' ? 'Pembayaran' : 'Pembalikan') },
-                { key: 'reference', header: 'Nomor bukti', mono: true },
-                { key: 'amount', header: 'Jumlah', num: true, render: (r) => `${r.kind === 'bayar' ? '' : '-'}${fmtRp(r.amount)}` },
-              ]}
-              rows={inv.payments.map((p, i) => ({ ...p, id: `${inv.id}-p${i}` }))}
-            />
-          )}
-          {inv.proofs?.length > 0 && (
-            <>
-              <h3 className="t-h16">Bukti transfer</h3>
-              <DataTable
-                columns={[
-                  { key: 'transferredAt', header: 'Tanggal transfer' },
-                  { key: 'amount', header: 'Jumlah', num: true, render: (r) => fmtRp(r.amount) },
-                  { key: 'status', header: 'Status', render: (r) => <Badge tone={PROOF_STATUS[r.status][1]}>{PROOF_STATUS[r.status][0]}</Badge> },
-                  { key: 'decisionNote', header: 'Catatan', render: (r) => r.decisionNote || '-' },
-                  { key: '_act', header: '', render: (r) => (
-                    <span className="row-actions">
-                      <Button variant="secondary" onClick={() => downloadFile(`/billing/mine/proofs/${r.id}/file`, r.file.name).catch((err) => setError(err.message))}>Unduh</Button>
-                      {r.status === 'menunggu' && <Button variant="secondary" onClick={() => withdraw(r.id)}>Tarik</Button>}
-                    </span>
-                  ) },
-                ]}
-                rows={inv.proofs}
-              />
-            </>
-          )}
-        </section>
+        <Invoice key={inv.id} inv={inv} onTransfer={openTransfer} onQris={openQris} onWithdraw={withdraw} onError={setError} />
       ))}
       {tf && bank && (
-        <Modal wide title="Transfer bank dan kirim bukti" onClose={() => setTf(null)}>
-          {bank.demo && <Alert tone="warning">Nomor rekening di bawah hanya contoh untuk demo, bukan rekening sungguhan. Jangan transfer uang sungguhan.</Alert>}
-          <dl className="t-body" style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '4px 16px', margin: '0 0 12px' }}>
-            <dt className="muted">Bank</dt><dd style={{ margin: 0 }}>{bank.bankName}</dd>
-            <dt className="muted">Nomor rekening</dt><dd style={{ margin: 0, fontFamily: 'monospace' }}>{bank.accountNumber}</dd>
-            <dt className="muted">Atas nama</dt><dd style={{ margin: 0 }}>{bank.accountName}</dd>
-            <dt className="muted">Sisa tagihan</dt><dd style={{ margin: 0 }}>{fmtRp(tf.inv.remaining)}</dd>
-            <dt className="muted">Berita transfer</dt><dd style={{ margin: 0, fontFamily: 'monospace' }}>{`SIA ${user.username} ${tf.inv.periodLabel}`}</dd>
-          </dl>
-          <form className="form-grid" noValidate onSubmit={sendProof}>
-            {tf.error && <Alert>{tf.error}</Alert>}
-            <Input label="Jumlah ditransfer (Rp)" type="number" min="1" value={tf.amount} error={tf.errors.amount} onChange={(e) => setTf({ ...tf, amount: e.target.value })} />
-            <Input label="Tanggal transfer" type="date" max={todayIso()} value={tf.transferredAt} error={tf.errors.transferredAt} onChange={(e) => setTf({ ...tf, transferredAt: e.target.value })} />
-            <Input label="Nama pemilik rekening pengirim" value={tf.senderName} error={tf.errors.senderName} onChange={(e) => setTf({ ...tf, senderName: e.target.value })} />
-            <Input label="Bank pengirim (opsional)" value={tf.senderBank} error={tf.errors.senderBank} onChange={(e) => setTf({ ...tf, senderBank: e.target.value })} />
-            <Input label="Catatan (opsional)" value={tf.note} error={tf.errors.note} onChange={(e) => setTf({ ...tf, note: e.target.value })} />
-            <div>
-              <label className="t-body-m" htmlFor="proof-file">Bukti transfer (pdf, jpg, atau png; maksimal 5 MB)</label>
-              <input id="proof-file" className="input" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setTf({ ...tf, file: e.target.files?.[0] || null, errors: { ...tf.errors, file: '' } })} />
-              {tf.errors.file && <p className="t-caption" style={{ color: 'var(--danger)' }}>{tf.errors.file}</p>}
-            </div>
-            <div className="toolbar">
-              <Button type="submit" disabled={tf.saving}>{tf.saving ? 'Mengirim...' : 'Kirim bukti'}</Button>
+        <Modal
+          wide title="Transfer bank dan kirim bukti" onClose={() => setTf(null)}
+          footer={(
+            <>
               <Button variant="secondary" type="button" onClick={() => setTf(null)}>Batal</Button>
+              <Button type="submit" form="proof-form" disabled={tf.saving}>{tf.saving ? 'Mengirim...' : 'Kirim bukti'}</Button>
+            </>
+          )}
+        >
+          {bank.demo && <Alert tone="warning">Nomor rekening di bawah hanya contoh untuk demo, bukan rekening sungguhan. Jangan transfer uang sungguhan.</Alert>}
+          <dl className="kv-grid t-body transfer-info">
+            {[
+              ['Bank', bank.bankName],
+              ['Nomor rekening', <span key="rek" className="t-mono13">{bank.accountNumber}</span>],
+              ['Atas nama', bank.accountName],
+              ['Sisa tagihan', fmtRp(tf.inv.remaining)],
+              ['Berita transfer', <span key="berita" className="t-mono13">{`SIA ${user.username} ${tf.inv.periodLabel}`}</span>],
+            ].map(([label, value]) => <div key={label}><dt className="t-caption muted">{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+          <form id="proof-form" className="form-grid" noValidate onSubmit={sendProof}>
+            {tf.error && <Alert>{tf.error}</Alert>}
+            <div className="form-cols">
+              <Input label="Jumlah ditransfer (Rp)" type="number" min="1" value={tf.amount} error={tf.errors.amount} onChange={(e) => setTf({ ...tf, amount: e.target.value })} />
+              <Input label="Tanggal transfer" type="date" max={todayIso()} value={tf.transferredAt} error={tf.errors.transferredAt} onChange={(e) => setTf({ ...tf, transferredAt: e.target.value })} />
+              <Input label="Nama pemilik rekening pengirim" value={tf.senderName} error={tf.errors.senderName} onChange={(e) => setTf({ ...tf, senderName: e.target.value })} />
+              <Input label="Bank pengirim (opsional)" value={tf.senderBank} error={tf.errors.senderBank} onChange={(e) => setTf({ ...tf, senderBank: e.target.value })} />
             </div>
+            <Input label="Catatan (opsional)" value={tf.note} error={tf.errors.note} onChange={(e) => setTf({ ...tf, note: e.target.value })} />
+            <Field label="Bukti transfer" id="proof-file" hint="PDF, JPG, atau PNG; maksimal 5 MB." error={tf.errors.file}>
+              <input id="proof-file" className="input" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setTf({ ...tf, file: e.target.files?.[0] || null, errors: { ...tf.errors, file: '' } })} />
+            </Field>
           </form>
         </Modal>
       )}
       {qris && (
         <Modal title="Bayar dengan QRIS (demo)" onClose={() => setQris(null)}>
           <Alert tone="warning">Ini QRIS demo. Bisa dipindai kamera, tetapi tidak bisa dibayar dan tidak mengubah status tagihan.</Alert>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <div className="qris-box">
             <QrCode value={qris.payload} size={240} label="QRIS demo" />
             <p className="t-h20">{fmtRp(qris.amount)}</p>
             <p className="t-body muted">Kode tagihan {qris.reference}</p>
@@ -172,5 +130,76 @@ export default function BillingMinePage() {
         </Modal>
       )}
     </>
+  );
+}
+
+/** Satu tagihan: ringkasan angka, tombol bayar, lalu rincian, cicilan, pembayaran, dan bukti dalam tab. */
+function Invoice({ inv, onTransfer, onQris, onWithdraw, onError }) {
+  const [tab, setTab] = useState('rincian');
+  const tabs = [
+    { key: 'rincian', label: 'Rincian' },
+    ...(inv.installments?.length ? [{ key: 'cicilan', label: 'Cicilan' }] : []),
+    ...(inv.payments.length ? [{ key: 'bayar', label: 'Pembayaran' }] : []),
+    ...(inv.proofs?.length ? [{ key: 'bukti', label: 'Bukti transfer' }] : []),
+  ];
+  const active = tabs.some((t) => t.key === tab) ? tab : 'rincian';
+
+  return (
+    <section className="invoice">
+      <div className="item-head">
+        <h2 className="t-h20">{inv.periodLabel}</h2>
+        <Badge tone={PAY_STATE[inv.state][1]}>{PAY_STATE[inv.state][0]}</Badge>
+        {inv.waiver && <Badge tone="info">Dispensasi KRS</Badge>}
+      </div>
+      <div className="stat-grid">
+        <StatTile text label="Total" value={fmtRp(inv.total)} />
+        <StatTile text label="Terbayar" value={fmtRp(inv.paid)} />
+        <StatTile text label="Sisa" value={fmtRp(inv.remaining)} />
+      </div>
+      {inv.state !== 'lunas' && !inv.waiver && <Alert tone="warning">KRS belum bisa diajukan sebelum tagihan ini lunas.</Alert>}
+      {inv.installments?.some((c) => c.state === 'terlambat') && <Alert tone="warning">Ada cicilan yang melewati jatuh tempo. Denda dikenakan sekali per cicilan terlambat.</Alert>}
+      {inv.state !== 'lunas' && (
+        <div className="row-actions invoice-pay">
+          <Button onClick={() => onTransfer(inv)}>Transfer bank dan kirim bukti</Button>
+          <Button variant="secondary" onClick={() => onQris(inv.id)}>Bayar dengan QRIS (demo)</Button>
+        </div>
+      )}
+      <Tabs tabs={tabs} active={active} onChange={setTab} />
+      {active === 'rincian' && (
+        <DataTable
+          columns={[{ key: 'name', header: 'Komponen' }, { key: 'amount', header: 'Jumlah', num: true, render: (r) => fmtRp(r.amount) }]}
+          rows={inv.items.map((it, i) => ({ ...it, id: `${inv.id}-${i}` }))}
+        />
+      )}
+      {active === 'cicilan' && <BillingInstallments rows={inv.installments} heading={false} />}
+      {active === 'bayar' && (
+        <DataTable
+          columns={[
+            { key: 'paidAt', header: 'Tanggal' },
+            { key: 'kind', header: 'Jenis', render: (r) => (r.kind === 'bayar' ? 'Pembayaran' : 'Pembalikan') },
+            { key: 'reference', header: 'Nomor bukti', mono: true },
+            { key: 'amount', header: 'Jumlah', num: true, render: (r) => `${r.kind === 'bayar' ? '' : '-'}${fmtRp(r.amount)}` },
+          ]}
+          rows={inv.payments.map((p, i) => ({ ...p, id: `${inv.id}-p${i}` }))}
+        />
+      )}
+      {active === 'bukti' && (
+        <DataTable
+          columns={[
+            { key: 'transferredAt', header: 'Tanggal transfer' },
+            { key: 'amount', header: 'Jumlah', num: true, render: (r) => fmtRp(r.amount) },
+            { key: 'status', header: 'Status', render: (r) => <Badge tone={PROOF_STATUS[r.status][1]}>{PROOF_STATUS[r.status][0]}</Badge> },
+            { key: 'decisionNote', header: 'Catatan', render: (r) => r.decisionNote || '-' },
+            { key: '_act', header: '', render: (r) => (
+              <span className="row-actions">
+                <Button variant="secondary" onClick={() => downloadFile(`/billing/mine/proofs/${r.id}/file`, r.file.name).catch((err) => onError(err.message))}>Unduh</Button>
+                {r.status === 'menunggu' && <Button variant="secondary" onClick={() => onWithdraw(r.id)}>Tarik</Button>}
+              </span>
+            ) },
+          ]}
+          rows={inv.proofs}
+        />
+      )}
+    </section>
   );
 }

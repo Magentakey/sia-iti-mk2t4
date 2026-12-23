@@ -6,6 +6,12 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.97.0 · UI Q4a: tagihan mahasiswa dan status pembayaran
+- Tampilan saja; endpoint, izin, dan aturan tagihan tidak berubah.
+- `BillingMinePage`: tiap tagihan menampilkan `StatTile` (total, terbayar, sisa) dan `Tabs` (Rincian, Cicilan, Pembayaran, Bukti transfer); skeleton dan `EmptyState`; dialog transfer memakai `.kv-grid` dan `Field` dengan tombol di kaki dialog; gaya inline dihapus.
+- `BillingInstallments`: judul bisa disembunyikan saat tampil di dalam tab.
+- `BillingStatusPage`: pencarian dalam `Card`.
+
 ### 24/12/2026 · v1.96.0 · UI Q3b: ruang
 - Tampilan saja; endpoint, izin, dan aturan tidak berubah (paket Q3 selesai).
 - `RoomPlannerPage`: filter dan pilihan tanggal dalam `Card`; tombol "Lihat jadwal" menjadi tautan teks (sebelumnya teks di tombol ikon sempit).

@@ -328,3 +328,10 @@ a.btn { text-decoration: none; }
 .week-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); margin-bottom: var(--space-16); }
 .slot-row { display: flex; align-items: flex-start; gap: var(--space-8); padding-bottom: var(--space-12); border-bottom: 1px solid var(--neutral-border); }
 .slot-fields { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-12); }
+
+/* Keuangan sisi mahasiswa (Q4a) */
+.invoice { margin-bottom: var(--space-32); }
+.invoice > .item-head { margin-bottom: var(--space-12); }
+.invoice-pay { margin-bottom: var(--space-16); }
+.transfer-info { margin-bottom: var(--space-16); }
+.qris-box { display: flex; flex-direction: column; align-items: center; }
