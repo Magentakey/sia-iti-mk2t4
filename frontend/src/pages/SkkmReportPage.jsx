@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { DownloadSimple } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, Badge, Button, DataTable, Input, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Input, PageHeader, Select, StatTile } from '../components/ui';
 import { downloadFile } from './billingShared';
 
 const STATUS = [{ value: '', label: 'Semua status' }, { value: 'memenuhi', label: 'Memenuhi' }, { value: 'belum', label: 'Belum memenuhi' }];
@@ -51,13 +51,22 @@ export default function SkkmReportPage() {
       <PageHeader title="Rekap poin SKKM" subtitle="Poin disetujui per mahasiswa aktif terhadap minimal angkatannya. Yang paling kurang di atas."
         actions={<Button variant="secondary" icon={DownloadSimple} onClick={() => downloadFile(`/skkm/summary/export?${query(false)}`, 'rekap-skkm.csv').catch((e) => setError(e.message))}>Unduh CSV</Button>} />
       {error && <Alert>{error}</Alert>}
-      <div className="toolbar">
+      <Card>
+        <div className="filter-grid filter-flush">
         <Input label="Cari" placeholder="Nama atau NIM" value={filter.q} onChange={change('q')} />
         <Input label="Angkatan" type="number" placeholder="mis. 2023" value={filter.entryYear} onChange={change('entryYear')} />
         {user.role !== 'staf_prodi' && <Select label="Prodi" value={filter.studyProgramId} onChange={change('studyProgramId')} options={[{ value: '', label: 'Semua prodi' }, ...programs.map((p) => ({ value: p.id, label: p.name }))]} />}
         <Select label="Status" value={filter.status} onChange={change('status')} options={STATUS} />
-      </div>
-      {sum && <p className="t-caption muted">Hasil filter: {sum.total} mahasiswa, {sum.met} memenuhi, {sum.notMet} belum, {sum.pending} pengajuan menunggu validasi.</p>}
+        </div>
+      </Card>
+      {sum && (
+        <div className="stat-grid">
+          <StatTile label="Mahasiswa" value={sum.total} hint="Sesuai filter" />
+          <StatTile label="Memenuhi" value={sum.met} />
+          <StatTile label="Belum memenuhi" value={sum.notMet} />
+          <StatTile label="Menunggu validasi" value={sum.pending} hint="Pengajuan" />
+        </div>
+      )}
       <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={(n) => { setLoading(true); setPage(n); }} empty="Tidak ada mahasiswa yang cocok." />
     </>
   );

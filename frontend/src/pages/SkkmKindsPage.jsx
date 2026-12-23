@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, Skeleton } from '../components/ui';
 
 const YA_TIDAK = [{ value: 'tidak', label: 'Tidak' }, { value: 'ya', label: 'Ya' }];
 const EMPTY = { id: null, key: '', label: '', basePoints: '', lecturerRequired: 'tidak', maxPoints: '', required: 'tidak', active: 'ya', reason: '', errors: {}, saving: false };
@@ -52,8 +52,11 @@ export default function SkkmKindsPage() {
         actions={canManage && <Button onClick={() => setForm({ ...EMPTY })}>Tambah jenis</Button>} />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <p className="t-caption muted">Pengali tingkat: {mult}. Tanda * = wajib diikuti minimal sekali (hanya pemberitahuan bagi mahasiswa). Batas total membatasi jumlah poin satu jenis per mahasiswa.</p>
-      <DataTable columns={columns} rows={data?.items || []} loading={!data && !error} />
+      <Card title="Cara membaca katalog">
+        <p className="t-body muted">{data ? `Pengali tingkat: ${mult}.` : <Skeleton />}</p>
+        <p className="t-caption muted">Tanda * = wajib diikuti minimal sekali (hanya pemberitahuan bagi mahasiswa). Batas total membatasi jumlah poin satu jenis per mahasiswa.</p>
+      </Card>
+      <DataTable columns={columns} rows={data?.items || []} loading={!data && !error} empty="Belum ada jenis kegiatan." />
       {form && (
         <Modal title={form.id ? `Ubah jenis: ${form.label}` : 'Jenis kegiatan baru'} onClose={() => setForm(null)}
           footer={<><Button variant="secondary" onClick={() => setForm(null)}>Batal</Button><Button type="submit" form="skkm-kind-form" disabled={form.saving}>{form.saving ? 'Menyimpan...' : 'Simpan'}</Button></>}>

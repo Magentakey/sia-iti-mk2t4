@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import RefSelect from '../components/RefSelect';
-import { Alert, Button, DataTable, Input, Modal, PageHeader } from '../components/ui';
+import { Alert, Button, Card, DataTable, Input, Modal, PageHeader } from '../components/ui';
 
 const EMPTY = { id: null, scope: '', entryYear: '', studyProgramId: '', minPoints: '', note: '', reason: '', errors: {}, saving: false };
 
@@ -71,10 +71,10 @@ export default function SkkmRulesPage() {
     {
       key: '_act', header: '',
       render: (r) => canManage && (
-        <>
+        <div className="row-actions">
           <Button variant="secondary" onClick={() => setForm({ ...EMPTY, id: r.id, scope: r.scope, minPoints: String(r.minPoints), note: r.note || '' })}>Ubah</Button>
           <Button variant="secondary" onClick={() => setRemoving({ rule: r, reason: '', error: '', saving: false })}>Hapus</Button>
-        </>
+        </div>
       ),
     },
   ];
@@ -88,10 +88,12 @@ export default function SkkmRulesPage() {
       />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <p className="t-caption muted">
-        Yang dipakai untuk satu mahasiswa adalah aturan paling spesifik: angkatan dan prodi, lalu angkatan, lalu prodi, lalu default.
-        {data && ` Bila tidak ada aturan yang cocok, sistem memakai cadangan ${data.fallbackMinPoints} poin.`}
-      </p>
+      <Card title="Urutan pemakaian aturan">
+        <p className="t-body muted">
+          Yang dipakai untuk satu mahasiswa adalah aturan paling spesifik: angkatan dan prodi, lalu angkatan, lalu prodi, lalu default.
+          {data && ` Bila tidak ada aturan yang cocok, sistem memakai cadangan ${data.fallbackMinPoints} poin.`}
+        </p>
+      </Card>
       <DataTable columns={columns} rows={data?.items || []} loading={!data && !error} empty="Belum ada aturan. Sistem memakai poin cadangan." />
 
       {form && (

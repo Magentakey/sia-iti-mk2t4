@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
-import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, Skeleton, Tabs } from '../components/ui';
 import { fmtDate, firstErrors, GENERIC_STATUS, usePaged } from './recordsShared';
 
 const FIELDS = [
@@ -42,12 +42,17 @@ export function BiodataMinePage() {
       <PageHeader title="Biodata" subtitle="Data pribadi Anda. Setiap perubahan perlu divalidasi ulang Staf Akademik." />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      {data && <p>Status: <Badge tone={GENERIC_STATUS[data.status][1]}>{GENERIC_STATUS[data.status][0]}</Badge> {data.missing.length > 0 && <span className="muted"> Belum lengkap: {data.missing.join(', ')}.</span>}</p>}
-      <div className="tabs" role="tablist">
-        <button className={`tab ${tab === 'data' ? 'is-active' : ''}`} role="tab" onClick={() => setTab('data')}>Data diri</button>
-        <button className={`tab ${tab === 'log' ? 'is-active' : ''}`} role="tab" onClick={() => setTab('log')}>Log perubahan</button>
-      </div>
+      {data && (
+        <div className="row-actions page-status">
+          <span className="t-body-m">Status</span>
+          <Badge tone={GENERIC_STATUS[data.status][1]}>{GENERIC_STATUS[data.status][0]}</Badge>
+          {data.missing.length > 0 && <span className="t-body muted">Belum lengkap: {data.missing.join(', ')}.</span>}
+        </div>
+      )}
+      <Tabs tabs={[{ key: 'data', label: 'Data diri' }, { key: 'log', label: 'Log perubahan' }]} active={tab} onChange={setTab} />
+      {tab === 'data' && !data && !error && <Card><Skeleton width="100%" height={240} /></Card>}
       {tab === 'data' && data && (
+        <Card>
         <form onSubmit={save}>
           <div className="form-cols">
             {FIELDS.map(([k, label, kind]) => kind === 'gender'
@@ -55,8 +60,9 @@ export function BiodataMinePage() {
               : <Input key={k} label={label} type={kind || 'text'} value={form[k]} error={errors[k]} onChange={set(k)}
                   hint={k === 'nik' && data.nik ? `Tersimpan: ${data.nik}. Kosongkan bila tidak diubah.` : undefined} autoComplete="off" />)}
           </div>
-          <div style={{ marginTop: 'var(--space-16)' }}><Button type="submit">Simpan</Button></div>
+          <div className="card-foot"><Button type="submit">Simpan</Button></div>
         </form>
+        </Card>
       )}
       {tab === 'log' && (
         <DataTable columns={[{ key: 'at', header: 'Waktu', render: (r) => fmtDate(r.at) }, { key: 'fields', header: 'Bagian yang diubah', render: (r) => r.fields.map((f) => FIELD_LABEL[f] || f).join(', ') }]} rows={log} loading={!data && !error} empty="Belum ada perubahan." />
@@ -86,16 +92,18 @@ export function BiodataManagePage({ canValidate }) {
       <PageHeader title="Biodata mahasiswa" subtitle="Data pribadi bersifat rahasia; setiap pembukaan tercatat." />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="toolbar toolbar-wide">
-        <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Semua' }, ...['kosong', 'perlu_validasi', 'valid'].map((v) => ({ value: v, label: GENERIC_STATUS[v][0] }))]} />
-        <Input label="Cari" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nama atau NIM" />
-      </div>
-      <DataTable columns={cols} rows={rows.map((r) => ({ ...r, id: r.studentId }))} loading={loading} meta={meta} onPage={setPage} />
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Semua' }, ...['kosong', 'perlu_validasi', 'valid'].map((v) => ({ value: v, label: GENERIC_STATUS[v][0] }))]} />
+          <Input label="Cari" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nama atau NIM" />
+        </div>
+      </Card>
+      <DataTable columns={cols} rows={rows.map((r) => ({ ...r, id: r.studentId }))} loading={loading} meta={meta} onPage={setPage} empty="Tidak ada mahasiswa yang cocok." />
       {sel && (
         <Modal wide title={sel.studentName || 'Biodata'} onClose={() => setSel(null)}
           footer={canValidate && sel.status === 'perlu_validasi' && <Button onClick={validate}>Validasi</Button>}>
           {sel.error && <Alert>{sel.error}</Alert>}
-          <dl className="form-cols">{FIELDS.map(([k, l]) => <div key={k}><dt className="t-caption muted">{l}</dt><dd>{sel[k] ?? '-'}</dd></div>)}</dl>
+          <dl className="kv-grid">{FIELDS.map(([k, l]) => <div key={k}><dt className="t-caption muted">{l}</dt><dd>{sel[k] ?? '-'}</dd></div>)}</dl>
         </Modal>
       )}
     </>

@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.99.0 · UI Q5a: SKKM dan biodata
+- Tampilan saja; endpoint, izin, dan aturan tidak berubah.
+- `ActivitiesPage`: ringkasan poin memakai `StatTile` dan `.progress`; filter dalam `Card`; rincian di dialog memakai `.kv-grid`; `SkpiPage` (cetak) tidak diubah.
+- `SkkmKindsPage`, `SkkmRulesPage`: keterangan dalam `Card`; tombol aksi baris tersusun rapi.
+- `SkkmReportPage`: filter dalam `Card`, ringkasan hasil filter memakai `StatTile`.
+- `BiodataPage`: `Tabs`, `Card`, skeleton; gaya inline dihapus.
+
 ### 24/12/2026 · v1.98.0 · UI Q4b: keuangan sisi Staf Keuangan
 - Tampilan saja; endpoint, izin, dan aturan tagihan tidak berubah (paket Q4 selesai).
 - `BillingPage`: tab memakai `Tabs`; filter dalam `Card`; rincian tagihan memakai `StatTile` dan tab Rincian, Cicilan, Pembayaran; tab Tarif punya keadaan memuat dan kosong.

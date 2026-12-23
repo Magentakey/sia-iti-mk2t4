@@ -343,3 +343,7 @@ a.btn { text-decoration: none; }
 .rate-row .input { width: 100%; box-sizing: border-box; }
 .summary-note { margin-bottom: var(--space-12); }
 @media (max-width: 600px) { .rate-row { grid-template-columns: 1fr; } }
+
+/* Q5a: SKKM dan biodata */
+.progress-bar.is-done { background: var(--success); }
+.page-status { margin-bottom: var(--space-12); }

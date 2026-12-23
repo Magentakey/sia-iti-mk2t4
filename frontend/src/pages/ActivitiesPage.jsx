@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { api } from '../api';
 import EvidenceFiles from '../components/EvidenceFiles';
-import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select, Skeleton, StatTile } from '../components/ui';
 import { useAuth } from '../auth/AuthContext';
 import { fmtDay, firstErrors, GENERIC_STATUS, PrintButton, Textarea, usePaged } from './recordsShared';
 
@@ -53,31 +53,33 @@ export function ActivitiesMinePage() {
         actions={<Button icon={Plus} onClick={() => setForm({ ...EMPTY, errors: {}, error: '' })}>Tambah</Button>} />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
+      {!data && !error && <Card><Skeleton width="100%" height={96} /></Card>}
       {data && (
-        <div className="panel">
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <strong>{data.totalPoints} dari {data.minPoints} poin</strong>
-            <span className="muted">{data.remainingPoints > 0 ? `Kurang ${data.remainingPoints} poin` : 'Syarat poin terpenuhi'}</span>
+        <>
+          <div className="stat-grid">
+            <StatTile label="Poin disetujui" value={data.totalPoints} hint={`Minimal ${data.minPoints} poin`} />
+            <StatTile label="Kekurangan" value={Math.max(data.remainingPoints, 0)} hint={data.remainingPoints > 0 ? 'Poin lagi' : 'Syarat poin terpenuhi'} />
+            <StatTile label="Menunggu validasi" value={data.pendingCount} hint={data.pendingCount > 0 ? `Sampai ${data.pendingPoints} poin bila disetujui` : 'Tidak ada pengajuan menunggu'} />
           </div>
-          <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={data.percent} aria-label="Progres poin SKKM"
-            style={{ height: 8, borderRadius: 4, background: 'var(--neutral-subtle)', margin: 'var(--space-8) 0', overflow: 'hidden' }}>
-            <div style={{ width: `${data.percent}%`, height: '100%', background: data.remainingPoints > 0 ? 'var(--info)' : 'var(--success)' }} />
-          </div>
-          {data.pendingCount > 0 && <span className="t-caption muted">{data.pendingCount} pengajuan menunggu validasi, perkiraan tambahan sampai {data.pendingPoints} poin bila disetujui.</span>}
-        </div>
+          <Card title="Progres poin">
+            <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={data.percent} aria-label="Progres poin SKKM">
+              <div className={`progress-bar ${data.remainingPoints > 0 ? '' : 'is-done'}`} style={{ width: `${data.percent}%` }} />
+            </div>
+            {required.length > 0 && (
+              <p className="t-caption muted">
+                * Wajib diikuti minimal sekali: {required.map((r) => `${r.label} (${r.done ? 'sudah' : 'belum'})`).join(', ')}.
+                Ini hanya pemberitahuan dan tidak menahan pengajuan Anda.
+              </p>
+            )}
+            {kinds.length > 0 && (
+              <p className="t-caption muted">
+                Poin per jenis: {kinds.filter((k) => k.earned > 0).map((k) => `${k.label} ${k.earned}${k.maxPoints ? `/${k.maxPoints}` : ''}`).join(', ') || 'belum ada'}.
+              </p>
+            )}
+          </Card>
+        </>
       )}
-      {required.length > 0 && (
-        <p className="t-caption muted">
-          * Wajib diikuti minimal sekali: {required.map((r) => `${r.label} (${r.done ? 'sudah' : 'belum'})`).join(', ')}.
-          Ini hanya pemberitahuan dan tidak menahan pengajuan Anda.
-        </p>
-      )}
-      {kinds.length > 0 && (
-        <p className="t-caption muted">
-          Poin per jenis: {kinds.filter((k) => k.earned > 0).map((k) => `${k.label} ${k.earned}${k.maxPoints ? `/${k.maxPoints}` : ''}`).join(', ') || 'belum ada'}.
-        </p>
-      )}
-      <DataTable columns={cols} rows={data?.items || []} loading={!data && !error} />
+      <DataTable columns={cols} rows={data?.items || []} loading={!data && !error} empty="Belum ada aktivitas. Pilih Tambah untuk mengajukan." />
       {form && (
         <Modal title={form.id ? 'Ubah aktivitas' : 'Aktivitas baru'} onClose={() => setForm(null)}
           footer={<><Button variant="secondary" onClick={() => setForm(null)}>Batal</Button><Button disabled={form.saving} onClick={save}>Simpan</Button></>}>
@@ -96,6 +98,15 @@ export function ActivitiesMinePage() {
         </Modal>
       )}
     </>
+  );
+}
+
+function ActivityFacts({ item }) {
+  const facts = [['Mahasiswa', item.studentName], ['Jenis', item.categoryLabel], ['Tingkat', item.level], ['Peran', item.roleName], ['Tanggal', fmtDay(item.activityDate)]];
+  return (
+    <dl className="kv-grid">
+      {facts.map(([label, value]) => <div key={label}><dt className="t-caption muted">{label}</dt><dd>{value || '-'}</dd></div>)}
+    </dl>
   );
 }
 
@@ -130,23 +141,27 @@ export function ActivitiesManagePage() {
       <PageHeader title={canDecide ? 'Validasi SKKM' : 'Pantau SKKM'} subtitle={canDecide ? 'Poin dihitung otomatis saat disetujui. Jenis yang butuh dosen terkait baru bisa disetujui setelah dosen mengonfirmasi.' : 'Hanya Staf PKA yang memvalidasi pengajuan SKKM.'} />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="toolbar toolbar-wide">
-        <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Semua' }, ...['diajukan', 'disetujui', 'ditolak'].map((v) => ({ value: v, label: GENERIC_STATUS[v][0] }))]} />
-        <Input label="Cari" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nama atau NIM" />
-      </div>
-      <DataTable columns={cols} rows={rows} loading={loading} meta={meta} onPage={setPage} />
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Semua' }, ...['diajukan', 'disetujui', 'ditolak'].map((v) => ({ value: v, label: GENERIC_STATUS[v][0] }))]} />
+          <Input label="Cari" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nama atau NIM" />
+        </div>
+      </Card>
+      <DataTable columns={cols} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Tidak ada pengajuan yang cocok." />
       {sel && (
         <Modal title={sel.item.title} onClose={() => setSel(null)}
           footer={!canDecide ? null : sel.item.status === 'diajukan'
             ? <><Button variant="secondary" disabled={sel.saving} onClick={() => act('tolak')}>Tolak</Button><Button disabled={sel.saving} onClick={() => act('setuju')}>Setujui</Button></>
             : sel.item.status === 'disetujui' && <><Button variant="secondary" disabled={sel.saving} onClick={() => revoke('tolak')}>Batalkan dan tolak</Button><Button disabled={sel.saving} onClick={() => revoke('kembalikan')}>Kembalikan ke diajukan</Button></>}>
+          <div className="form-grid">
           {sel.error && <Alert>{sel.error}</Alert>}
-          <p>{sel.item.studentName} · {sel.item.categoryLabel} · {sel.item.level} · {sel.item.roleName} · {fmtDay(sel.item.activityDate)}</p>
+          <ActivityFacts item={sel.item} />
           {sel.item.description && <p>{sel.item.description}</p>}
           {sel.item.lecturerName && <p>Dosen terkait: {sel.item.lecturerName} ({LECTURER_STATUS[sel.item.lecturerStatus]?.[0]}){sel.item.lecturerNote ? `: ${sel.item.lecturerNote}` : ''}</p>}
           <EvidenceFiles path={`/activities/${sel.item.id}`} files={sel.item.files} onError={(m) => setSel((x) => ({ ...x, error: m }))} />
           {canDecide && sel.item.status === 'diajukan' && <Textarea label="Catatan (wajib bila menolak)" value={sel.note} onChange={(e) => setSel({ ...sel, note: e.target.value })} />}
           {canDecide && sel.item.status === 'disetujui' && <Textarea label="Alasan pembatalan (wajib; poin direset dan mahasiswa diberi tahu)" value={sel.note} onChange={(e) => setSel({ ...sel, note: e.target.value })} />}
+          </div>
         </Modal>
       )}
     </>
@@ -183,12 +198,14 @@ export function ActivitiesLecturerPage() {
       {sel && (
         <Modal title={sel.item.title} onClose={() => setSel(null)}
           footer={open && <><Button variant="secondary" disabled={sel.saving} onClick={() => act('tolak')}>Tolak</Button><Button disabled={sel.saving} onClick={() => act('setuju')}>Konfirmasi</Button></>}>
+          <div className="form-grid">
           {sel.error && <Alert>{sel.error}</Alert>}
-          <p>{sel.item.studentName} · {sel.item.categoryLabel} · {sel.item.level} · {sel.item.roleName} · {fmtDay(sel.item.activityDate)}</p>
+          <ActivityFacts item={sel.item} />
           {sel.item.description && <p>{sel.item.description}</p>}
           <EvidenceFiles path={`/activities/${sel.item.id}`} files={sel.item.files} onError={(m) => setSel((x) => ({ ...x, error: m }))} />
           {open && <Textarea label="Catatan (wajib bila menolak)" value={sel.note} onChange={(e) => setSel({ ...sel, note: e.target.value })} />}
           {sel.item.lecturerNote && <p className="t-caption muted">Catatan Anda: {sel.item.lecturerNote}</p>}
+          </div>
         </Modal>
       )}
     </>
