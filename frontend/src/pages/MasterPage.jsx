@@ -59,7 +59,7 @@ export const MASTER = {
     ],
   },
   'mata-kuliah': {
-    title: 'Mata kuliah', endpoint: '/courses', writeRoles: ['staf_akademik', 'staf_prodi'], search: true,
+    title: 'Mata kuliah', programFilter: true, endpoint: '/courses', writeRoles: ['staf_akademik', 'staf_prodi'], search: true,
     canEdit: ownProgram,
     columns: [
       { key: 'code', header: 'Kode', mono: true },
@@ -104,7 +104,7 @@ export const MASTER = {
     ],
   },
   kelas: {
-    title: 'Kelas ditawarkan', endpoint: '/class-offerings', writeRoles: ['staf_akademik', 'staf_prodi'], search: false,
+    title: 'Kelas ditawarkan', programFilter: true, endpoint: '/class-offerings', writeRoles: ['staf_akademik', 'staf_prodi'], search: false,
     periodFilter: true,
     canEdit: ownProgram,
     columns: [
@@ -226,6 +226,11 @@ export default function MasterPage({ config }) {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [periods, setPeriods] = useState([]);
+  const [programs, setPrograms] = useState([]);
+  const showProgramFilter = Boolean(config.programFilter) && ['staf_akademik', 'admin'].includes(user.role);
+  useEffect(() => {
+    if (showProgramFilter) api('/study-programs?perPage=100').then((res) => setPrograms(res.data)).catch(() => setPrograms([]));
+  }, [showProgramFilter]);
   const [periodId, setPeriodId] = useState('');
   const [filters, setFilters] = useState({});
   const [resetting, setResetting] = useState(null); // null | { row, password, error, saving }
@@ -350,7 +355,7 @@ export default function MasterPage({ config }) {
               <div className="filter-actions"><Button variant="secondary" type="submit" icon={MagnifyingGlass}>Cari</Button></div>
             </form>
           )}
-          {(config.periodFilter || config.listFilters) && (
+          {(config.periodFilter || config.listFilters || showProgramFilter) && (
             <div className={`filter-grid filter-flush ${config.search ? 'filter-second' : ''}`}>
               {config.periodFilter && (
                 <Select
@@ -358,6 +363,14 @@ export default function MasterPage({ config }) {
                   value={periodId}
                   onChange={(e) => { setPage(1); setPeriodId(e.target.value); }}
                   options={[{ value: '', label: 'Semua periode' }, ...periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}${p.status === 'aktif' ? ' (aktif)' : ''}` }))]}
+                />
+              )}
+              {showProgramFilter && (
+                <Select
+                  label="Program studi"
+                  value={filters.studyProgramId || ''}
+                  onChange={(e) => { setPage(1); setFilters({ ...filters, studyProgramId: e.target.value }); }}
+                  options={[{ value: '', label: 'Semua program studi' }, ...programs.map((p) => ({ value: p.id, label: `${p.code} - ${p.name}` }))]}
                 />
               )}
               {config.listFilters?.map((f) => (

@@ -6,6 +6,11 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.108.0 · Data demo versi 2 dan filter prodi
+- Versi 2: dosen01 dan dosen02 Dosen PA (NIM ganjil dan genap), akun kaprodi, stafprodi02, mahasiswa01-20, jadwal, KRS, presensi, nilai, tagihan SPP, pengumuman.
+- Data Master: filter program studi di Mata kuliah dan Penawaran kelas untuk Staf Akademik dan Admin.
+- Nama asli staf dibaca dari `database/seeders/data/staf-demo.local.json` (tidak di-commit).
+
 ### 24/12/2026 · v1.107.0 · UI F1a: hitungan presensi sebelum disimpan
 - Presensi pertemuan menampilkan jumlah per status, termasuk pilihan yang belum disimpan (desain A4).
 - Berkas: `AttendanceMeetingPage.jsx`, `attendanceCount.js`, `attendanceCount.test.js`. Tanpa perubahan backend.

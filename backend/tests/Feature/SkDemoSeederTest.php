@@ -1,0 +1,32 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AdvisorAssignment;
+use App\Models\StudyProgram;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class SkDemoSeederTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_versi_2_mengisi_akun_demo_dan_dosen_pa_menurut_nim(): void
+    {
+        config(['academic.seed_version' => 2]);
+        $this->app->detectEnvironment(fn () => 'local');
+        $this->seed(DatabaseSeeder::class);
+
+        $advisor = fn (string $student) => AdvisorAssignment::where('student_id', User::where('username', $student)->value('id'))->value('lecturer_id');
+        $this->assertSame(User::where('username', 'dosen01')->value('id'), $advisor('mahasiswa03'));
+        $this->assertSame(User::where('username', 'dosen02')->value('id'), $advisor('mahasiswa04'));
+        $this->assertSame(User::where('username', 'kaprodi')->value('id'), StudyProgram::where('code', 'TI')->value('head_id'));
+        $this->assertDatabaseHas('users', ['username' => 'stafprodi02']);
+        $this->assertDatabaseCount('announcements', 2);
+        foreach (['class_schedules', 'class_meetings', 'krs_items', 'class_grades', 'attendances'] as $table) {
+            $this->assertDatabaseHas($table, []);
+        }
+    }
+}

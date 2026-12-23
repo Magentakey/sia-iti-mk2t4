@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Enums\Role;
 use App\Models\AcademicPeriod;
-use App\Models\AdvisorAssignment;
 use App\Models\ClassOffering;
 use App\Models\Course;
 use App\Models\Curriculum;
@@ -77,12 +76,16 @@ class SkDosenSeeder extends Seeder
             }
         }
         arsort($load['TI']);
-        $demoCode = array_key_first($load['TI']);
+        // Tiga dosen Informatika untuk demo, dikenali dari mata kuliahnya (nama asli tidak ada di repo).
+        $byName = array_column(array_filter($data['courses'], fn ($c) => $c['programs'] === ['TI']), 'code', 'name');
+        $teaches = fn (string $course) => collect($data['classes'])->firstWhere('course', $byName[$course])['lecturer'];
+        $demo = [$teaches('Manajemen Proyek TI') => 'dosen01', $teaches('Ethical Hacking') => 'dosen02', $teaches('Penulisan Ilmiah') => 'kaprodi'];
+        $demoCode = array_search('dosen01', $demo, true);
 
         $lecturers = [];
         foreach (array_unique(array_column($data['classes'], 'lecturer')) as $code) {
             $number = (int) substr($code, 1);
-            $username = $code === $demoCode ? 'dosen01' : sprintf('sk%03d', $number);
+            $username = $demo[$code] ?? sprintf('sk%03d', $number);
             $program = 'TI';
             $best = 0;
             foreach ($load as $p => $byLecturer) {
@@ -108,6 +111,8 @@ class SkDosenSeeder extends Seeder
             }
         }
 
+        $programs['TI']->forceFill(['head_id' => $lecturers[array_search('kaprodi', $demo, true)]->id])->save();
+
         foreach ($data['classes'] as $c) {
             $of = $programsOf[$c['course']];
             $joint = count($of) > 1;
@@ -124,10 +129,7 @@ class SkDosenSeeder extends Seeder
         Room::firstOrCreate(['code' => 'R102'], ['name' => 'Ruang Kuliah 102', 'capacity' => 40]);
         Room::firstOrCreate(['code' => 'LAB1'], ['name' => 'Laboratorium Komputer 1', 'capacity' => 30, 'type' => 'lab']);
 
-        $student = User::where('username', 'mahasiswa01')->first();
-        if ($student && ! AdvisorAssignment::where('student_id', $student->id)->whereNull('ended_at')->exists()) {
-            AdvisorAssignment::create(['student_id' => $student->id, 'lecturer_id' => $lecturers[$demoCode]->id]);
-        }
+        $this->call(SkDemoSeeder::class);
     }
 
     /** @return array<string, AcademicPeriod> Jendela waktu sama dengan data versi 1 agar demo bisa dicoba. */
