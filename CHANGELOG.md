@@ -6,6 +6,10 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.107.0 · UI F1a: hitungan presensi sebelum disimpan
+- Presensi pertemuan menampilkan jumlah per status, termasuk pilihan yang belum disimpan (desain A4).
+- Berkas: `AttendanceMeetingPage.jsx`, `attendanceCount.js`, `attendanceCount.test.js`. Tanpa perubahan backend.
+
 ### 24/12/2026 · v1.106.0 · Data contoh versi 2 dari SK dosen pengampu
 
 - `SkDosenSeeder` dan `data/sk-dosen.json`: pilih dengan `SEED_VERSION=2` (bawaan tetap versi 1).

@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { Alert, Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton } from '../components/ui';
 import { firstErrors } from './gradeShared';
 import AttendanceQrPanel from '../components/AttendanceQrPanel';
+import { countStatuses } from './attendanceCount';
 import { ATT_STATUS, ATT_TONE, fmtDay, MEETING_STATE } from './attendanceShared';
 
 /**
@@ -67,6 +68,7 @@ export default function AttendanceMeetingPage() {
     );
   }
   const dirty = Object.keys(edits).length > 0;
+  const counts = countStatuses(data.students, edits);
   const [stateLabel, stateTone] = MEETING_STATE[data.state];
 
   return (
@@ -87,7 +89,12 @@ export default function AttendanceMeetingPage() {
 
       <Card title="Daftar hadir">
       {data.students.length === 0 ? <EmptyState title="Belum ada peserta">Peserta muncul setelah KRS disetujui.</EmptyState> : (
-      <div className="table-card">
+      <>
+      <div className="row-actions" aria-live="polite">
+        {ATT_STATUS.map((o) => <Badge key={o.value} tone={ATT_TONE[o.value]}>{o.label} {counts[o.value] || 0}</Badge>)}
+        {counts.kosong > 0 && <Badge tone="neutral">Belum diisi {counts.kosong}</Badge>}
+      </div>
+      <div className="table-card mt-8">
         <table className="table t-table">
           <thead><tr><th className="t-table-m">NRP</th><th className="t-table-m">Mahasiswa</th><th className="t-table-m">Status</th>{data.canCorrect && <th className="t-table-m" />}</tr></thead>
           <tbody>
@@ -109,6 +116,7 @@ export default function AttendanceMeetingPage() {
           </tbody>
         </table>
       </div>
+      </>
       )}
 
       {(data.canEdit || data.canReopen) && (
