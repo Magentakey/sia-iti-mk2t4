@@ -142,7 +142,7 @@ export default function GradeCorrectionPage() {
           <form id="correction-form" className="form-grid" onSubmit={submitRequest} noValidate>
             {form.error && <Alert>{form.error}</Alert>}
             <RefSelect
-              label="Kelas" endpoint="/class-offerings" searchable value={form.classId}
+              label="Kelas" endpoint="/class-offerings" params={{ gradesLocked: 1 }} emptyHint="Belum ada kelas dengan nilai terkunci." searchable value={form.classId}
               optionLabel={(o) => `${o.courseCode} ${o.courseName} kelas ${o.name} (${o.periodLabel || ''})`}
               onChange={(e) => pickClass(e.target.value)}
             />
@@ -173,7 +173,7 @@ export default function GradeCorrectionPage() {
             {unlock.error && <Alert>{unlock.error}</Alert>}
             <p className="t-caption muted">Nilai akhir kelas dihapus dari KHS dan IPK sampai dosen pengampu mengunci ulang. Tidak bisa untuk kelas yang pernah dikoreksi atau periode yang sudah selesai.</p>
             <RefSelect
-              label="Kelas" endpoint="/class-offerings" searchable value={unlock.classId}
+              label="Kelas" endpoint="/class-offerings" params={{ gradesLocked: 1 }} emptyHint="Belum ada kelas dengan nilai terkunci." searchable value={unlock.classId}
               optionLabel={(o) => `${o.courseCode} ${o.courseName} kelas ${o.name} (${o.periodLabel || ''})`}
               onChange={(e) => setUnlock({ ...unlock, classId: e.target.value })}
             />

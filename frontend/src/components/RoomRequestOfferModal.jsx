@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { firstErrors } from '../pages/recordsShared';
 import { Alert, Button, Input, Modal } from './ui';
+import { todayWib } from '../pages/attendanceShared';
 
 /**
  * Tawaran mengajukan ruang langsung dari form ganti ruang, saat ruang tidak cocok (jenis atau pemilik) untuk kelas.
@@ -32,7 +33,7 @@ export default function RoomRequestOfferModal({ room, reason, defaults, onClose,
         <Alert tone="warning">{reason || `Ruang ${room.code} belum bisa dipakai kelas ini.`} Ajukan ruang ini sekarang, tanpa meninggalkan halaman.</Alert>
         {errors._ && <Alert>{errors._}</Alert>}
         <Input label="Nama kegiatan" value={form.title} error={errors.title} onChange={set('title')} />
-        <Input label="Tanggal" type="date" value={form.date} error={errors.date || errors.roomId} onChange={set('date')} />
+        <Input label="Tanggal" type="date" min={todayWib()} value={form.date} error={errors.date || errors.roomId} onChange={set('date')} />
         <div className="form-cols">
           <Input label="Mulai" type="time" value={form.startTime} error={errors.startTime} onChange={set('startTime')} />
           <Input label="Selesai" type="time" value={form.endTime} error={errors.endTime} onChange={set('endTime')} />

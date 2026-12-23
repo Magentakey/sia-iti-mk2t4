@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DownloadSimple, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
+import { BookOpen, ClipboardText, DownloadSimple, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { AssignmentSubmissions } from '../components/AssignmentSubmissions';
@@ -76,30 +76,42 @@ function Filters({ filters, classes }) {
 
 function Item({ m, actions, manage }) {
   const [err, setErr] = useState('');
+  const task = m.kind === 'tugas';
+  const [openedAt] = useState(() => Date.now());
+  const overdue = task && m.dueAt && new Date(m.dueAt).getTime() < openedAt;
   return (
     <Card>
-      <div className="item-head">
-        <Badge tone={m.kind === 'tugas' ? 'warning' : 'neutral'}>{m.kind === 'tugas' ? 'Tugas' : 'Materi'}</Badge>
-        <h2 className="t-h20">{m.title}</h2>
+      <div className={`material ${task ? 'is-task' : ''}`}>
+        <span className="material-icon" aria-hidden="true">{task ? <ClipboardText size={24} /> : <BookOpen size={24} />}</span>
+        <div className="material-main">
+          <div className="item-head">
+            <h2 className="t-h16">{m.title}</h2>
+            <Badge tone={task ? 'warning' : 'info'}>{task ? 'Tugas' : 'Materi'}</Badge>
+          </div>
+          <div className="t-caption muted">
+            {m.meetingNumber ? `Pertemuan ${m.meetingNumber}` : 'Belum terkait pertemuan'}
+            {m.courseCode ? ` · ${m.courseCode} ${m.courseName} kelas ${m.className}` : ''} · Diposting {wib(m.createdAt)}
+          </div>
+        </div>
       </div>
-      <div className="t-caption muted">
-        {m.meetingNumber ? `Pertemuan ${m.meetingNumber} · ` : 'Belum terkait pertemuan · '}
-        {m.courseCode ? `${m.courseCode} ${m.courseName} kelas ${m.className} · ` : ''}Diposting {wib(m.createdAt)}
-        {m.dueAt ? ` · Tenggat ${wib(m.dueAt)} WIB` : ''}
-      </div>
+      {task && m.dueAt && (
+        <div className="material-due"><Badge tone={overdue ? 'danger' : 'success'}>{overdue ? 'Tenggat lewat' : 'Masih dibuka'}</Badge><span className="t-body-m">{wib(m.dueAt)} WIB</span></div>
+      )}
       {m.body && <p className="t-body pre-wrap">{m.body}</p>}
-      {m.url && <p className="t-body"><a href={m.url} target="_blank" rel="noopener noreferrer">{m.url}</a></p>}
-      {m.file && (
-        <p className="t-body">
-          <Button variant="secondary" icon={DownloadSimple} onClick={() => downloadFile(m).then(() => setErr('')).catch((e) => setErr(e.message))}>
-            {m.file.name} ({fmtSize(m.file.size)})
-          </Button>
-        </p>
+      {(m.url || m.file) && (
+        <div className="material-attach">
+          {m.file && (
+            <Button variant="secondary" icon={DownloadSimple} onClick={() => downloadFile(m).then(() => setErr('')).catch((e) => setErr(e.message))}>
+              {m.file.name} ({fmtSize(m.file.size)})
+            </Button>
+          )}
+          {m.url && <a className="t-body material-link" href={m.url} target="_blank" rel="noopener noreferrer">{m.url}</a>}
+        </div>
       )}
       {err && <Alert>{err}</Alert>}
-      {m.kind === 'tugas' && <AssignmentSubmissions task={m} manage={manage} />}
+      {task && <AssignmentSubmissions task={m} manage={manage} />}
       <ClassComments itemId={m.id} initialCount={m.commentCount} />
-      {actions}
+      {actions && <div className="material-foot">{actions}</div>}
     </Card>
   );
 }

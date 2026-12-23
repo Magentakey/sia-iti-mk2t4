@@ -3,6 +3,7 @@ import { api } from '../api';
 import { firstErrors } from '../pages/recordsShared';
 import RefSelect from './RefSelect';
 import { Alert, Badge, Button, Card, DataTable, Input, Modal } from './ui';
+import { todayWib } from '../pages/attendanceShared';
 
 const STATUS = {
   diajukan: ['warning', 'Menunggu'], disetujui: ['success', 'Disetujui'], ditolak: ['danger', 'Ditolak'], dibatalkan: ['neutral', 'Dibatalkan'], dicabut: ['danger', 'Dicabut'],
@@ -105,7 +106,7 @@ export default function RoomRequestsPanel({ mode }) {
             />
             <Input label="Nama kegiatan" value={form.title} error={errors.title} onChange={set('title')} />
             <div className="form-cols">
-              <Input label="Tanggal" type="date" value={form.date} error={errors.date} onChange={set('date')} />
+              <Input label="Tanggal" type="date" min={todayWib()} value={form.date} error={errors.date} onChange={set('date')} />
               <Input label="Mulai" type="time" value={form.startTime} error={errors.startTime} onChange={set('startTime')} />
               <Input label="Selesai" type="time" value={form.endTime} error={errors.endTime} onChange={set('endTime')} />
               <Input label="Jumlah peserta (opsional)" type="number" min="1" value={form.participants} error={errors.participants} onChange={set('participants')} />

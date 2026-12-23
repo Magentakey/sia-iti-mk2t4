@@ -6,6 +6,15 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.105.0 · Temuan: presensi ke nilai, materi dan tugas, ujian per prodi, koreksi nilai, ruang
+
+- Nilai kelas: tombol tambah komponen presensi dan isi nilainya dari persen hadir (dosen tetap menyimpan sendiri).
+- Materi dan tugas: tampilan kartu baru dengan status tenggat.
+- Jadwal ujian: filter dan kolom program studi (`GET /exam-sessions?programId=`).
+- Koreksi dan buka kunci nilai: daftar kelas hanya yang nilainya terkunci (`GET /class-offerings?gradesLocked=1`).
+- Pengatur ruang: tampilan 30 hari dan semua (`GET /rooms/{id}/day?days=30|all`).
+- Pinjam dan pengajuan ruang: tanggal sebelum hari ini tidak bisa dipilih (server sudah menolak).
+
 ### 24/12/2026 · v1.104.0 · UI Q9: penyisiran akhir
 - Endpoint, izin, dan aturan tidak berubah.
 - `AppShell`: di layar sempit (maks. 720 px) menu tertutup sejak awal, tampil menimpa isi saat dibuka, dan menutup setelah dipilih.

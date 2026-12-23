@@ -310,7 +310,9 @@ class RoomLoanTest extends TestCase
             ->assertJsonPath('meta.total', 3)->assertJsonPath('meta.totalPages', 2)->assertJsonCount(2, 'data.entries')
             ->assertJsonPath('data.entries.0.date', $d1)->assertJsonPath('data.entries.1.date', $d2);
         $this->getJson($url.'&page=2')->assertOk()->assertJsonCount(1, 'data.entries')->assertJsonPath('data.entries.0.date', $d3);
-        $this->getJson("/api/v1/rooms/{$this->labSi->id}/day?date={$d1}&days=8")->assertStatus(422);
+        $this->getJson("/api/v1/rooms/{$this->labSi->id}/day?date={$d1}&days=31")->assertStatus(422);
+        $this->getJson("/api/v1/rooms/{$this->labSi->id}/day?date={$d1}&days=30")->assertOk()->assertJsonPath('data.days', 30);
+        $this->getJson("/api/v1/rooms/{$this->labSi->id}/day?date={$d1}&days=all")->assertOk();
         $this->getJson("/api/v1/rooms/{$this->labSi->id}/day?date={$d1}")->assertOk()->assertJsonCount(1, 'data.entries')->assertJsonPath('meta', null);
     }
 

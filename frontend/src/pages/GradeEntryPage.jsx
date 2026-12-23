@@ -8,6 +8,7 @@ import GradeLaterSections from './GradeLaterSections';
 import { firstErrors, fmtScore } from './gradeShared';
 
 const MAX_COMPONENTS = 8;
+const ATTENDANCE_NAME = /presensi|kehadiran|absen/i;
 
 /**
  * Komponen penilaian, input nilai mentah, dan penguncian nilai akhir satu kelas.
@@ -87,6 +88,18 @@ export default function GradeEntryPage() {
     } catch (err) { setError(err.message); }
   }
 
+  async function fillFromAttendance(componentId) {
+    setError(''); setNotice('');
+    try {
+      const res = await api(`${base}/attendance`);
+      const filled = res.data.students.filter((r) => r.percent !== null);
+      setEdits((prev) => ({ ...prev, ...Object.fromEntries(filled.map((r) => [`${r.studentId}:${componentId}`, String(r.percent)])) }));
+      setNotice(filled.length
+        ? `${filled.length} nilai presensi diisikan (persen hadir, ${res.data.finishedMeetings} pertemuan selesai), belum disimpan. Periksa lalu Simpan nilai.`
+        : 'Belum ada catatan presensi untuk diisikan.');
+    } catch (err) { setError(err.message); }
+  }
+
   async function importCsv(file, applyNow) {
     const form = new FormData();
     form.append('file', file);
@@ -138,6 +151,7 @@ export default function GradeEntryPage() {
 
   const editable = data.canEdit;
   const dirty = Object.keys(edits).length > 0;
+  const attendanceComp = data.components.find((c) => ATTENDANCE_NAME.test(c.name));
   const incomplete = data.students.filter((s) => data.components.some((c) => s.scores[c.id] === null || s.scores[c.id] === undefined));
   const cellValue = (s, c) => {
     const key = `${s.studentId}:${c.id}`;
@@ -180,6 +194,7 @@ export default function GradeEntryPage() {
         {editable && (
           <div className="row-actions mt-16">
             {comps.length < MAX_COMPONENTS && <Button variant="secondary" icon={Plus} type="button" onClick={() => setComps([...comps, { name: '', weight: '' }])}>Tambah komponen</Button>}
+            {comps.length < MAX_COMPONENTS && !comps.some((c) => ATTENDANCE_NAME.test(c.name)) && <Button variant="secondary" icon={Plus} type="button" onClick={() => setComps([...comps, { name: 'Presensi', weight: '' }])}>Tambah komponen presensi</Button>}
             <Button type="button" variant={data.components.length === 0 ? 'primary' : 'secondary'} disabled={busy || comps.length === 0} onClick={saveComponents}>Simpan komponen</Button>
           </div>
         )}
@@ -229,6 +244,7 @@ export default function GradeEntryPage() {
               {data.components.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
             <Button variant="secondary" type="button" disabled={!data.components.some((c) => c.id === target)} onClick={fillFromTasks}>Isi dari nilai tugas</Button>
+            {attendanceComp && <Button variant="secondary" type="button" onClick={() => fillFromAttendance(attendanceComp.id)}>Isi {attendanceComp.name} dari presensi</Button>}
           </div>
         )}
         {editable && data.students.length > 0 && data.components.length > 0 && (

@@ -18,3 +18,6 @@ export const MEETING_STATE = {
 
 export const fmtDay = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }) : '-');
 export const fmtPercent = (v) => (v === null || v === undefined ? '-' : `${Number(v).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`);
+
+/** Hari ini (WIB), YYYY-MM-DD: batas bawah input tanggal pinjam ruang. Server tetap menolak tanggal lewat. */
+export const todayWib = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });

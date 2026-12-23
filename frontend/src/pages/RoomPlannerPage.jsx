@@ -7,7 +7,7 @@ import { fmtDay } from './attendanceShared';
 const KIND_TONE = { kuliah: 'success', mingguan: 'info', ujian: 'warning', pinjaman: 'neutral', kegiatan: 'danger' };
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD menurut jam perangkat
 
-/** Pengatur ruang: filter pemilik, jenis, dan status; pilih satu ruang dan tanggal untuk melihat pemakaian seharian atau 7 hari ke depan (berpaginasi). */
+/** Pengatur ruang: filter pemilik, jenis, dan status; pilih satu ruang dan tanggal untuk melihat pemakaian seharian atau 7 hari, 30 hari, atau semua jadwal ke depan (berpaginasi). */
 export default function RoomPlannerPage() {
   const [filter, setFilter] = useState({ studyProgramId: '', type: '', status: 'aktif', q: '' });
   const [programs, setPrograms] = useState([]);
@@ -15,7 +15,8 @@ export default function RoomPlannerPage() {
   const [roomId, setRoomId] = useState('');
   const [date, setDate] = useState(today());
   const [day, setDay] = useState(null);
-  const [week, setWeek] = useState(false); // false = satu hari, true = 7 hari sejak tanggal
+  const [range, setRange] = useState('1'); // '1' | '7' | '30' | 'all', dihitung sejak tanggal
+  const multi = range !== '1';
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
 
@@ -36,11 +37,11 @@ export default function RoomPlannerPage() {
   useEffect(() => {
     if (!roomId || !date) return undefined;
     let stale = false;
-    api(`/rooms/${roomId}/day?date=${date}${week ? `&days=7&page=${page}&perPage=15` : ''}`)
+    api(`/rooms/${roomId}/day?date=${date}${multi ? `&days=${range}&page=${page}&perPage=15` : ''}`)
       .then((res) => { if (!stale) { setDay({ ...res.data, meta: res.meta }); setError(''); } })
       .catch((err) => { if (!stale) { setDay(null); setError(err.message); } });
     return () => { stale = true; };
-  }, [roomId, date, week, page]);
+  }, [roomId, date, range, multi, page]);
 
   const set = (key, value) => setFilter((f) => ({ ...f, [key]: value }));
   const owner = (r) => (r.studyProgramCode ? <Badge tone="info">{r.studyProgramCode}</Badge> : <Badge>Umum</Badge>);
@@ -59,7 +60,7 @@ export default function RoomPlannerPage() {
   ];
 
   const dayColumns = [
-    ...(week ? [{ key: 'date', header: 'Tanggal', render: (r) => fmtDay(r.date) }] : []),
+    ...(multi ? [{ key: 'date', header: 'Tanggal', render: (r) => fmtDay(r.date) }] : []),
     { key: 'startTime', header: 'Jam', render: (r) => (r.startTime ? `${r.startTime}-${r.endTime}` : 'Jam belum ditentukan') },
     { key: 'kind', header: 'Jenis', render: (r) => <Badge tone={KIND_TONE[r.kind]}>{r.kind === 'ujian' ? `Ujian ${r.label}` : r.label}</Badge> },
     { key: 'courseName', header: 'Mata kuliah', render: (r) => (r.kind === 'kegiatan' ? r.courseName : `${r.courseCode} ${r.courseName} (${r.className})`) },
@@ -93,11 +94,11 @@ export default function RoomPlannerPage() {
           <Card>
             <div className="filter-grid filter-flush">
               <Input label="Tanggal" type="date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1); }} />
-              <Select label="Tampilan" value={week ? '7' : '1'} onChange={(e) => { setWeek(e.target.value === '7'); setPage(1); }}
-                options={[{ value: '1', label: 'Satu hari' }, { value: '7', label: '7 hari ke depan' }]} />
+              <Select label="Tampilan" value={range} onChange={(e) => { setRange(e.target.value); setPage(1); }}
+                options={[{ value: '1', label: 'Satu hari' }, { value: '7', label: '7 hari ke depan' }, { value: '30', label: '30 hari ke depan' }, { value: 'all', label: 'Semua' }]} />
             </div>
           </Card>
-          <DataTable columns={dayColumns} rows={(day?.entries || []).map((e, i) => ({ ...e, id: `${e.classId}-${e.startTime}-${i}` }))} loading={!day && !error} meta={week ? day?.meta : undefined} onPage={setPage} empty={week ? `Ruang kosong ${fmtDay(date)} sampai ${day?.to ? fmtDay(day.to) : '7 hari ke depan'}.` : `Ruang kosong pada ${fmtDay(date)}.`} />
+          <DataTable columns={dayColumns} rows={(day?.entries || []).map((e, i) => ({ ...e, id: `${e.classId}-${e.startTime}-${i}` }))} loading={!day && !error} meta={multi ? day?.meta : undefined} onPage={setPage} empty={multi ? `Ruang kosong ${fmtDay(date)} sampai ${day?.to ? fmtDay(day.to) : 'akhir rentang'}.` : `Ruang kosong pada ${fmtDay(date)}.`} />
         </>
       )}
     </>

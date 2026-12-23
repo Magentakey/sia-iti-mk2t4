@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Models\AcademicPeriod;
 use App\Models\ClassMeeting;
 use App\Models\ClassOffering;
 use App\Models\ClassSchedule;
@@ -152,10 +153,22 @@ class RoomController extends Controller
      */
     public function day(Request $request, string $id): JsonResponse
     {
-        $request->validate(['date' => ['sometimes', 'date_format:Y-m-d'], 'days' => ['sometimes', 'integer', 'min:1', 'max:7'], 'page' => ['sometimes', 'integer', 'min:1'], 'perPage' => ['sometimes', 'integer', 'min:1', 'max:100']]);
+        $request->validate(['date' => ['sometimes', 'date_format:Y-m-d'], 'days' => ['sometimes', 'regex:/^(all|[1-9]|[12][0-9]|30)$/'], 'page' => ['sometimes', 'integer', 'min:1'], 'perPage' => ['sometimes', 'integer', 'min:1', 'max:100']]);
         $room = Room::with('studyProgram:id,code')->findOrFail($id);
         $date = $request->query('date', ClassMeeting::now()->format('Y-m-d'));
-        $days = (int) $request->query('days', 1);
+        $all = $request->query('days') === 'all';
+        $classEnd = AcademicPeriod::where('status', 'aktif')->first()?->class_end_at?->format('Y-m-d');
+        if ($all) {
+            // Semua: sampai akhir perkuliahan periode aktif, atau ujian/kegiatan terakhir di ruang ini; paling lama setahun.
+            $last = max(array_filter([
+                $date, $classEnd,
+                substr((string) ExamSession::where('room_id', $room->id)->max('exam_date'), 0, 10),
+                substr((string) RoomRequest::where('room_id', $room->id)->where('status', RoomRequest::DISETUJUI)->max('date'), 0, 10),
+            ]));
+            $days = min(366, (int) CarbonImmutable::parse($date)->diffInDays(CarbonImmutable::parse($last)) + 1);
+        } else {
+            $days = (int) $request->query('days', 1);
+        }
         $to = CarbonImmutable::parse($date)->addDays($days - 1)->format('Y-m-d');
         $window = collect(range(0, $days - 1))->map(fn (int $i) => CarbonImmutable::parse($date)->addDays($i));
 
@@ -169,7 +182,7 @@ class RoomController extends Controller
             ->get(array_merge(['exam_sessions.kind', 'exam_sessions.exam_date as entry_date', 'exam_sessions.start_minute', 'exam_sessions.end_minute'], self::COLUMNS))
             ->map(fn ($e) => ['kind' => 'ujian', 'label' => strtoupper($e->kind), 'startMinute' => (int) $e->start_minute, 'endMinute' => (int) $e->end_minute] + $this->entry($e));
 
-        $entries = $meetings->concat($exams)->concat($this->weekly($room, $window, $date, $to))->concat($this->loans($room, $window, $date, $to))->concat($this->events($room, $date, $to))
+        $entries = $meetings->concat($exams)->concat($this->weekly($room, $all && $classEnd ? $window->filter(fn ($d) => $d->format('Y-m-d') <= $classEnd)->values() : $window, $date, $to))->concat($this->loans($room, $window, $date, $to))->concat($this->events($room, $date, $to))
             ->sortBy([['date', 'asc'], ['startMinute', 'asc']])->values()
             ->map(fn (array $e) => ['startTime' => $e['startMinute'] >= 0 ? ClassSchedule::clock($e['startMinute']) : null, 'endTime' => $e['endMinute'] >= 0 ? ClassSchedule::clock($e['endMinute']) : null] + array_diff_key($e, ['startMinute' => 0, 'endMinute' => 0]))
             ->all();

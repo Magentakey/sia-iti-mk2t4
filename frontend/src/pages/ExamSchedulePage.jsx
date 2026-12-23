@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
+import { useAuth } from '../auth/AuthContext';
 import { Alert, Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
 import FullScheduleModal from './ExamFullScheduleModal';
 import { fmtDay } from './recordsShared';
@@ -25,10 +26,18 @@ export default function ExamSchedulePage() {
   const [pesertaOf, setPesertaOf] = useState(null);
   const [showFull, setShowFull] = useState(false);
   const [alignRow, setAlignRow] = useState(null);
+  const [programs, setPrograms] = useState([]);
+  const { user } = useAuth();
+  const canPickProgram = user.role === 'staf_akademik' || user.role === 'admin';
+  const programId = params.get('prodi') || '';
 
   useEffect(() => {
-    api(`/exam-sessions?kind=${kind}`).then((r) => { setD(r.data); setError(''); }).catch((e) => setError(e.message));
-  }, [kind, tick]);
+    api('/study-programs?perPage=100').then((r) => setPrograms(r.data)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    api(`/exam-sessions?kind=${kind}${programId ? `&programId=${programId}` : ''}`).then((r) => { setD(r.data); setError(''); }).catch((e) => setError(e.message));
+  }, [kind, programId, tick]);
 
   async function save() {
     setSaving(true);
@@ -81,6 +90,7 @@ export default function ExamSchedulePage() {
   const columns = [
     { key: 'courseCode', header: 'Kode', mono: true },
     { key: 'courseName', header: 'Mata kuliah', render: (r) => `${r.courseName} (${r.className})` },
+    { key: 'programCode', header: 'Prodi', render: (r) => r.programCode || 'Gabungan' },
     { key: 'lecturerName', header: 'Dosen', render: (r) => r.lecturerName || '-' },
     { key: 'participants', header: 'Peserta', num: true },
     { key: 'date', header: 'Tanggal', render: (r) => (r.session ? (<>{fmtDay(r.session.date)}{r.markerWarning && <div><Badge tone="warning">{`Penanda ${kind.toUpperCase()} di pertemuan ${r.markerWarning.meetingNumber} (${fmtDay(r.markerWarning.meetingDate)})`}</Badge></div>}</>) : <Badge tone="warning">Belum dijadwalkan</Badge>) },
@@ -107,7 +117,7 @@ export default function ExamSchedulePage() {
     <>
       <PageHeader title="Jadwal ujian" subtitle={d?.period ? `Periode ${d.period.label}. Tanggal, jam, ruang, dan pengawas UTS/UAS per kelas.` : 'Tanggal, jam, ruang, dan pengawas UTS/UAS per kelas.'}
         actions={<Button variant="secondary" onClick={() => setShowFull(true)}>Jadwal lengkap {kind.toUpperCase()}</Button>} />
-      <div className="no-print"><Card><div className="filter-grid filter-flush"><Select label="Jenis ujian" value={kind} onChange={(e) => setParams({ kind: e.target.value })} options={[{ value: 'uts', label: 'UTS' }, { value: 'uas', label: 'UAS' }]} /></div></Card></div>
+      <div className="no-print"><Card><div className="filter-grid filter-flush"><Select label="Jenis ujian" value={kind} onChange={(e) => setParams({ kind: e.target.value, ...(programId && { prodi: programId }) })} options={[{ value: 'uts', label: 'UTS' }, { value: 'uas', label: 'UAS' }]} />{canPickProgram && programs.length > 0 && <Select label="Program studi" value={programId} onChange={(e) => setParams({ kind, ...(e.target.value && { prodi: e.target.value }) })} options={[{ value: '', label: 'Semua prodi' }, ...programs.map((p) => ({ value: p.id, label: `${p.code} - ${p.name}` }))]} />}</div></Card></div>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone={notice.includes('Peringatan:') ? 'warning' : 'success'}>{notice}</Alert>}
       {d && !d.period && <Alert tone="warning">Belum ada periode aktif.</Alert>}

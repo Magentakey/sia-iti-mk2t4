@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import RefSelect from '../components/RefSelect';
 import RoomRequestsPanel from '../components/RoomRequestsPanel';
 import { Alert, Badge, Button, Card, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { todayWib } from './attendanceShared';
 
 const STATUS = {
   diajukan: ['warning', 'Menunggu'], disetujui: ['success', 'Disetujui'], ditolak: ['danger', 'Ditolak'], dibatalkan: ['neutral', 'Dibatalkan'], dicabut: ['danger', 'Dicabut'],
@@ -179,9 +180,9 @@ export default function RoomLoansPage() {
             />
             {form.mode === 'rentang' && (
               <>
-                <Input label="Tanggal" type="date" value={form.dateFrom} error={form.errors.dateFrom} onChange={(e) => setForm({ ...form, dateFrom: e.target.value })} />
+                <Input label="Tanggal" type="date" min={todayWib()} value={form.dateFrom} error={form.errors.dateFrom} onChange={(e) => setForm({ ...form, dateFrom: e.target.value })} />
                 <Input
-                  label="Sampai tanggal (opsional)" type="date" value={form.dateTo} error={form.errors.dateTo}
+                  label="Sampai tanggal (opsional)" type="date" min={todayWib()} value={form.dateTo} error={form.errors.dateTo}
                   hint="Kosongkan bila hanya satu tanggal."
                   onChange={(e) => setForm({ ...form, dateTo: e.target.value })}
                 />
@@ -190,7 +191,7 @@ export default function RoomLoansPage() {
             {form.mode === 'lompat' && (
               <>
                 <Input
-                  label="Tambah tanggal" type="date" value={form.newDate} error={form.errors.dates || form.errors['dates.0']}
+                  label="Tambah tanggal" type="date" min={todayWib()} value={form.newDate} error={form.errors.dates || form.errors['dates.0']}
                   hint={form.dates.length ? `Dipilih: ${form.dates.map(tgl).join(', ')}` : 'Contoh: tanggal 5 dan 10, tambahkan satu per satu.'}
                   onChange={(e) => setForm({ ...form, newDate: e.target.value })}
                 />

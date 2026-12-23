@@ -29,6 +29,7 @@ class ClassOfferingController extends Controller
             'periodId' => ['sometimes', 'string', 'ulid'],
             'studyProgramId' => ['sometimes', 'string', 'ulid'],
             'lecturerId' => ['sometimes', 'string', 'ulid'],
+            'gradesLocked' => ['sometimes', 'boolean'],
         ]);
 
         // Mahasiswa hanya melihat kelas prodinya dan kelas gabungan yang mengikutsertakannya (I-02); role lain terbuka sebagai referensi.
@@ -41,6 +42,7 @@ class ClassOfferingController extends Controller
             ->when($request->query('periodId'), fn ($q, $v) => $q->where('period_id', $v))
             ->when($request->query('studyProgramId'), fn ($q, $v) => $q->openToProgram($v))
             ->when($request->query('lecturerId'), fn ($q, $v) => $q->where('lecturer_id', $v))
+            ->when($request->boolean('gradesLocked'), fn ($q) => $q->whereNotNull('grades_locked_at'))
             ->orderBy('course_id')
             ->orderBy('name')
             ->paginate(Listing::perPage($request));

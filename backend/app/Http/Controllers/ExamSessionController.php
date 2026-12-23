@@ -32,7 +32,7 @@ class ExamSessionController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $input = $request->validate(['kind' => ['required', Rule::in(ExamSession::KINDS)]]);
+        $input = $request->validate(['kind' => ['required', Rule::in(ExamSession::KINDS)], 'programId' => ['sometimes', 'nullable', 'string', 'ulid']]);
         $kind = $input['kind'];
         $user = $request->user();
         $manage = in_array($user->role, [Role::StafAkademik, Role::StafProdi], true);
@@ -41,12 +41,14 @@ class ExamSessionController extends Controller
             return ApiResponse::success(['period' => null, 'kind' => $kind, 'canManage' => $manage, 'items' => [], 'options' => null]);
         }
 
-        $query = ClassOffering::with(['course', 'lecturer'])->where('period_id', $period->id);
+        $query = ClassOffering::with(['course', 'lecturer', 'studyProgram'])->where('period_id', $period->id);
         if ($user->role === Role::Dosen) {
             $proctored = ExamSession::where('kind', $kind)->where('proctor_id', $user->id)->select('class_id');
             $query->where(fn ($q) => $q->where('lecturer_id', $user->id)->orWhereIn('id', $proctored));
         } elseif ($user->role === Role::StafProdi) {
             ProgramScope::limitToOwn($user, $query);
+        } elseif (! empty($input['programId'])) {
+            $query->openToProgram($input['programId']);
         }
         $classes = $query->get();
         $ids = $classes->pluck('id');
@@ -61,6 +63,7 @@ class ExamSessionController extends Controller
 
             return [
                 'id' => $c->id, 'classId' => $c->id, 'courseCode' => $c->course?->code, 'courseName' => $c->course?->name, 'className' => $c->name,
+                'programCode' => $c->studyProgram?->code,
                 'lecturerName' => $c->lecturer?->name, 'participants' => (int) ($counts[$c->id] ?? 0),
                 'isLecturer' => $c->lecturer_id === $user->id, 'isProctor' => $s?->proctor_id === $user->id,
                 'session' => $s?->toPayload(), 'markerWarning' => $this->markerWarning($s, $markers->get($c->id)),

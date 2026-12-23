@@ -781,7 +781,7 @@ paths:
       summary: Jadwal satu ruang pada satu tanggal (Staf Akademik, Staf Prodi, Admin)
       description: >
         Pertemuan (`kuliah`), ujian, jadwal mingguan kelas yang belum punya pertemuan terjadwal (`mingguan`), dan pinjaman disetujui yang bertanggal (`pinjaman`; `startTime` dan `endTime` null bila kelas tak punya jadwal mingguan hari itu), urut tanggal lalu jam; tiap entri memuat `date`. Tanggal
-        bawaan hari ini. `days` 2-7 menampilkan beberapa hari berturut-turut sejak `date` dan berpaginasi
+        bawaan hari ini. `days` 2-30 atau `all` menampilkan beberapa hari berturut-turut sejak `date` dan berpaginasi
         (`page`, `perPage`; respons memuat `meta`, `to`, `days`); bawaan satu hari tanpa paginasi.
       parameters:
         - name: date
@@ -789,7 +789,7 @@ paths:
           schema: { type: string, format: date }
         - name: days
           in: query
-          schema: { type: integer, minimum: 1, maximum: 7, default: 1 }
+          schema: { type: string, pattern: '^(all|[1-9]|[12][0-9]|30)$', default: '1' }
         - name: page
           in: query
           schema: { type: integer, minimum: 1 }
@@ -1042,6 +1042,7 @@ paths:
       operationId: listClassOfferings
       summary: Daftar kelas
       parameters:
+        - { name: gradesLocked, in: query, schema: { type: boolean }, description: Hanya kelas yang nilainya terkunci }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/PerPage' }
         - name: periodId
@@ -4054,6 +4055,7 @@ paths:
       operationId: listExamSessions
       summary: "Jadwal ujian UTS atau UAS kelas periode aktif beserta ruang dan pengawas. Staf Akademik semua kelas, Staf Prodi prodinya, Dosen kelas yang diampu atau diawasi, Admin baca saja. canManage dan options (ruang, pengawas) hanya untuk penyusun."
       parameters:
+        - { name: programId, in: query, schema: { type: string }, description: 'Filter prodi (Staf Akademik, Admin)' }
         - { name: kind, in: query, required: true, schema: { type: string, enum: [uts, uas] } }
       responses:
         '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessEnvelope' } } } }

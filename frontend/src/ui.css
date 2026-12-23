@@ -380,3 +380,13 @@ a.btn { text-decoration: none; }
   .topbar { gap: var(--space-8); padding: 0 var(--space-8); }
   .topbar-right { gap: var(--space-8); }
 }
+
+/* Materi dan tugas */
+.material { display: flex; gap: var(--space-16); align-items: flex-start; margin-bottom: var(--space-12); }
+.material-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 1px solid var(--neutral-border); border-radius: var(--radius-8); color: var(--primary-500); }
+.material-main { min-width: 0; overflow-wrap: anywhere; }
+.material-main .item-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin-bottom: var(--space-4); }
+.material-main h2 { margin: 0; }
+.material-due, .material-attach { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); margin-bottom: var(--space-12); }
+.material-link { overflow-wrap: anywhere; }
+.material-foot { margin-top: var(--space-16); padding-top: var(--space-12); border-top: 1px solid var(--neutral-border); }
