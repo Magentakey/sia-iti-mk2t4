@@ -3,7 +3,7 @@ import { PencilSimple } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Alert, Badge, DataTable, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Card, DataTable, PageHeader, Select } from '../components/ui';
 
 /** Daftar kelas yang diampu dosen untuk mengisi nilai. Kontrak: GET /class-offerings?lecturerId=. */
 export default function GradeClassesPage() {
@@ -50,13 +50,15 @@ export default function GradeClassesPage() {
     <>
       <PageHeader title="Nilai" subtitle="Atur komponen penilaian, isi nilai, lalu kunci nilai akhir kelas yang Anda ampu." />
       {error && <Alert>{error}</Alert>}
-      <div className="toolbar">
-        <Select
-          label="Periode" value={periodId}
-          onChange={(e) => { setLoading(true); setPeriodId(e.target.value); }}
-          options={periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}` }))}
-        />
-      </div>
+      <Card>
+        <div className="filter-grid filter-flush">
+          <Select
+            label="Periode" value={periodId}
+            onChange={(e) => { setLoading(true); setPeriodId(e.target.value); }}
+            options={periods.map((p) => ({ value: p.id, label: `${p.academicYear} ${p.semester}` }))}
+          />
+        </div>
+      </Card>
       <DataTable columns={columns} rows={rows} loading={loading} empty="Anda belum mengampu kelas pada periode ini." />
     </>
   );

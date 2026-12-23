@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { DownloadSimple, Lock, Plus, Trash, UploadSimple } from '@phosphor-icons/react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Alert, Badge, Button, Input, Modal, PageHeader } from '../components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Skeleton } from '../components/ui';
 import { downloadFile } from './billingShared';
 import GradeLaterSections from './GradeLaterSections';
 import { firstErrors, fmtScore } from './gradeShared';
@@ -127,7 +127,14 @@ export default function GradeEntryPage() {
     } finally { setBusy(false); }
   }
 
-  if (!data) return <>{error ? <Alert>{error}</Alert> : null}</>;
+  if (!data) {
+    return (
+      <>
+        <PageHeader title="Nilai kelas" />
+        {error ? <Alert>{error}</Alert> : <Card><div className="stack"><Skeleton width="40%" /><Skeleton width="80%" /><Skeleton width="65%" /></div></Card>}
+      </>
+    );
+  }
 
   const editable = data.canEdit;
   const dirty = Object.keys(edits).length > 0;
@@ -142,49 +149,47 @@ export default function GradeEntryPage() {
       <PageHeader
         title={`Nilai ${data.courseCode} kelas ${data.className}`}
         subtitle={`${data.courseName} · ${data.credits} SKS · ${data.students.length} peserta`}
+        breadcrumb={[{ label: 'Beranda', to: '/' }, { label: 'Nilai', to: '/nilai' }, { label: `${data.courseCode} kelas ${data.className}` }]}
         actions={(
-          <>
+          <div className="header-actions">
             {data.locked ? <Badge tone="success">Terkunci</Badge> : <Badge tone="warning">Belum dikunci</Badge>}
             {data.students.length > 0 && (
               <Button variant="secondary" icon={DownloadSimple} type="button" onClick={() => downloadFile(`/class-offerings/${classId}/grades/export`, `rekap-${data.courseCode}-${data.className}.csv`).catch((err) => setError(err.message))}>Unduh rekap CSV</Button>
             )}
-          </>
+          </div>
         )}
       />
-      <p className="t-body"><Link to="/nilai">Kembali ke daftar kelas</Link></p>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       {data.locked && <Alert tone="info">Nilai dikunci oleh {data.lockedByName || '-'}. Perubahan lewat koreksi nilai atau pembukaan kunci oleh Staf Akademik.</Alert>}
 
-      <section className="section-block">
-        <h2 className="t-h20">Komponen penilaian</h2>
+      <Card title="Komponen penilaian" subtitle="Total bobot harus 100%.">
         {comps.map((c, i) => (
-          <div key={c.id || `n${i}`} className="toolbar toolbar-wide">
+          <div key={c.id || `n${i}`} className="comp-row">
             <Input label="Nama" value={c.name} disabled={!editable} maxLength={60}
               onChange={(e) => setComps(comps.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))}
               error={compErrors[`components.${i}.name`]} />
             <Input label="Bobot (%)" type="number" min="1" max="100" value={c.weight} disabled={!editable}
               onChange={(e) => setComps(comps.map((x, k) => (k === i ? { ...x, weight: e.target.value } : x)))}
               error={compErrors[`components.${i}.weight`]} />
-            {editable && <button type="button" className="icon-btn" aria-label={`Hapus komponen ${i + 1}`} onClick={() => setComps(comps.filter((_, k) => k !== i))}><Trash size={18} /></button>}
+            {editable && <button type="button" className="icon-btn comp-del" aria-label={`Hapus komponen ${i + 1}`} onClick={() => setComps(comps.filter((_, k) => k !== i))}><Trash size={18} /></button>}
           </div>
         ))}
         <p className="t-body-m">Total bobot: {totalWeight}%{totalWeight !== 100 && <span className="muted"> (harus 100)</span>}</p>
         {compErrors.components && <p className="field-error t-caption" role="alert">{compErrors.components}</p>}
         {editable && (
-          <div className="toolbar toolbar-wide">
+          <div className="row-actions mt-16">
             {comps.length < MAX_COMPONENTS && <Button variant="secondary" icon={Plus} type="button" onClick={() => setComps([...comps, { name: '', weight: '' }])}>Tambah komponen</Button>}
-            <Button type="button" disabled={busy || comps.length === 0} onClick={saveComponents}>Simpan komponen</Button>
+            <Button type="button" variant={data.components.length === 0 ? 'primary' : 'secondary'} disabled={busy || comps.length === 0} onClick={saveComponents}>Simpan komponen</Button>
           </div>
         )}
-      </section>
+      </Card>
 
-      <section>
-        <h2 className="t-h20">Nilai peserta</h2>
+      <Card title="Nilai peserta">
         {data.components.length === 0 ? (
-          <p className="t-body muted">Simpan komponen penilaian lebih dulu.</p>
+          <EmptyState title="Belum ada komponen">Simpan komponen penilaian lebih dulu.</EmptyState>
         ) : data.students.length === 0 ? (
-          <p className="t-body muted">Belum ada peserta. Peserta adalah mahasiswa dengan KRS yang sudah disetujui penuh.</p>
+          <EmptyState title="Belum ada peserta">Peserta adalah mahasiswa dengan KRS yang sudah disetujui penuh.</EmptyState>
         ) : (
           <div className="table-card">
             <table className="table t-table">
@@ -218,8 +223,8 @@ export default function GradeEntryPage() {
           </div>
         )}
         {editable && data.students.length > 0 && data.components.length > 0 && (
-          <div className="toolbar toolbar-wide toolbar-top">
-            <select className="input" aria-label="Komponen tujuan nilai tugas" value={target} onChange={(e) => setTarget(e.target.value)}>
+          <div className="row-actions mt-16">
+            <select className="input fill-select" aria-label="Komponen tujuan nilai tugas" value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="">Pilih komponen</option>
               {data.components.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -227,15 +232,15 @@ export default function GradeEntryPage() {
           </div>
         )}
         {editable && data.students.length > 0 && data.components.length > 0 && (
-          <div className="toolbar toolbar-wide toolbar-top">
+          <div className="row-actions mt-16">
             <Button type="button" disabled={busy || !dirty} onClick={saveScores}>Simpan nilai</Button>
             <Button variant="secondary" icon={UploadSimple} type="button" disabled={busy || dirty} onClick={() => fileRef.current?.click()}>Impor CSV</Button>
             <input ref={fileRef} type="file" accept=".csv,.txt,text/csv" hidden onChange={pickFile} />
             <Button variant="secondary" icon={Lock} type="button" disabled={busy || dirty} onClick={() => setConfirmLock(true)}>Kunci nilai akhir</Button>
           </div>
         )}
-        {editable && dirty && <p className="t-caption muted">Simpan perubahan nilai sebelum mengunci.</p>}
-      </section>
+        {editable && dirty && <p className="t-caption muted mt-8">Simpan perubahan nilai sebelum mengunci.</p>}
+      </Card>
 
       {data.locked && <GradeLaterSections data={data} base={base} onData={apply} setError={setError} setNotice={setNotice} />}
 

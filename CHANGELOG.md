@@ -6,6 +6,13 @@ Waktu entri yang sudah merge diambil dari riwayat git. Status "belum diuji" bera
 
 ## Belum dirilis
 
+### 24/12/2026 · v1.94.0 · UI Q2b: nilai dosen dan koreksi nilai
+- Tampilan saja; endpoint, izin, dan aturan nilai tidak berubah (paket Q2 selesai).
+- `GradeEntryPage`: `breadcrumb`, "Komponen penilaian" dan "Nilai peserta" dalam `Card`, skeleton dan `EmptyState`. "Simpan komponen" menjadi sekunder setelah komponen ada.
+- `GradeLaterSections`: nilai tunda dan remedial dalam `Card`; form remedial memakai `Select`/`Input` berlabel; gaya inline dihapus.
+- `GradeCorrectionPage`: filter dalam `Card`, detail koreksi memakai `.kv-grid`, isian alasan memakai `Field`; gaya inline dihapus.
+- `GradeClassesPage`: filter periode dalam `Card`.
+
 ### 24/12/2026 · v1.93.0 · UI Q2a: presensi dosen dan kelas saya
 - Tampilan saja; endpoint, izin, dan aturan tidak berubah.
 - `AttendanceClassPage`: `breadcrumb`, tiga `StatTile` (pertemuan selesai, peserta, ditahan) dari rekap yang sudah ada, "Pertemuan" dan "Rekap kehadiran" menjadi `Tabs`, form ganti jadwal di `Modal` dengan tombol Batal; skeleton saat memuat. Tombol "Tambah pertemuan" menjadi sekunder.

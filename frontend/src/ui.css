@@ -315,3 +315,9 @@ a.btn { text-decoration: none; }
 /* Nilai dan KHS (v1.89.0) */
 .grade-input { width: 80px; text-align: right; }
 .block-label { display: block; }
+
+/* Nilai dosen (Q2b) */
+.comp-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; gap: var(--space-8); align-items: start; margin-bottom: var(--space-8); }
+.comp-del { margin-top: var(--space-24); }
+.fill-select { width: auto; min-width: 200px; }
+.check-inline { display: flex; align-items: center; gap: var(--space-8); }

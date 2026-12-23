@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api';
-import { Alert, Button } from '../components/ui';
+import { Alert, Button, Card, Input, Select } from '../components/ui';
 import { fmtScore } from './gradeShared';
 
 const MODES = { ganti: 'Ganti dengan nilai remedial', rata: 'Rata-rata nilai lama dan remedial', manual: 'Nilai hitungan sendiri' };
@@ -51,8 +51,7 @@ export default function GradeLaterSections({ data, base, onData, setError, setNo
   return (
     <>
       {deferred.length > 0 && (
-        <section>
-          <h2 className="t-h20">Nilai tunda (T)</h2>
+        <Card title="Nilai tunda (T)">
           <Alert tone="info">Mahasiswa bernilai T tidak masuk IPK. Lengkapi sebelum batas waktu; setelah itu nilai diselesaikan otomatis dan komponen yang kosong dihitung 0.</Alert>
           <div className="table-card">
             <table className="table t-table">
@@ -65,7 +64,7 @@ export default function GradeLaterSections({ data, base, onData, setError, setNo
                       <td key={c.id} className="right">
                         {s.scores[c.id] !== null && s.scores[c.id] !== undefined ? fmtScore(s.scores[c.id]) : (
                           data.canDefer
-                            ? <input className="input" style={{ width: 80, textAlign: 'right' }} inputMode="decimal" aria-label={`${c.name} ${s.studentName}`} value={edits[`${s.studentId}:${c.id}`] ?? ''} onChange={(e) => setEdits({ ...edits, [`${s.studentId}:${c.id}`]: e.target.value })} />
+                            ? <input className="input grade-input" inputMode="decimal" aria-label={`${c.name} ${s.studentName}`} value={edits[`${s.studentId}:${c.id}`] ?? ''} onChange={(e) => setEdits({ ...edits, [`${s.studentId}:${c.id}`]: e.target.value })} />
                             : '-'
                         )}
                       </td>
@@ -75,35 +74,31 @@ export default function GradeLaterSections({ data, base, onData, setError, setNo
               </tbody>
             </table>
           </div>
-          {data.canDefer && <div className="toolbar toolbar-wide" style={{ marginTop: 'var(--space-16)' }}><Button type="button" disabled={busy || Object.values(edits).every((v) => v === '')} onClick={saveDeferred}>Simpan nilai tunda</Button></div>}
-        </section>
+          {data.canDefer && <div className="row-actions mt-16"><Button type="button" disabled={busy || Object.values(edits).every((v) => v === '')} onClick={saveDeferred}>Simpan nilai tunda</Button></div>}
+        </Card>
       )}
 
       {(data.canRemedial || data.remedials.length > 0) && (
-        <section>
-          <h2 className="t-h20">Remedial UTS/UAS</h2>
+        <Card title="Remedial UTS/UAS">
           {data.canRemedial && remComps.length === 0 && <p className="t-body muted">Remedial hanya untuk komponen bernama UTS atau UAS. Kelas ini tidak punya komponen tersebut.</p>}
           {data.canRemedial && remComps.length > 0 && (
-            <div className="toolbar toolbar-wide">
-              <select className="input" aria-label="Mahasiswa remedial" value={form.studentId} onChange={(e) => setForm({ ...form, studentId: e.target.value })}>
-                <option value="">Pilih mahasiswa</option>
-                {graded.map((s) => <option key={s.studentId} value={s.studentId}>{s.studentName}</option>)}
-              </select>
-              <select className="input" aria-label="Komponen remedial" value={form.componentId} onChange={(e) => setForm({ ...form, componentId: e.target.value })}>
-                <option value="">Pilih komponen</option>
-                {remComps.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-              <input className="input" style={{ width: 120 }} inputMode="decimal" aria-label="Nilai remedial" placeholder="Nilai remedial" value={form.score} onChange={(e) => setForm({ ...form, score: e.target.value })} />
-              <select className="input" aria-label="Cara menghitung" value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })}>
-                {Object.entries(MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-              {form.mode === 'manual' && <input className="input" style={{ width: 140 }} inputMode="decimal" aria-label="Nilai komponen hasil hitungan" placeholder="Nilai komponen" value={form.appliedScore} onChange={(e) => setForm({ ...form, appliedScore: e.target.value })} />}
-              <Button type="button" disabled={busy || !ready} onClick={saveRemedial}>Simpan remedial</Button>
+            <div className="stack-lg">
+              <div className="form-cols">
+                <Select label="Mahasiswa" value={form.studentId} onChange={(e) => setForm({ ...form, studentId: e.target.value })}
+                  options={[{ value: '', label: 'Pilih mahasiswa' }, ...graded.map((s) => ({ value: s.studentId, label: s.studentName }))]} />
+                <Select label="Komponen" value={form.componentId} onChange={(e) => setForm({ ...form, componentId: e.target.value })}
+                  options={[{ value: '', label: 'Pilih komponen' }, ...remComps.map((c) => ({ value: c.id, label: c.name }))]} />
+                <Input label="Nilai remedial" inputMode="decimal" value={form.score} onChange={(e) => setForm({ ...form, score: e.target.value })} />
+                <Select label="Cara menghitung" value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })}
+                  options={Object.entries(MODES).map(([value, label]) => ({ value, label }))} />
+                {form.mode === 'manual' && <Input label="Nilai komponen hasil hitungan" inputMode="decimal" value={form.appliedScore} onChange={(e) => setForm({ ...form, appliedScore: e.target.value })} />}
+              </div>
+              <div><Button type="button" variant={data.canDefer && deferred.length > 0 ? 'secondary' : 'primary'} disabled={busy || !ready} onClick={saveRemedial}>Simpan remedial</Button></div>
             </div>
           )}
-          {data.canRemedial && <p className="t-caption muted">Satu kali per mahasiswa per komponen. Nilai komponen diganti sesuai cara yang dipilih dan nilai akhir dihitung ulang.</p>}
+          {data.canRemedial && <p className="t-caption muted mt-8">Satu kali per mahasiswa per komponen. Nilai komponen diganti sesuai cara yang dipilih dan nilai akhir dihitung ulang.</p>}
           {data.remedials.length > 0 && (
-            <div className="table-card">
+            <div className="table-card mt-16">
               <table className="table t-table">
                 <thead><tr><th className="t-table-m">Mahasiswa</th><th className="t-table-m">Komponen</th><th className="t-table-m right">Lama</th><th className="t-table-m right">Remedial</th><th className="t-table-m">Cara</th><th className="t-table-m right">Dipakai</th><th className="t-table-m right">Akhir</th></tr></thead>
                 <tbody>
@@ -117,7 +112,7 @@ export default function GradeLaterSections({ data, base, onData, setError, setNo
               </table>
             </div>
           )}
-        </section>
+        </Card>
       )}
     </>
   );

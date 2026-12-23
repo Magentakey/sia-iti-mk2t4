@@ -3,7 +3,7 @@ import { Eye, Plus } from '@phosphor-icons/react';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import RefSelect from '../components/RefSelect';
-import { Alert, Badge, Button, DataTable, Input, Modal, PageHeader, Select } from '../components/ui';
+import { Alert, Badge, Button, Card, DataTable, Field, Input, Modal, PageHeader, Select } from '../components/ui';
 import { fmtDate } from './krsShared';
 import { CORRECTION_STATUS, firstErrors, fmtScore } from './gradeShared';
 
@@ -116,15 +116,17 @@ export default function GradeCorrectionPage() {
       />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="toolbar toolbar-wide">
+      <Card>
+        <div className="filter-grid filter-flush">
         <Select label="Status" value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }} options={STATUS_OPTIONS} />
         {isProdi && (
-          <label className="t-body" style={{ display: 'flex', gap: 'var(--space-8)', alignItems: 'center' }}>
+          <label className="t-body check-inline">
             <input type="checkbox" checked={needsAction} onChange={(e) => { setPage(1); setNeedsAction(e.target.checked); }} />
             Hanya yang menunggu keputusan saya
           </label>
         )}
-      </div>
+        </div>
+      </Card>
       <DataTable columns={columns} rows={rows} loading={loading} meta={meta} onPage={setPage} empty="Tidak ada koreksi." />
 
       {form && (
@@ -150,11 +152,9 @@ export default function GradeCorrectionPage() {
               options={[{ value: '', label: form.roster.length ? 'Pilih...' : 'Pilih kelas terkunci dulu' }, ...form.roster.map((s) => ({ value: s.studentId, label: `${s.studentName} (nilai ${fmtScore(s.finalScore)}, ${s.letter})` }))]}
             />
             <Input label="Nilai akhir baru (0-100)" inputMode="decimal" value={form.newScore} error={form.errors.newScore} onChange={(e) => setForm({ ...form, newScore: e.target.value })} />
-            <div>
-              <label className="t-body-m" htmlFor="corr-reason">Alasan</label>
-              <textarea id="corr-reason" className="input" rows={3} maxLength={500} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
-              {form.errors.reason && <span className="t-caption field-error" role="alert">{form.errors.reason}</span>}
-            </div>
+            <Field label="Alasan" id="corr-reason" error={form.errors.reason}>
+              <textarea id="corr-reason" className="textarea" rows={3} maxLength={500} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+            </Field>
           </form>
         </Modal>
       )}
@@ -177,10 +177,9 @@ export default function GradeCorrectionPage() {
               optionLabel={(o) => `${o.courseCode} ${o.courseName} kelas ${o.name} (${o.periodLabel || ''})`}
               onChange={(e) => setUnlock({ ...unlock, classId: e.target.value })}
             />
-            <div>
-              <label className="t-body-m" htmlFor="unlock-reason">Alasan</label>
-              <textarea id="unlock-reason" className="input" rows={3} maxLength={500} value={unlock.reason} onChange={(e) => setUnlock({ ...unlock, reason: e.target.value })} />
-            </div>
+            <Field label="Alasan" id="unlock-reason">
+              <textarea id="unlock-reason" className="textarea" rows={3} maxLength={500} value={unlock.reason} onChange={(e) => setUnlock({ ...unlock, reason: e.target.value })} />
+            </Field>
           </form>
         </Modal>
       )}
@@ -198,16 +197,17 @@ export default function GradeCorrectionPage() {
         >
           <div className="form-grid">
             {detail.error && <Alert>{detail.error}</Alert>}
-            <p className="t-body">{it.courseCode} {it.courseName} kelas {it.className}</p>
-            <p className="t-body-m">{fmtScore(it.oldFinalScore)} ({it.oldLetter}) menjadi {fmtScore(it.newFinalScore)} ({it.newLetter})</p>
-            <p className="t-body">Alasan: {it.reason}</p>
-            <p className="t-body muted">Diajukan {it.requestedByName} · {fmtDate(it.createdAt)}</p>
-            {it.decidedByName && <p className="t-body muted">Diputuskan {it.decidedByName} · {fmtDate(it.decidedAt)}{it.decisionNote ? `: ${it.decisionNote}` : ''}</p>}
+            <dl className="kv-grid t-body">
+              <div><dt className="t-caption muted">Kelas</dt><dd>{it.courseCode} {it.courseName} kelas {it.className}</dd></div>
+              <div><dt className="t-caption muted">Perubahan</dt><dd className="t-body-m">{fmtScore(it.oldFinalScore)} ({it.oldLetter}) menjadi {fmtScore(it.newFinalScore)} ({it.newLetter})</dd></div>
+              <div><dt className="t-caption muted">Alasan</dt><dd className="pre-wrap">{it.reason}</dd></div>
+              <div><dt className="t-caption muted">Diajukan</dt><dd>{it.requestedByName} · {fmtDate(it.createdAt)}</dd></div>
+              {it.decidedByName && <div><dt className="t-caption muted">Diputuskan</dt><dd>{it.decidedByName} · {fmtDate(it.decidedAt)}{it.decisionNote ? `: ${it.decisionNote}` : ''}</dd></div>}
+            </dl>
             {it.canDecide && (
-              <div>
-                <label className="t-body-m" htmlFor="corr-note">Catatan (wajib bila menolak)</label>
-                <textarea id="corr-note" className="input" rows={3} maxLength={500} value={detail.note} onChange={(e) => setDetail({ ...detail, note: e.target.value })} />
-              </div>
+              <Field label="Catatan (wajib bila menolak)" id="corr-note">
+              <textarea id="corr-note" className="textarea" rows={3} maxLength={500} value={detail.note} onChange={(e) => setDetail({ ...detail, note: e.target.value })} />
+            </Field>
             )}
           </div>
         </Modal>
